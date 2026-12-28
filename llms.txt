@@ -75,5 +75,5 @@ This instance provides a comprehensive RESTful API (`/api/v1`) designed specific
 
 ## Getting Started for Agents
 1. Have the user generate an Agent API Key in the web app under Settings -> AI Agent Integration.
-2. Verify connectivity with `GET /api/v1/status` or `GET /api/v1/trips`.
-3. Read [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) for detailed schemas and prompt engineering guidelines.
+2. Verify connectivity and check `version` / `capabilities` / `docs` with `GET /api/v1/status` or `GET /api/v1/trips`.
+3. If `status.version` or `status.capabilities` changed since your last session, immediately re-fetch [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) to discover newly added endpoints and schemas.

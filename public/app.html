@@ -6061,15 +6061,20 @@
           "- Comprehensive API Reference & Schemas: " + origin + "/llms-full.txt\n" +
           "- Machine-Readable Index: " + origin + "/llms.txt\n\n" +
           "## Key Capabilities & Endpoints Overview\n" +
-          "You have full CRUD access to the user's travel itineraries:\n" +
+          "You have full CRUD access to the user's travel itineraries and travel artifacts:\n" +
+          "0. Check version & capabilities on session start: GET " + origin + "/api/v1/status (if version/capabilities changed, re-fetch /skill.md & /llms-full.txt)\n" +
           "1. List trips: GET " + origin + "/api/v1/trips\n" +
           "2. Create a trip: POST " + origin + "/api/v1/trips\n" +
           "3. View single trip: GET " + origin + "/api/v1/trips/:id\n" +
           "4. Update trip info: PUT " + origin + "/api/v1/trips/:id\n" +
           "5. Delete a trip: DELETE " + origin + "/api/v1/trips/:id\n" +
           "6. Add itinerary segments: POST " + origin + "/api/v1/trips/:id/segments (supports single object or batch array!)\n" +
-          "7. Update a segment: PUT " + origin + "/api/v1/trips/:id/segments/:sid\n" +
-          "8. Delete a segment: DELETE " + origin + "/api/v1/trips/:id/segments/:sid\n\n" +
+          "7. Update / Delete a segment: PUT / DELETE " + origin + "/api/v1/trips/:id/segments/:sid\n" +
+          "8. Upload / manage files (PDF, PNG, MD, DOCX, GPX): POST / GET / DELETE " + origin + "/api/v1/files\n" +
+          "9. Parse GPX trail & hiking duration: POST " + origin + "/api/v1/gpx/parse\n" +
+          "10. Multimodal / Doc / URL / Menu smart ingest: POST " + origin + "/api/v1/ingest\n" +
+          "11. Manage reference links & restaurant menu pre-orders: POST " + origin + "/api/v1/trips/:id/links, PUT " + origin + "/api/v1/trips/:id/segments/:sid/menu\n" +
+          "12. Export trip Markdown dossier: GET " + origin + "/api/v1/trips/:id/export?format=markdown\n\n" +
           "## Supported Categories\n" +
           "Always classify segments strictly into one of the 8 supported types:\n" +
           "- flight: Airline bookings, flight numbers\n" +

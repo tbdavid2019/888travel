@@ -1328,6 +1328,12 @@ export default {
             "restaurant_menu_preorder",
             "markdown_export"
           ],
+          docs: {
+            version: "2.12.0",
+            llmsTxt: url.origin + "/llms.txt",
+            llmsFullTxt: url.origin + "/llms-full.txt",
+            skillMd: url.origin + "/skill.md"
+          },
           integrations: {
             llm: { configured: !!llm.apiKey, provider: llm.provider, model: llm.model, fallbackModel: llm.fallbackModel || null },
             googlePlaces: { configured: places.configured },
@@ -6848,7 +6854,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 10. **Manual Invariant Protection**: All items created via the Agent API are stamped with \`source: "manual"\`. They will NEVER be overwritten or deleted by automated background calendar or email synchronization.
 11. **Instance Health & Status**: Inspect instance health, version, trip counts, and active integration flags (\`GET /api/v1/status\`).
 12. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and attach tickets, PDFs, screenshots, Markdown/DOCX docs, and GPX trails (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
-13. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public URLs (\`POST /api/v1/ingest\`).
+13. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
 14. **Reference Links, Restaurant Pre-Orders & Markdown Export**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), pre-select restaurant menu dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export trips as Markdown (\`GET /api/v1/trips/:id/export\`).
 
 ## Quick API Reference
@@ -6891,8 +6897,8 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 
 ## Getting Started for Agents
 1. Have the user generate an Agent API Key in the web app under Settings -> AI Agent Integration.
-2. Verify connectivity with \`GET /api/v1/status\` or \`GET /api/v1/trips\`.
-3. Read [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) for detailed schemas and prompt engineering guidelines.
+2. Verify connectivity and check \`version\` / \`capabilities\` / \`docs\` with \`GET /api/v1/status\` or \`GET /api/v1/trips\`.
+3. If \`status.version\` or \`status.capabilities\` changed since your last session, immediately re-fetch [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) to discover newly added endpoints and schemas.
 `;
 
 const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
@@ -6903,7 +6909,7 @@ const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
 
 ## 1. System Architecture & Invariants
 
-888travel is a privacy-first, single-tenant personal travel hub. All data is persisted in Cloudflare KV as a unified store, with binary/text attachments stored in separate KV keys (\`file:<uid>:<fid>\`).
+888travel is a privacy-first, single-tenant personal travel hub. All data is persisted in Cloudflare KV as a unified store.
 
 ### The Invariant Rules
 1. **Manual Invariant**: Any segment created or updated via the Agent API is assigned \`source: "manual"\`. The background sync engine (which periodically scans Google Calendar and Gmail) will **NEVER** overwrite, modify, or delete manual plans.
@@ -6914,7 +6920,7 @@ const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
    - \`rail\` 🚆: Trains, high-speed rail (Shinkansen, TGV, ICE), subways, scenic railways.
    - \`car\` 🚗: Rental cars, car hire pick-up and drop-off.
    - \`ride\` 🚕: Taxi, airport pick-up, Uber, private chauffeur.
-   - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks (optionally with embedded \`gpx\` metrics/track summary).
+   - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
    - \`other\` 📍: Sightseeing attractions, theme parks, museum entries, appointments.
 3. **Contingency / Fallback Plans**: Any segment can hold an embedded \`fallback\` object representing a backup alternative. If the primary plan is full, closed, or delayed, the user can switch to the fallback plan in 1 click in the UI, or agents can invoke \`/swap-fallback\`.
 4. **Data Layer Purity**: Never localize data literals (e.g. store \`"flight"\`, not \`"航班"\`). UI and markdown formatters handle display localization.
@@ -6939,43 +6945,58 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### Trip Schema
 \`\`\`json
 {
-  "id": "t_202610_tokyo",
-  "from": "TPE",
-  "to": "NRT",
-  "start": "2026-10-15",
-  "end": "2026-10-20",
-  "label": "Tokyo Autumn Voyage",
-  "notes": "Flight booked via BR198",
-  "timezone": "Asia/Tokyo",
-  "photo": "https://example.com/p.jpg",
-  "links": [],
-  "attachments": [],
-  "segments": [],
-  "updatedAt": 1729000000000
+  "id": "t_202610_tokyo",             // string (unique ID; auto-assigned if omitted)
+  "from": "TPE",                      // string (origin airport IATA or city name)
+  "to": "NRT",                        // string (destination airport IATA or city name)
+  "start": "2026-10-15",              // string (YYYY-MM-DD, or "" if dateUndecided=true)
+  "end": "2026-10-20",                // string (YYYY-MM-DD, or "" if dateUndecided=true)
+  "dateUndecided": false,             // boolean (true for undated multi-day draft versions)
+  "days": 6,                          // number (trip duration in days; required >=1 when undated)
+  "versionTag": "6-Day Draft",        // string (optional version label, e.g. "2天版", "3天版")
+  "label": "Tokyo Autumn Voyage",     // string (human-friendly trip title)
+  "notes": "Flight booked via BR198", // string (free-text trip notes)
+  "timezone": "Asia/Tokyo",           // string (IANA timezone, e.g. "Asia/Tokyo")
+  "photo": "https://example.com/p.jpg", // string (optional custom banner photo URL)
+  "segments": [],                     // Segment[] (itinerary plans)
+  "updatedAt": 1729000000000          // number (epoch timestamp ms)
 }
 \`\`\`
 
 ### Segment Schema
 \`\`\`json
 {
-  "sid": "s_123456",
-  "type": "restaurant",
-  "name": "Ichiran Ramen Shibuya",
-  "address": "1-22-7 Jinnan, Shibuya",
-  "note": "18:00 Dinner reservation",
-  "start": "2026-10-15T18:00",
-  "end": "2026-10-15T19:30",
-  "conf": "RES-889900",
-  "source": "manual",
-  "rating": 4.5,
-  "userRatingsTotal": 2450,
-  "openNow": true,
-  "mapsUrl": "https://maps.google.com/?cid=123",
-  "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",
-  "attachments": [],
-  "links": [],
-  "menu": { "currency": "JPY", "items": [] },
-  "fallback": {
+  "sid": "s_123456",                  // string (unique segment ID; auto-assigned if omitted)
+  "type": "restaurant",               // string ("flight"|"hotel"|"restaurant"|"car"|"ride"|"rail"|"hike"|"other")
+  "name": "Ichiran Ramen Shibuya",    // string (plan title / business name)
+  "address": "1-22-7 Jinnan, Shibuya",// string (optional formatted address or location)
+  "note": "18:00 Dinner reservation", // string (optional notes, times, seat info)
+  "start": "2026-10-15T18:00",        // string (YYYY-MM-DD or YYYY-MM-DDTHH:mm; "" when undated)
+  "end": "2026-10-15T19:30",          // string (optional YYYY-MM-DD or YYYY-MM-DDTHH:mm)
+  "day": 1,                           // number (optional 1-indexed day for undated drafts)
+  "endDay": 1,                        // number (optional relative end day for multi-day stays)
+  "startTime": "18:00",               // string (optional HH:mm for undated drafts)
+  "endTime": "19:30",                 // string (optional HH:mm for undated drafts)
+  "conf": "RES-889900",               // string (optional confirmation / booking reference)
+  "source": "manual",                 // string (always "manual" for agent items)
+  "rating": 4.5,                      // number (optional Google rating, 1.0 - 5.0)
+  "userRatingsTotal": 2450,           // number (optional total review count)
+  "openNow": true,                    // boolean (optional current open status)
+  "mapsUrl": "https://maps.google.com/?cid=123", // string (optional Google Maps link)
+  "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",      // string (optional Google Place ID)
+  "gpx": {                            // object (optional parsed GPX route & time analysis for hiking)
+    "trackName": "Mt. Hehuan North Peak",
+    "routeType": "loop",
+    "hasTimestamps": false,
+    "distanceKm": 4.1,
+    "gainM": 370,
+    "lossM": 370,
+    "minEleM": 2975,
+    "maxEleM": 3422,
+    "estSec": 8880,
+    "paceFactor": 1,
+    "plannedStartTime": "06:00"
+  },
+  "fallback": {                       // object (optional contingency alternative)
     "name": "Afuri Ramen Harajuku",
     "address": "1-1-7 Jingumae, Shibuya",
     "note": "Backup option if Ichiran line exceeds 30 mins",
@@ -6989,14 +7010,14 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### Wishlist Item Schema
 \`\`\`json
 {
-  "id": "w_98765",
-  "from": "TPE",
-  "dest": "KIX",
-  "days": "6",
-  "month": "November",
-  "budget": "NT$35,000",
-  "note": "Autumn maple season flight deals",
-  "updatedAt": 1729000000000
+  "id": "w_98765",                    // string (unique wish ID)
+  "from": "TPE",                      // string (origin airport IATA)
+  "dest": "KIX",                      // string (destination airport or region)
+  "days": "6",                        // string (preferred trip length)
+  "month": "November",                // string (preferred travel window)
+  "budget": "NT$35,000",              // string (target budget or max ticket price)
+  "note": "Autumn maple season flight deals", // string (free-text tracking note)
+  "updatedAt": 1729000000000          // number (epoch timestamp ms)
 }
 \`\`\`
 
@@ -7007,121 +7028,376 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### 4.1 System & Diagnostics
 
 #### \`GET /api/v1/status\`
-Returns instance health, version, capabilities, metric counts, and configured integrations.
+Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, metric counts, and configured integrations. Already-connected agents should check \`version\` / \`capabilities\` on session start and re-fetch \`docs.llmsFullTxt\` or \`docs.skillMd\` when upgraded.
+- **Request**: No body required.
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "service": "888travel",
+  "version": "2.12.0",
+  "instance": "https://travel.david888.com",
+  "serverTime": "2026-12-28T12:00:00.000Z",
+  "totalTrips": 4,
+  "upcomingTrips": 4,
+  "draftTrips": 0,
+  "totalWishes": 1,
+  "capabilities": [
+    "trips_crud",
+    "gpx_hiking",
+    "files_vault",
+    "multimodal_ingest",
+    "reference_links",
+    "restaurant_menu_preorder",
+    "markdown_export"
+  ],
+  "docs": {
+    "version": "2.12.0",
+    "llmsTxt": "https://travel.david888.com/llms.txt",
+    "llmsFullTxt": "https://travel.david888.com/llms-full.txt",
+    "skillMd": "https://travel.david888.com/skill.md"
+  },
+  "integrations": {
+    "llm": { "configured": true, "provider": "groq", "model": "qwen/qwen3.8-27b" },
+    "googlePlaces": { "configured": true },
+    "googleCalendar": { "configured": true },
+    "resend": { "configured": true }
+  }
+}
+\`\`\`
+
+---
 
 ### 4.2 Trips Management
 
 #### \`GET /api/v1/trips\`
 Retrieves all trips sorted chronologically by start date.
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "count": 1,
+  "trips": [
+    {
+      "id": "t_tokyo_2026",
+      "from": "TPE",
+      "to": "NRT",
+      "start": "2026-10-15",
+      "end": "2026-10-20",
+      "label": "Tokyo Autumn Voyage",
+      "timezone": "Asia/Tokyo",
+      "segmentCount": 5,
+      "segments": [ ... ]
+    }
+  ]
+}
+\`\`\`
 
 #### \`GET /api/v1/trips/:id\`
 Retrieves single trip details by ID.
+- **Response**: \`200 OK\`
 
 #### \`POST /api/v1/trips\`
 Creates a new trip.
+- **Request Body**:
+\`\`\`json
+{
+  "from": "TPE",
+  "to": "NRT",
+  "start": "2026-10-15",
+  "end": "2026-10-20",
+  "label": "Tokyo Autumn Voyage",
+  "notes": "Trip planned by AI assistant",
+  "timezone": "Asia/Tokyo",
+  "segments": [ ... ]
+}
+\`\`\`
+- **Response**: \`201 Created\`
 
 #### \`PUT /api/v1/trips/:id\`
-Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`photo\`, \`links\`, \`attachments\`).
+Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`photo\`).
+- **Response**: \`200 OK\`
 
 #### \`DELETE /api/v1/trips/:id\`
 Deletes a trip and its itinerary.
+- **Response**: \`200 OK\`
+
+---
 
 ### 4.3 Segments & Fallback Orchestration
 
 #### \`POST /api/v1/trips/:id/segments\`
-Appends one or more itinerary segments to an existing trip (single object or array of objects).
+Appends one or more itinerary segments to an existing trip.
+- **Batch Support**: Accepts either a single segment object \`{ ... }\` or an array of segment objects \`[ { ... }, { ... } ]\`.
+- **Request Body (Batch Example)**:
+\`\`\`json
+[
+  {
+    "type": "flight",
+    "name": "BR198 TPE to NRT",
+    "start": "2026-10-15T08:50",
+    "end": "2026-10-15T13:15",
+    "conf": "BR-78910",
+    "note": "Terminal 2, Seat 12A"
+  },
+  {
+    "type": "restaurant",
+    "name": "Ginza Kagari Ramen",
+    "address": "6-4-12 Ginza, Chuo-ku, Tokyo",
+    "start": "2026-10-15T18:00",
+    "note": "Famous Tori Paitan ramen",
+    "fallback": {
+      "name": "Kyushu Jangara Ginza",
+      "address": "6-12-1 Ginza, Chuo-ku, Tokyo",
+      "note": "Quick tonkotsu backup"
+    }
+  }
+]
+\`\`\`
+- **Response**: \`201 Created\`
 
 #### \`PUT /api/v1/trips/:id/segments/:sid\`
-Updates an existing segment (including \`gpx\`, \`attachments\`, \`links\`, \`menu\`).
+Updates an existing segment (\`type\`, \`name\`, \`address\`, \`note\`, \`start\`, \`end\`, \`conf\`, \`fallback\`, \`rating\`, \`openNow\`, \`mapsUrl\`, etc.).
+- **Response**: \`200 OK\`
 
 #### \`DELETE /api/v1/trips/:id/segments/:sid\`
-Removes a segment from the trip and tombstones its confirmation reference.
+Removes a segment from the trip and records its confirmation reference into \`deletedSegs\` tombstone store to prevent resurrection.
+- **Response**: \`200 OK\`
 
 #### \`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`
 1-Click Contingency Swap: Swaps the active primary plan with its configured fallback alternative.
+- **Request**: No body required.
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "swapped": true,
+  "segment": {
+    "sid": "s_123456",
+    "name": "Kyushu Jangara Ginza",
+    "address": "6-12-1 Ginza, Chuo-ku, Tokyo",
+    "note": "Quick tonkotsu backup",
+    "fallback": {
+      "name": "Ginza Kagari Ramen",
+      "address": "6-4-12 Ginza, Chuo-ku, Tokyo",
+      "note": "Famous Tori Paitan ramen"
+    }
+  }
+}
+\`\`\`
+
+---
 
 ### 4.4 Google Places Discovery
 
 #### \`POST /api/v1/places/search\`
 Queries Google Places API for verified venues, ratings, review counts, and open status.
-- **Request Body**: \`{ "query": "Ginza Kagari", "language": "zh-TW" }\`
+- **Request Body**:
+\`\`\`json
+{
+  "query": "Ginza Kagari Ramen Tokyo",
+  "language": "zh-TW" // optional, defaults to "zh-TW"
+}
+\`\`\`
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "count": 5,
+  "results": [
+    {
+      "placeId": "ChIJb7c_...",
+      "name": "Ginza Kagari Main Branch",
+      "address": "6-4-12 Ginza, Chuo-ku, Tokyo",
+      "rating": 4.4,
+      "userRatingsTotal": 3120,
+      "priceLevel": 2,
+      "openNow": true,
+      "types": ["restaurant", "food", "point_of_interest"],
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=..."
+    }
+  ]
+}
+\`\`\`
 
 #### \`POST /api/v1/places/details\`
 Retrieves detailed information for a specific Google Place ID.
-- **Request Body**: \`{ "placeId": "ChIJ..." }\`
+- **Request Body**:
+\`\`\`json
+{
+  "placeId": "ChIJb7c_...",
+  "language": "zh-TW"
+}
+\`\`\`
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "place": {
+    "placeId": "ChIJb7c_...",
+    "name": "Ginza Kagari Main Branch",
+    "address": "6-4-12 Ginza, Chuo-ku, Tokyo",
+    "rating": 4.4,
+    "userRatingsTotal": 3120,
+    "openNow": true,
+    "weekdayText": [
+      "Monday: 11:00 AM – 3:30 PM, 5:30 – 10:00 PM",
+      "Tuesday: 11:00 AM – 3:30 PM, 5:30 – 10:00 PM"
+    ],
+    "phone": "+81 3-6263-8900",
+    "website": "http://example.com",
+    "mapsUrl": "https://maps.google.com/..."
+  }
+}
+\`\`\`
+
+---
 
 ### 4.5 Wishlist & Airfare Radar
 
 #### \`GET /api/v1/wishes\`
 Retrieves all tracked wishlist radar items.
+- **Response**: \`200 OK\`
 
 #### \`POST /api/v1/wishes\`
 Creates or updates a wishlist radar item.
+- **Request Body**:
+\`\`\`json
+{
+  "from": "TPE",
+  "dest": "KIX",
+  "days": "6",
+  "month": "November",
+  "budget": "NT$35,000",
+  "note": "Direct flight preferred for autumn foliage"
+}
+\`\`\`
+- **Response**: \`201 Created\`
 
 #### \`DELETE /api/v1/wishes/:id\`
 Deletes a tracked wishlist item.
+- **Response**: \`200 OK\`
+
+---
 
 ### 4.6 Synchronization & Snapshots
 
 #### \`POST /api/v1/sync\`
 Triggers an immediate background synchronization pass with Google Calendar and Gmail.
+- **Query Params**: \`?only=gmail\` (optional, runs email-only drain).
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "syncStats": {
+    "gmail": {
+      "parsed": 2,
+      "filed": 2,
+      "unfiled": 0,
+      "failed": 0,
+      "remaining": 0
+    }
+  }
+}
+\`\`\`
 
 #### \`GET /api/v1/backups\`
 Lists all available weekly automated cloud snapshots and pre-restore snapshots.
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "backups": [
+    { "slot": "0", "at": 1728200000000, "trips": 4 },
+    { "slot": "1", "at": 1727600000000, "trips": 4 }
+  ]
+}
+\`\`\`
 
 #### \`GET /api/v1/export\`
 Exports a full JSON snapshot of trips, wishes, and home configuration.
+- **Response**: \`200 OK\`
+
+---
 
 ### 4.7 In-App AI Copilot Chat
 
 #### \`POST /api/v1/copilot/chat\`
 Allows external agents or companion tools to chat directly with 888travel's internal AI copilot with active trip context.
+- **Request Body**:
+\`\`\`json
+{
+  "currentTripId": "t_tokyo_2026",
+  "messages": [
+    { "role": "user", "content": "推薦淺草寺附近的道地鰻魚飯，並給出備案方案。" }
+  ]
+}
+\`\`\`
+- **Response**: \`200 OK\`
+\`\`\`json
+{
+  "ok": true,
+  "reply": "推薦您前往「淺草色川 (Irokawa)」，這是一家創立於 1861 年的百年江戶前蒲燒鰻魚老店...\\n\\n:::proposal\\n{\\n  \\"action\\": \\"add_segments\\",\\n  \\"tripId\\": \\"t_tokyo_2026\\",\\n  \\"segments\\": [\\n    {\\n      \\"type\\": \\"restaurant\\",\\n      \\"name\\": \\"淺草鰻魚 色川 (Irokawa)\\",\\n      \\"address\\": \\"2-6-1 Kaminarimon, Taito-ku, Tokyo\\",\\n      \\"start\\": \\"2026-10-16T12:00\\",\\n      \\"note\\": \\"百年名店，炭火現烤蒲燒鰻\\",\\n      \\"fallback\\": {\\n        \\"name\\": \\"初小川 (Hatsukogawa)\\",\\n        \\"address\\": \\"2-8-4 Kaminarimon, Taito-ku, Tokyo\\",\\n        \\"note\\": \\"色川客滿時的備案，同樣是炭香濃郁的江戶名家\\"\\n      }\\n    }\\n  ]\\n}\\n:::",
+  "provider": "groq",
+  "model": "llama-3.3-70b-versatile"
+}
+\`\`\`
+
+---
 
 ### 4.8 KV Travel File Vault & GPX Parser
 
 #### \`GET /api/v1/files\`
-Lists stored files in the KV File Vault (optional \`?tripId=\`).
+Lists metadata of files stored in the authenticated user's KV File Vault. Optional query: \`?tripId=<trip_id>\`.
 
 #### \`POST /api/v1/files\`
-Uploads a file (PDF, image screenshot, Markdown, DOCX, GPX, max 10 MB) via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`).
+Uploads a file (PDF, PNG/JPEG/WEBP screenshot, Markdown \`.md\`, DOCX, \`.gpx\`) up to 10 MB via either \`multipart/form-data\` (\`file\`, \`kind\`, \`tripId\`, \`sid\`, \`note\`) or \`application/json\` (\`{ "name": "ticket.pdf", "mime": "application/pdf", "contentBase64": "...", "kind": "ticket", "tripId": "...", "sid": "..." }\`). If \`.gpx\` is uploaded, parsed GPX metrics are returned alongside the \`file\` ref.
 
 #### \`GET /api/v1/files/:fid\`
-Downloads or previews a stored file (\`?download=1\` forces attachment).
+Downloads or previews a stored file. Pass \`?download=1\` to force \`Content-Disposition: attachment\`.
 
 #### \`DELETE /api/v1/files/:fid\`
-Deletes a stored file and unlinks references.
+Deletes a file blob from KV and unlinks its attachment reference from any trip or segment.
 
 #### \`POST /api/v1/gpx/parse\`
-Parses raw GPX XML into distance, 3m-hysteresis elevation gain/loss, DIN 33466 duration, moving/rest time, and waypoint splits (\`apply=true\` creates a \`hike\` segment).
+Server-side GPX track/route/time parser. Accepts raw GPX XML (\`Content-Type: application/gpx+xml\`) or JSON \`{ "xml": "...", "fileName": "trail.gpx", "timezone": "Asia/Taipei", "tripId": "...", "apply": true }\`. Computes distance, 3m-hysteresis gain/loss, DIN 33466 duration, moving vs. rest time, and waypoint splits.
+
+---
 
 ### 4.9 Multimodal, Document & URL Smart Ingestion
 
 #### \`POST /api/v1/ingest\`
-Extracts structured itinerary segments, PNR codes, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, GPX, or public URLs (\`multipart/form-data\` or JSON).
+Parses travel artifacts into structured segments, confirmation codes, restaurant menus, or link bookmarks. Accepts \`multipart/form-data\` or \`application/json\`:
+- **Image Screenshots** (\`png\`, \`jpg\`, \`webp\`): Flight boarding passes, hotel confirmations, train QR tickets, or restaurant menu photos (vision model extraction).
+- **Documents** (\`pdf\`, \`.md\`, \`.txt\`, \`.docx\`): Native PDF/multimodal reading or text extraction to structure itineraries and bookings.
+- **Public URLs** (\`url\`): SSRF-safe page fetcher (extracts title, OG tags, JSON-LD, readable text, or direct \`.gpx\` files) with optional \`recommendedBy\` credit.
+- **Options**: \`mode\` (\`"auto"|"booking"|"menu"|"link"|"doc"\`), \`tripId\`, \`sid\`, \`saveFile\` (default \`true\`), \`apply\` (boolean to auto-persist extracted results).
+
+---
 
 ### 4.10 Reference Links, Restaurant Pre-Orders & Markdown Export
 
 #### \`POST /api/v1/trips/:id/links\`
-Adds or updates a reference link bookmark on a trip.
+Adds or updates a traveler reference link (\`{ "url": "https://...", "title": "...", "category": "food|hike|stay|transport|guide|shopping|other", "recommendedBy": "Friend", "summary": "..." }\`).
 
 #### \`DELETE /api/v1/trips/:id/links/:lid\`
-Removes a reference link bookmark from a trip.
+Removes a reference link bookmark from the trip.
 
 #### \`PUT /api/v1/trips/:id/segments/:sid/menu\`
-Sets or updates restaurant menu items and pre-ordered quantities (\`qty\`, \`forWhom\`).
+Sets or updates restaurant menu items and pre-ordered quantities (\`{ "currency": "JPY", "sourceUrl": "...", "items": [{ "name": "...", "originalName": "...", "price": 1800, "recommended": true, "qty": 2, "forWhom": "Me" }] }\`). Send \`null\` to clear.
 
 #### \`GET /api/v1/trips/:id/export\`
-Exports a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
+Exports a single trip dossier as Markdown (\`?format=markdown\`, default) or JSON (\`?format=json\`).
 `;
 
 const SKILL_MD = `---
 name: 888travel-planner
-description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, file vault, multimodal ingest, GPX hiking, restaurant menu pre-order, and wishlist radar skill for 888travel.
+description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, and wishlist radar skill for 888travel.
 ---
 
 # 888travel Travel Planner Skill
 
-Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items, Google Places discovery, contingency fallback plans, file vault attachments, multimodal document/screenshot/link ingestion, GPX hiking analysis, restaurant menu pre-orders, wishlist radar, backups, and synchronizations.
+Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items, Google Places discovery, contingency fallback plans, wishlist radar, backups, and synchronizations.
 
 ## Configuration & Headers
 - **Base URL**: \`https://<your-instance-domain>/api/v1\`
@@ -7164,7 +7440,7 @@ Travelers encounter unexpected queues, closures, and weather changes. Whenever p
 ## Available Tool Actions & Endpoints
 
 ### 1. \`get_status\`
-Check instance health, version, capabilities, trip counts, and active integration flags.
+Check instance health, version, trip counts, and active integration flags.
 - **Method**: \`GET /api/v1/status\`
 
 ### 2. \`list_trips\`
@@ -7172,15 +7448,32 @@ Retrieve all existing trips to check dates or find a trip ID.
 - **Method**: \`GET /api/v1/trips\`
 
 ### 3. \`get_trip\`
-Fetch complete trip details including all segments, links, attachments, and notes.
+Fetch complete trip details including all segments and notes.
 - **Method**: \`GET /api/v1/trips/:id\`
 
 ### 4. \`create_trip\`
-Create a new multi-day trip container.
+Create a new multi-day trip container (supports both fixed dates and \`dateUndecided: true\` + \`days\` drafts).
 - **Method**: \`POST /api/v1/trips\`
+- **Payload**:
+  \`\`\`json
+  {
+    "from": "TPE",
+    "to": "NRT",
+    "start": "2026-10-15",
+    "end": "2026-10-20",
+    "label": "Tokyo Autumn Voyage",
+    "timezone": "Asia/Tokyo",
+    "notes": "Autumn trip to Tokyo and Hakone"
+  }
+  \`\`\`
+
+### 4b. \`set_trip_dates\`
+Lock a departure date on an undecided multi-day draft trip and automatically map all \`day\` segments to calendar dates.
+- **Method**: \`POST /api/v1/trips/:id/set-dates\`
+- **Payload**: \`{ "start": "2026-11-10" }\` (optional \`"end"\`).
 
 ### 5. \`update_trip\`
-Modify trip dates, destination, notes, timezone, photo, links, or attachments.
+Modify trip dates, destination, notes, timezone, or photo.
 - **Method**: \`PUT /api/v1/trips/:id\`
 
 ### 6. \`delete_trip\`
@@ -7190,6 +7483,31 @@ Delete a trip and its entire itinerary.
 ### 7. \`add_segments\` (Batch or Single)
 Add itinerary items to a trip. Pass an array of items for high-performance batch creation.
 - **Method**: \`POST /api/v1/trips/:id/segments\`
+- **Payload**:
+  \`\`\`json
+  [
+    {
+      "type": "flight",
+      "name": "BR198 TPE to NRT",
+      "start": "2026-10-15T08:50",
+      "end": "2026-10-15T13:15",
+      "note": "Terminal 2, Seat 12A",
+      "conf": "BR-78910"
+    },
+    {
+      "type": "restaurant",
+      "name": "Ginza Kagari Ramen",
+      "address": "6-4-12 Ginza, Chuo-ku, Tokyo",
+      "start": "2026-10-15T18:00",
+      "note": "Famous Tori Paitan ramen",
+      "fallback": {
+        "name": "Kyushu Jangara Ginza",
+        "address": "6-12-1 Ginza, Chuo-ku, Tokyo",
+        "note": "Quick tonkotsu backup"
+      }
+    }
+  ]
+  \`\`\`
 
 ### 8. \`update_segment\`
 Update an individual itinerary item.
@@ -7206,10 +7524,23 @@ Delete a segment. Deletion is automatically tombstoned to prevent calendar/email
 ### 11. \`search_places\`
 Search Google Places for verified venues, ratings, review counts, and open status.
 - **Method**: \`POST /api/v1/places/search\`
+- **Payload**:
+  \`\`\`json
+  {
+    "query": "Ginza Kagari Ramen",
+    "language": "zh-TW"
+  }
+  \`\`\`
 
 ### 12. \`get_place_details\`
 Retrieve operating hours, phone, website, and location details for a Google Place ID.
 - **Method**: \`POST /api/v1/places/details\`
+- **Payload**:
+  \`\`\`json
+  {
+    "placeId": "ChIJb7c_..."
+  }
+  \`\`\`
 
 ### 13. \`list_wishes\`
 List tracked travel wishlist destinations, preferred months, and budgets.
@@ -7218,6 +7549,17 @@ List tracked travel wishlist destinations, preferred months, and budgets.
 ### 14. \`add_wish\`
 Add or update a travel wishlist item.
 - **Method**: \`POST /api/v1/wishes\`
+- **Payload**:
+  \`\`\`json
+  {
+    "from": "TPE",
+    "dest": "KIX",
+    "days": "6",
+    "month": "November",
+    "budget": "NT$35,000",
+    "note": "Autumn foliage direct flight"
+  }
+  \`\`\`
 
 ### 15. \`delete_wish\`
 Delete a wishlist radar item.
@@ -7238,28 +7580,47 @@ Download full instance JSON export.
 ### 19. \`chat_copilot\`
 Query 888travel's internal AI copilot with active trip context.
 - **Method**: \`POST /api/v1/copilot/chat\`
+- **Payload**:
+  \`\`\`json
+  {
+    "currentTripId": "t_tokyo_2026",
+    "messages": [
+      { "role": "user", "content": "Suggest a dinner spot near Shinjuku with a fallback." }
+    ]
+  }
+  \`\`\`
 
-### 20. \`manage_files\`
-Upload, list, download, or delete PDF e-tickets, screenshots, \`.md\`, \`.docx\`, or \`.gpx\` files in the KV File Vault.
+### 20. \`upload_file\` / \`list_files\` / \`get_file\` / \`delete_file\`
+Manage binary & text travel artifacts (PDF e-tickets, screenshots, \`.md\`, \`.docx\`, \`.gpx\`) in the KV File Vault.
 - **Methods**: \`POST /api/v1/files\`, \`GET /api/v1/files\`, \`GET /api/v1/files/:fid\`, \`DELETE /api/v1/files/:fid\`
 
 ### 21. \`parse_gpx\`
-Parse raw GPX XML into track geometry, elevation gain/loss, DIN 33466 hiking time, and waypoint splits.
+Parse \`.gpx\` XML into simplified track geometry, elevation gain/loss, DIN 33466 hiking time, and waypoint splits (\`apply: true\` creates a \`hike\` segment).
 - **Method**: \`POST /api/v1/gpx/parse\`
 
 ### 22. \`ingest_artifact\`
-Extract structured segments, flight confirmations, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, or URLs.
+Extract structured segments, flight/hotel confirmations, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, or public URLs.
 - **Method**: \`POST /api/v1/ingest\`
 
 ### 23. \`manage_trip_links\`
-Add or delete traveler reference link bookmarks on a trip.
+Add or delete traveler/friend recommendation link bookmarks on a trip.
 - **Methods**: \`POST /api/v1/trips/:id/links\`, \`DELETE /api/v1/trips/:id/links/:lid\`
 
 ### 24. \`update_segment_menu\`
-Set or update restaurant menu items and pre-ordered quantities (\`qty\`, \`forWhom\`).
+Populate or update restaurant menu dishes, original names, prices, and pre-order quantities (\`qty\`, \`forWhom\`).
 - **Method**: \`PUT /api/v1/trips/:id/segments/:sid/menu\`
 
 ### 25. \`export_trip_markdown\`
-Export a single trip itinerary (including GPX stats, restaurant pre-orders, and links) as Markdown or JSON.
+Export a trip itinerary (including GPX stats, restaurant pre-orders, and links) as Markdown or JSON.
 - **Method**: \`GET /api/v1/trips/:id/export?format=markdown\`
+
+---
+
+## Operational Guidelines for Agents
+- On the start of a new conversation, call \`GET /api/v1/status\` first. If \`version\` or \`capabilities\` has changed since your cached instructions, re-fetch \`/skill.md\` or \`/llms-full.txt\` (\`docs.skillMd\` / \`docs.llmsFullTxt\`) before planning.
+- When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\`.
+- Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
+- When the user provides ticket screenshots, PDFs, Markdown/Docs files, \`.gpx\` trails, restaurant menus, or friend recommendation URLs, use \`POST /api/v1/ingest\`, \`POST /api/v1/files\`, or \`POST /api/v1/gpx/parse\`.
+- In \`note\`, include key operational details such as flight times (\`09:00-11:30\`), confirmation codes, or booking deadlines.
+- Use \`search_places\` before adding dining or attractions to ensure accurate names, ratings, and addresses.
 `;

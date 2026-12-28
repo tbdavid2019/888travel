@@ -225,6 +225,7 @@ Export a trip itinerary (including GPX stats, restaurant pre-orders, and links) 
 ---
 
 ## Operational Guidelines for Agents
+- On the start of a new conversation, call `GET /api/v1/status` first. If `version` or `capabilities` has changed since your cached instructions, re-fetch `/skill.md` or `/llms-full.txt` (`docs.skillMd` / `docs.llmsFullTxt`) before planning.
 - When planning an entire itinerary, first call `GET /api/v1/trips` to find if a trip already exists for the dates, or create one using `POST /api/v1/trips`.
 - Use the batch `POST /api/v1/trips/:id/segments` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
 - When the user provides ticket screenshots, PDFs, Markdown/Docs files, `.gpx` trails, restaurant menus, or friend recommendation URLs, use `POST /api/v1/ingest`, `POST /api/v1/files`, or `POST /api/v1/gpx/parse`.

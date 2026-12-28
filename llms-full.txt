@@ -125,20 +125,37 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### 4.1 System & Diagnostics
 
 #### `GET /api/v1/status`
-Returns instance health, version, metric counts, and configured integrations.
+Returns instance health, version, `capabilities`, `docs` discovery URLs, metric counts, and configured integrations. Already-connected agents should check `version` / `capabilities` on session start and re-fetch `docs.llmsFullTxt` or `docs.skillMd` when upgraded.
 - **Request**: No body required.
 - **Response**: `200 OK`
 ```json
 {
   "ok": true,
-  "version": "2.8.0",
+  "service": "888travel",
+  "version": "2.12.0",
   "instance": "https://travel.david888.com",
-  "serverTime": "2026-10-07T12:00:00.000Z",
-  "totalTrips": 3,
-  "upcomingTrips": 2,
+  "serverTime": "2026-12-28T12:00:00.000Z",
+  "totalTrips": 4,
+  "upcomingTrips": 4,
+  "draftTrips": 0,
   "totalWishes": 1,
+  "capabilities": [
+    "trips_crud",
+    "gpx_hiking",
+    "files_vault",
+    "multimodal_ingest",
+    "reference_links",
+    "restaurant_menu_preorder",
+    "markdown_export"
+  ],
+  "docs": {
+    "version": "2.12.0",
+    "llmsTxt": "https://travel.david888.com/llms.txt",
+    "llmsFullTxt": "https://travel.david888.com/llms-full.txt",
+    "skillMd": "https://travel.david888.com/skill.md"
+  },
   "integrations": {
-    "llm": { "configured": true, "provider": "groq", "model": "llama-3.3-70b-versatile" },
+    "llm": { "configured": true, "provider": "groq", "model": "qwen/qwen3.8-27b" },
     "googlePlaces": { "configured": true },
     "googleCalendar": { "configured": true },
     "resend": { "configured": true }
