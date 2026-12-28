@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.10.1] - 2026-12-29
+
+### Added / GitHub Actions Cloudflare Workers 自動部署工作流
+- **CI/CD 自動部署 ([.github/workflows/deploy-worker.yml](file:///Users/david/Documents/git/tbdavid2019/travel-roamradar/.github/workflows/deploy-worker.yml))**：
+  - 新增 `Deploy Cloudflare Worker` GitHub Action：每次推送到 `main` 分支（或手動觸發 `workflow_dispatch`）時自動執行語法編譯與鏡像檔案一致校驗（`cmp`），並透過 `cloudflare/wrangler-action@v3` 自動部署至 Cloudflare Workers。
+  - 更新 [README.md](file:///Users/david/Documents/git/tbdavid2019/travel-roamradar/README.md) 補充 `CLOUDFLARE_API_TOKEN` GitHub Secret 設定說明。
+
 ## [2.10.0] - 2026-12-29
 
 ### Added / Multi-Token Agent API Keys (多組獨立 Agent API 金鑰管理)

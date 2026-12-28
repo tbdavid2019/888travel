@@ -131,6 +131,8 @@ wrangler kv namespace create TRIPS
 wrangler deploy
 ```
 
+> **🤖 GitHub Actions 自動部署 (CI/CD)**：本倉庫已內建 [.github/workflows/deploy-worker.yml](.github/workflows/deploy-worker.yml)。只要在 GitHub Repo **Settings → Secrets and variables → Actions** 新增一個具備 Workers 編輯權限的 `CLOUDFLARE_API_TOKEN`，未來每次推送到 `main` 分支即會自動完成語法/鏡像驗證並執行 `wrangler deploy` 部署上線。
+
 ---
 
 ## 📱 安裝至手機主畫面 (PWA 指引)
