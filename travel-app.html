@@ -175,10 +175,10 @@
   .toggle .caret{font-size:12px}
   .itin{padding:8px 26px 22px;display:none}
   .trip.open .itin{display:block}
-  .plan{display:grid;grid-template-columns:40px 1fr auto;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+  .plan{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
   .plan .dotwrap{position:relative;display:flex;justify-content:center}
-  .plan .dot{width:14px;height:14px;border-radius:50%}
-  .plan .ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .plan .dot{width:8px;height:8px;border-radius:50%}
+  .plan .ttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .plan .nm{font-family:var(--display);font-weight:700;font-size:17px}
   .plan .type{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px}
   .plan{cursor:pointer}
@@ -209,13 +209,26 @@
   .places-acts button, .places-acts a{font-size:13.5px;padding:6px 12px;border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
   #g_places_btn:hover{background:rgba(255,90,53,.14)!important;transform:translateY(-1px);box-shadow:0 2px 8px rgba(255,90,53,.15)}
   #g_places_btn:active{transform:translateY(0)}
-  .plan .pmeta{display:flex;align-items:center;gap:12px}
+  .plan .pmeta{display:flex;align-items:center;gap:8px}
   .plan .when{font-family:var(--mono);font-size:14px;color:var(--ink);white-space:nowrap}
-  .plan .x{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;font-size:14px;line-height:1}
-  .plan .x:hover{color:var(--coral);border-color:rgba(255,90,53,.35)}
+  .plan .ico-act{width:28px;height:28px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;opacity:.35;transition:all .15s ease}
+  .plan:hover .ico-act,.plan:focus-within .ico-act{opacity:1;border-color:var(--line);background:var(--card)}
+  .plan .ico-act:hover{color:var(--ink);border-color:var(--ink)}
+  .plan .ico-act.del:hover{color:var(--coral);border-color:rgba(255,90,53,.4)}
+  @media(hover:none){.plan .ico-act{opacity:.7;border-color:var(--line);background:var(--card)}}
+  .card-more-wrap{position:relative;display:inline-flex}
+  .card-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:190px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 16px 40px -12px rgba(22,19,12,.25);z-index:40;display:none;flex-direction:column;gap:2px}
+  .card-menu.show{display:flex}
+  .card-menu button{width:100%;text-align:left;background:transparent;border:none;border-radius:9px;padding:9px 12px;font-family:var(--body);font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .card-menu button:hover{background:var(--soft)}
+  .card-menu button.del{color:var(--coral)}
+  .card-menu button.del:hover{background:rgba(255,90,53,.08)}
+  .card-menu .cm-sep{height:1px;background:var(--line);margin:4px 6px}
   .itin .empty{color:var(--faint);font-size:14.5px;padding:6px 0 4px}
-  .addplan{margin-top:16px;font-family:var(--body);font-weight:700;font-size:14.5px;color:var(--cobalt);background:rgba(30,64,255,.08);border:none;padding:10px 20px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-  .addplan.ical{margin-left:8px;color:var(--ink);background:var(--soft)}
+  .itin-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .addplan{margin-top:0;font-family:var(--body);font-weight:700;font-size:14.5px;color:var(--cobalt);background:rgba(30,64,255,.08);border:none;padding:9px 18px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .addplan.sub-act{color:var(--ink);background:var(--soft);border:1px solid var(--line);font-weight:600}
+  .addplan.sub-act:hover{background:var(--card);border-color:var(--coral);color:var(--coral)}
   .destinfo{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px;empty-cells:hide}
   .destinfo:empty{display:none}
   .destinfo .di{font-family:var(--mono);font-size:12.5px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
@@ -800,8 +813,9 @@
     .copilot-input{font-size:16px} /* Prevents iOS Safari auto-zoom */
     .trip-head{grid-template-columns:1fr}
     .trip-photo{height:170px;min-height:0}
-    .plan{grid-template-columns:22px 1fr;row-gap:6px}
-    .plan .pmeta{grid-column:1 / -1;justify-content:flex-start;padding-left:34px;flex-wrap:wrap}
+    .plan{grid-template-columns:14px 1fr;row-gap:6px}
+    .plan .pmeta{grid-column:1 / -1;justify-content:flex-start;padding-left:26px;flex-wrap:wrap}
+    .trip.menu-open{overflow:visible;position:relative;z-index:20}
     .share-scrim{flex-direction:column;align-items:safe center;justify-content:flex-start;gap:16px;padding:16px}
     .ig-card{width:min(92vw,432px);height:auto}
     .ig-side{width:min(92vw,432px)}
@@ -944,10 +958,11 @@
   .preview-md{max-height:60vh;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:14px;line-height:1.65}
   @media print{
     body{background:#fff!important;color:#000!important}
-    .topbar,.tabs,.ctl,.card-acts,.addplan,.copilot-scrim,.scrim,.app-footer,.hub-acts,.mini,.x,#hero,#stats{display:none!important}
+    .topbar,.tabs,.ctl,.card-acts,.itin-acts,.addplan,.copilot-scrim,.scrim,.app-footer,.hub-acts,.mini,.x,.ico-act,#hero,#stats{display:none!important}
     .trip .itin{display:block!important}
     .trip{break-inside:avoid;border:1px solid #ccc!important;box-shadow:none!important}
   }
+  .trip.menu-open{overflow:visible;position:relative;z-index:20}
 </style>
 </head>
 <body>
@@ -2319,7 +2334,7 @@
 
     var fbBrand = document.querySelector(".foot-brand");
     if(fbBrand) {
-      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2.6.4</span>';
+      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2.12.0</span>';
     }
     var footLinks = document.querySelector(".foot-links");
     if(footLinks) {
@@ -2461,7 +2476,7 @@
       metaPills += '</div>';
     }
     return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
-      '<div class="dotwrap"><span class="dot" style="background:'+cc.c+';box-shadow:0 0 0 4px var(--card),0 0 0 5px '+cc.c+'"></span></div>'+
+      '<div class="dotwrap"><span class="dot" style="background:'+cc.c+'"></span></div>'+
       '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
         segTypeBadge(s.type)+
         ratingBadge+fbBadge+'</div>'+
@@ -2471,20 +2486,17 @@
         (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
       '</div>'+
       '<div class="pmeta">'+(when?'<span class="when">'+esc(when)+'</span>':'')+
-        '<button class="mini" data-editseg="'+t.id+'|'+s.sid+'">'+(isZH()?"編輯":"Edit")+'</button>'+
-        '<button class="x" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
+        '<button type="button" class="ico-act" data-editseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"編輯":"Edit")+'">'+lucideIcon('pencil',13)+'</button>'+
+        '<button type="button" class="ico-act del" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
     '</div>';
   }
   function itinerary(t){
     var segs=(t.segments||[]).slice().sort(segCmp);
     var undecided=isUndecided(t);
-    var addBtn='<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
-               '<button class="addplan" data-magic="'+t.id+'" style="border-color:rgba(255,90,53,.4);color:var(--coral)">'+lucideIcon('sparkles',14)+' '+(isZH()?"智慧匯入 (截圖/PDF/連結/菜單)":"Smart Import")+'</button>'+
-               '<button class="addplan gpx-btn" data-impgpx="'+t.id+'">'+lucideIcon('mountain',14)+' '+(isZH()?"匯入 GPX":"Import GPX")+'</button>'+
-               (undecided?'':'<button class="addplan ical" data-ics="'+t.id+'">'+(isZH()?"📅 加入行事曆":"📅 Add to calendar")+'</button>')+
-               '<button class="addplan ical" data-exportmd="'+t.id+'">'+lucideIcon('file-text',14)+' '+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</button>'+
-               '<button class="addplan ical" data-clone="'+t.id+'">'+(isZH()?"📋 複製新版本":"📋 Clone version")+'</button>'+
-               '<button class="addplan" data-sharetrip="'+t.id+'">'+(isZH()?"🔗 分享旅程":"🔗 Share trip")+'</button>';
+    var addBtn='<div class="itin-acts">'+
+                 '<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
+                 '<button class="addplan sub-act" data-magic="'+t.id+'">'+lucideIcon('plus',14)+' '+(isZH()?"匯入檔案 / GPX / 連結":"Import")+'</button>'+
+               '</div>';
     if(undecided){
       var totalDays=tripDays(t);
       var groups='';
@@ -2493,7 +2505,7 @@
         var dayTitle=isZH()?("Day "+d+" · 第 "+d+" 天"):("Day "+d);
         var dayRows=daySegs.length
           ? daySegs.map(function(s){return renderPlanRow(t, s);}).join("")
-          : '<div class="day-empty">'+(isZH()?"這一天尚未安排細項":"No plans for Day "+d+" yet")+'</div>';
+          : '<div class="day-empty">'+(isZH()?"尚未安排":"Empty")+'</div>';
         groups+='<div class="day-grp">'+
           '<div class="day-hdr">'+
             '<span class="day-hdr-ttl">'+dayTitle+' <span class="day-hdr-cnt">('+daySegs.length+(isZH()?" 項":"")+')</span></span>'+
@@ -2504,47 +2516,35 @@
       }
       return '<div class="itin">'+groups+addBtn+'</div>';
     }
-    if(!segs.length)return '<div class="itin"><div class="empty">'+(isZH()?"尚無細項規劃。點擊下方新增，或透過同步自動匯入。":"No plans yet. Add one below, or synced bookings will land here.")+'</div>'+addBtn+'</div>';
+    if(!segs.length)return '<div class="itin"><div class="empty">'+(isZH()?"尚無行程細項。":"No plans yet.")+'</div>'+addBtn+'</div>';
     var rows=segs.map(function(s){return renderPlanRow(t, s);}).join("");
     return '<div class="itin">'+rows+addBtn+'</div>';
   }
-  var openHubSet = {};
   function renderTripHubStrip(t){
     var atts = Array.isArray(t.attachments) ? t.attachments : [];
     var lnks = Array.isArray(t.links) ? t.links : [];
-    var hasAny = atts.length > 0 || lnks.length > 0;
-    var isOpen = Boolean(openHubSet[t.id] || hasAny);
-    var summary = (atts.length ? (atts.length + (isZH()?" 檔案":" files")) : "") +
-                  (atts.length && lnks.length ? " · " : "") +
-                  (lnks.length ? (lnks.length + (isZH()?" 連結":" links")) : "");
-    var bodyHtml = "";
-    if(isOpen && hasAny){
-      var attRow = atts.length ? ('<div class="hub-row">' + atts.map(function(a){
-        var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : "file-text");
-        return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(a.id)+'" title="'+esc(a.name)+'">'+
-          lucideIcon(iconNm, 13)+'<span class="nm">'+esc(a.name)+'</span>'+
-          '<button type="button" class="rm" data-delfile="'+t.id+'|'+esc(a.id)+'" title="'+(isZH()?"刪除檔案":"Delete file")+'">&times;</button></span>';
-      }).join("") + '</div>') : "";
-      var lnkRow = lnks.length ? ('<div class="hub-row">' + lnks.map(function(l){
-        return '<span class="lnk-chip" title="'+esc(l.summary||l.url)+'">'+
-          lucideIcon('link', 12)+'<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">'+esc(l.title||l.url)+'</a>'+
-          (l.recommendedBy ? '<span class="by">'+esc(l.recommendedBy)+'</span>' : '')+
-          '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px" title="'+(isZH()?"移除連結":"Remove link")+'">&times;</button></span>';
-      }).join("") + '</div>') : "";
-      bodyHtml = '<div class="hub-body">' + attRow + lnkRow + '</div>';
-    }
+    if(!atts.length && !lnks.length) return "";
+    var attRow = atts.length ? ('<div class="hub-row">' + atts.map(function(a){
+      var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : "file-text");
+      return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(a.id)+'" title="'+esc(a.name)+'">'+
+        lucideIcon(iconNm, 13)+'<span class="nm">'+esc(a.name)+'</span>'+
+        '<button type="button" class="rm" data-delfile="'+t.id+'|'+esc(a.id)+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></span>';
+    }).join("") + '</div>') : "";
+    var lnkRow = lnks.length ? ('<div class="hub-row">' + lnks.map(function(l){
+      return '<span class="lnk-chip" title="'+esc(l.summary||l.url)+'">'+
+        lucideIcon('link', 12)+'<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">'+esc(l.title||l.url)+'</a>'+
+        (l.recommendedBy ? '<span class="by">'+esc(l.recommendedBy)+'</span>' : '')+
+        '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px" title="'+(isZH()?"移除":"Remove")+'">&times;</button></span>';
+    }).join("") + '</div>') : "";
     return '<div class="hub-strip">'+
       '<div class="hub-head">'+
-        '<div class="hub-title">'+lucideIcon('paperclip',14)+' <span>'+(isZH()?"攻略檔案庫與網友連結":"Trip Vault &amp; Links")+'</span>'+
-          (summary ? '<span style="font-weight:500;color:var(--muted);font-size:12px">('+esc(summary)+')</span>' : '')+
-        '</div>'+
+        '<div class="hub-title">'+lucideIcon('paperclip',13)+' <span>'+(isZH()?"附件與連結":"Files &amp; Links")+'</span></div>'+
         '<div class="hub-acts">'+
-          '<button type="button" class="hub-btn magic" data-magic="'+t.id+'">'+lucideIcon('sparkles',12)+' '+(isZH()?"智慧匯入":"Smart Import")+'</button>'+
-          '<button type="button" class="hub-btn" data-upfile="'+t.id+'">'+lucideIcon('upload',12)+' '+(isZH()?"上傳檔案":"Upload")+'</button>'+
-          '<button type="button" class="hub-btn" data-addlink="'+t.id+'">'+lucideIcon('link',12)+' '+(isZH()?"新增連結":"+ Link")+'</button>'+
+          '<button type="button" class="hub-btn" data-upfile="'+t.id+'">+ '+(isZH()?"檔案":"File")+'</button>'+
+          '<button type="button" class="hub-btn" data-addlink="'+t.id+'">+ '+(isZH()?"連結":"Link")+'</button>'+
         '</div>'+
       '</div>'+
-      bodyHtml+
+      '<div class="hub-body">' + attRow + lnkRow + '</div>'+
     '</div>';
   }
   function tripCard(t){
@@ -2565,10 +2565,22 @@
     if(gpxSegs.length){
       var sumKm=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.distanceKm)||0);},0);
       var sumGain=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.gainM)||0);},0);
-      gpxChip='<span class="gpx-trip-chip">🥾 '+gpxSegs.length+(isZH()?" 條GPX":" GPX")+' · '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m</span>';
+      gpxChip='<span class="gpx-trip-chip">🥾 '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m</span>';
     }
     var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期並自動換算行程":"Pick departure date")+'">📅 '+(isZH()?"決定出發日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
+    var moreMenu='<div class="card-more-wrap">'+
+      '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多功能":"More")+'" style="padding:8px 11px">⋯</button>'+
+      '<div class="card-menu" id="cmenu_'+t.id+'">'+
+        '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',14)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
+        '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',14)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
+        (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',14)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
+        '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',14)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
+        '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',14)+' <span>'+(isZH()?"分享旅程":"Share trip")+'</span></button>'+
+        '<div class="cm-sep"></div>'+
+        '<button type="button" class="del" data-del="'+t.id+'">'+lucideIcon('trash-2',14)+' <span>'+(isZH()?"刪除旅程":"Delete trip")+'</span></button>'+
+      '</div>'+
+    '</div>';
     return '<article class="trip'+open+'" data-id="'+t.id+'">'+
       '<div class="trip-head">'+
         '<img class="trip-photo" src="'+esc(t.photo||destPhoto(t.to,600))+'"'+(t.photo?'':' data-city="'+esc(t.to)+'"')+' alt="'+esc(t.to)+'">'+
@@ -2578,7 +2590,7 @@
           (t.label?'<h3>'+esc(t.label)+'</h3>':'<h3 class="empty">'+(isZH()?"未命名旅程":"Untitled trip")+'</h3>')+
           '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+gpxChip+badge+'</div>'+
           '<div class="destinfo" data-dest="'+t.id+'"></div>'+
-        '</div><div class="card-acts">'+setDateBtn+'<button class="mini" data-clone="'+t.id+'" title="'+(isZH()?"複製為另一天數版本":"Clone as another duration version")+'">📋 '+(isZH()?"複製版本":"Clone")+'</button><button class="mini ai" data-ai="'+t.id+'" title="'+(isZH()?"AI 智慧規劃此旅程":"AI Planning")+'">✨ '+(isZH()?"AI 規劃":"AI Plan")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button><button class="mini del" data-del="'+t.id+'">'+(isZH()?"刪除":"Delete")+'</button></div></div></div>'+
+        '</div><div class="card-acts">'+setDateBtn+'<button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button>'+moreMenu+'</div></div></div>'+
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
       renderTripHubStrip(t)+
@@ -2989,38 +3001,33 @@
       '<div id="g_places_box" style="display:none;margin-bottom:12px"></div>';
     }
 
-    var gpxDropHtml = '<div class="gpx-drop" id="g_gpx_drop">'+
+    var showGpxBox = (curType === "hike" || Boolean(s.gpx));
+    var gpxDropHtml = '<div class="gpx-drop" id="g_gpx_drop" style="'+(showGpxBox?'':'display:none;')+'">'+
       '<input type="file" id="g_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none">'+
       '<div class="gpx-drop-head">'+
-        '<div class="gpx-drop-title">'+lucideIcon('mountain',16)+' <span>'+(isZH()?"匯入 GPX 登山軌跡 / 路線檔案":"Attach GPX Hiking Track / Route")+'</span></div>'+
-        '<button type="button" class="mini" id="g_gpx_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+lucideIcon('upload',13)+' <span>'+(isZH()?"選擇 .gpx 檔案":"Choose .gpx")+'</span></button>'+
+        '<div class="gpx-drop-title">'+lucideIcon('mountain',16)+' <span>'+(isZH()?"GPX 軌跡檔":"GPX Track")+'</span></div>'+
+        '<button type="button" class="mini" id="g_gpx_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+lucideIcon('upload',13)+' <span>'+(isZH()?"選擇 .gpx":"Choose .gpx")+'</span></button>'+
       '</div>'+
-      '<div class="gpx-drop-sub">'+(isZH()?"拖曳或點擊選擇 .gpx 檔，自動解析里程、爬升/下降、最高海拔、移動與預估路程時間、分段 ETA。":"Drop or select a .gpx file to parse distance, elevation gain/loss, moving & estimated duration, and split ETAs.")+'</div>'+
       '<div id="g_gpx_preview">'+(s.gpx ? renderGpxFormPreview(s.gpx) : '')+'</div>'+
     '</div>';
 
     var segAttList = Array.isArray(s.attachments) ? s.attachments : [];
-    var segAttHtml = '<div style="margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.35)">'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
-        '<span style="font-size:13px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:5px">'+lucideIcon('paperclip',14)+' '+(isZH()?"票券截圖 / PDF / 菜單 / 文件附件":"Tickets, PDFs, Menus &amp; Docs")+'</span>'+
-        '<div style="display:flex;gap:6px;align-items:center">'+
-          '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx" style="display:none">'+
-          '<button type="button" class="mini" id="g_att_add" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('upload',12)+' '+(isZH()?"上傳並附加":"Upload &amp; Attach")+'</button>'+
-        '</div>'+
-      '</div>'+
-      '<div id="g_att_pills" class="hub-row" style="margin-top:6px">'+(segAttList.map(function(a, idx){
+    var segAttHtml = '<div style="margin:6px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
+      '<div id="g_att_pills" class="hub-row" style="flex:1;min-width:0">'+(segAttList.map(function(a, idx){
         return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
       }).join(""))+'</div>'+
+      '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx" style="display:none">'+
+      '<button type="button" class="mini" id="g_att_add" style="min-height:30px;padding:4px 11px;font-size:12.5px">'+lucideIcon('paperclip',12)+' '+(isZH()?"附加檔案":"Attach")+'</button>'+
     '</div>';
 
-    // Fallback Plan Accordion (Always available for travel safety)
+    // Fallback Plan Accordion
     var hasFb = s.fallback && s.fallback.name;
     var fbHtml = '<div style="margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px;background:rgba(255,255,255,0.02)">'+
       '<div id="fb_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
         '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">'+
           '<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,90,53,0.12);color:var(--coral);font-weight:bold;font-size:14px">+</span>'+
-          '<span>'+(isZH()?"備用替代方案 (Fallback Plan)":"Backup / Fallback Plan")+'</span>'+
-          (hasFb ? '<span class="c-badge done" style="font-size:12px;padding:3px 8px;font-weight:600">'+(isZH()?"已填寫":"Ready")+'</span>' : '<span style="font-size:12.5px;color:var(--muted);font-weight:normal">'+(isZH()?"(客滿/休息/延誤備案)":"(optional backup)")+'</span>')+
+          '<span>'+(isZH()?"備案":"Fallback Plan")+'</span>'+
+          (hasFb ? '<span class="c-badge done" style="font-size:12px;padding:3px 8px;font-weight:600">'+(isZH()?"已填":"Ready")+'</span>' : '')+
         '</div>'+
         '<span id="fb_caret" style="font-size:13px;color:var(--muted)">'+(hasFb ? '▲' : '▼')+'</span>'+
       '</div>'+
@@ -3468,17 +3475,12 @@
     var gpxDashHtml = renderGpxDashboardHtml(s, tr);
     var menuDashHtml = renderMenuDashboardHtml(s, tr);
     var segAtts = Array.isArray(s.attachments) ? s.attachments : [];
-    var segAttHtml = '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(244,239,228,.45)">'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
-        '<span style="font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件檔案與憑證":"Attachments &amp; Tickets")+'</span>'+
-        '<button type="button" class="mini" id="pd_magic_attach" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"智慧匯入截圖/PDF/菜單":"Smart Import")+'</button>'+
-      '</div>'+
-      (segAtts.length
-        ? ('<div class="hub-row" style="margin-top:8px">' + segAtts.map(function(a){
-            return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon('file-text',13)+'<span class="nm">'+esc(a.name)+'</span></span>';
-          }).join("") + '</div>')
-        : '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(isZH()?"尚無附件，可點擊編輯或智慧匯入附加機票截圖、PDF 憑證或菜單。":"No attachments yet.")+'</div>')+
-    '</div>';
+    var segAttHtml = segAtts.length ? ('<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(244,239,228,.45)">'+
+      '<div style="font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件":"Attachments")+'</div>'+
+      '<div class="hub-row">' + segAtts.map(function(a){
+        return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon('file-text',13)+'<span class="nm">'+esc(a.name)+'</span></span>';
+      }).join("") + '</div>'+
+    '</div>') : "";
 
     openModal('<h3 style="margin-bottom:6px">'+esc(s.name||(isZH()?"規劃項目":"Plan"))+'</h3>'+
       '<div class="chips" style="margin-bottom:10px">'+segTypeBadge(s.type)+(when?'<span class="c-date">'+esc(when)+'</span>':'')+ratingHtml+'</div>'+
@@ -3496,10 +3498,6 @@
     document.getElementById("pd_edit").onclick=function(){openSeg(tripId,sid);};
     if(s.gpx) mountGpxDashboard(tr, s);
     mountMenuDashboard(tr, s);
-    var pdMagicBtn = document.getElementById("pd_magic_attach");
-    if(pdMagicBtn){
-      pdMagicBtn.onclick = function(){ openMagicIngestModal(tr.id, s.type === "restaurant" ? "menu" : "file", s.sid); };
-    }
     modal.querySelectorAll("[data-pdprev]").forEach(function(el){
       el.onclick = function(){ openFilePreviewModal(tr.id, el.dataset.pdprev); };
     });
@@ -3550,10 +3548,10 @@
     var estTotal = preItems.reduce(function(acc, it){ return acc + (Number(it.price)||0) * (it.qty||0); }, 0);
     return '<div class="menu-dash" id="menuDash">'+
       '<div class="menu-dash-head">'+
-        '<div class="menu-dash-title">'+lucideIcon('utensils',15)+' <span>'+(isZH()?"餐廳菜單與點餐預選":"Restaurant Menu &amp; Pre-Order")+'</span></div>'+
+        '<div class="menu-dash-title">'+lucideIcon('utensils',15)+' <span>'+(isZH()?"菜單與點餐預選":"Menu &amp; Pre-Order")+'</span></div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-          '<button type="button" class="mini" id="menuParseBtn" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"拍菜單/貼連結解析":"AI Parse Menu")+'</button>'+
-          '<button type="button" class="mini" id="menuAddItemBtn" style="min-height:28px;padding:3px 10px;font-size:12px">+ '+(isZH()?"新增菜色":"Add Dish")+'</button>'+
+          '<button type="button" class="mini" id="menuParseBtn" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"匯入菜單":"Import Menu")+'</button>'+
+          '<button type="button" class="mini" id="menuAddItemBtn" style="min-height:28px;padding:3px 10px;font-size:12px">+ '+(isZH()?"菜色":"Dish")+'</button>'+
           (preItems.length ? '<button type="button" class="mini primary" id="menuWaiterBtn" style="min-height:28px;padding:3px 10px;font-size:12px">🗣️ '+(isZH()?"給店員看":"Show Waiter")+'</button>' : '')+
         '</div>'+
       '</div>'+
@@ -3561,10 +3559,10 @@
         '<div class="menu-summary-bar">'+
           '<span id="menuSumText">'+
             (preItems.length
-              ? (isZH()?('已預選 <b>'+preItems.length+'</b> 項 · 共 '+preItems.reduce(function(a,x){return a+(x.qty||0);},0)+' 份'+(estTotal>0?(' · 預估 <b>'+esc(cur)+' '+estTotal+'</b>'):'')):('<b>'+preItems.length+'</b> selected'+(estTotal>0?(' · Est. <b>'+esc(cur)+' '+estTotal+'</b>'):'')))
-              : (isZH()?"點擊右側 + 預選想點的餐點與同行者姓名":"Tap + to pre-select dishes before arriving"))+
+              ? (isZH()?('已選 <b>'+preItems.length+'</b> 項 · '+preItems.reduce(function(a,x){return a+(x.qty||0);},0)+' 份'+(estTotal>0?(' · '+esc(cur)+' <b>'+estTotal+'</b>'):'')):('<b>'+preItems.length+'</b> selected'+(estTotal>0?(' · Est. <b>'+esc(cur)+' '+estTotal+'</b>'):'')))
+              : (isZH()?"點擊 + 預選想點的菜色":"Tap + to pre-select dishes"))+
           '</span>'+
-          '<button type="button" class="mini primary" id="menuSaveBtn" style="min-height:28px;padding:3px 12px;font-size:12px">'+(isZH()?"儲存預選清單":"Save Pre-order")+'</button>'+
+          '<button type="button" class="mini primary" id="menuSaveBtn" style="min-height:28px;padding:3px 12px;font-size:12px">'+(isZH()?"儲存":"Save")+'</button>'+
         '</div>'+
         '<div class="menu-items-list" id="menuItemsList">'+
           items.map(function(it, idx){
@@ -3577,7 +3575,7 @@
                 (it.note?'<div class="menu-item-note">'+esc(it.note)+'</div>':'')+
               '</div>'+
               '<div class="menu-qty-ctrl">'+
-                '<input type="text" class="menu-who-inp" data-mwho="'+idx+'" value="'+esc(it.forWhom||"")+'" placeholder="'+(isZH()?"誰點/備註":"Who")+'">'+
+                '<input type="text" class="menu-who-inp" data-mwho="'+idx+'" value="'+esc(it.forWhom||"")+'" placeholder="'+(isZH()?"同行者":"Who")+'">'+
                 '<button type="button" class="menu-qbtn" data-mdec="'+idx+'">−</button>'+
                 '<span class="menu-qnum" id="mq_'+idx+'">'+q+'</span>'+
                 '<button type="button" class="menu-qbtn" data-minc="'+idx+'">+</button>'+
@@ -3585,7 +3583,7 @@
             '</div>';
           }).join("")+
         '</div>'
-      ) : ('<div style="font-size:13px;color:var(--muted)">'+(isZH()?"尚未建立菜單。可點擊上方「AI Parse Menu」上傳菜單截圖／連結自動整理，或手動新增菜色進行行前點餐預選。":"No menu items yet. Parse a menu photo/link with AI or add dishes manually.")+'</div>'))+
+      ) : ('<div style="font-size:13px;color:var(--muted)">'+(isZH()?"尚未新增菜單":"No menu items yet.")+'</div>'))+
       '<div id="menuInlineAdd" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">'+
         '<div class="two" style="gap:8px;margin-bottom:6px">'+
           '<input id="mi_name" placeholder="'+(isZH()?"菜名（例：厚切牛舌定食）":"Dish name")+'">'+
@@ -3786,6 +3784,8 @@
     if(typeSel){
       typeSel.onchange = function(){
         updateSegFormPlaceholders(this.value);
+        var gBox = document.getElementById("g_gpx_drop");
+        if(gBox) gBox.style.display = (this.value === "hike" || currentGpx) ? "" : "none";
       };
     }
 
@@ -4649,9 +4649,8 @@
 
   function openQuickUploadModal(tripId){
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
-    openModal('<h3>📂 '+(isZH()?"上傳旅遊檔案至雲端檔案庫":"Upload Files to Trip Vault")+'</h3>'+
-      '<div class="hint" style="margin-top:0;margin-bottom:12px">'+(isZH()?"支援 PDF 電子機票、訂房憑證、機票截圖、Markdown 攻略、DOCX 文件或 GPX 檔（單檔上限 10 MB）。":"Supports PDFs, ticket screenshots, Markdown, DOCX, or GPX (max 10 MB each).")+'</div>'+
-      '<div class="field"><label>'+(isZH()?"檔案分類":"Category")+'</label><select id="up_kind">'+
+    openModal('<h3>📂 '+(isZH()?"上傳檔案":"Upload Files")+'</h3>'+
+      '<div class="field"><label>'+(isZH()?"分類":"Category")+'</label><select id="up_kind">'+
         '<option value="ticket">'+(isZH()?"🎫 機票 / 車票 / 訂房憑證":"🎫 Ticket / Booking")+'</option>'+
         '<option value="screenshot">'+(isZH()?"🖼️ 截圖 / 圖片":"🖼️ Screenshot / Image")+'</option>'+
         '<option value="doc">'+(isZH()?"📝 Markdown / PDF / 攻略文件":"📝 Markdown / PDF / Docs")+'</option>'+
@@ -4740,33 +4739,33 @@
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
     var activeTab = defaultTab || "file"; // "file" | "url" | "text" | "menu"
     var lastResult = null;
-    openModal('<h3>✨ '+(isZH()?"AI 智慧解析匯入":"AI Magic Import")+'</h3>'+
-      '<div class="hint" style="margin-top:0;margin-bottom:10px;font-size:13px">'+(isZH()?"上傳機票截圖、PDF 電子憑證、Markdown / DOCX 攻略、GPX 路線、貼上網友推薦連結，或拍餐廳菜單自動整理為結構化行程與點餐清單。":"Upload flight screenshots, PDFs, Markdown/DOCX guides, GPX, paste links, or parse restaurant menus automatically.")+'</div>'+
+    openModal('<h3>'+(isZH()?"匯入行程資料":"Import Data")+'</h3>'+
       '<div class="ingest-tabs" id="ing_tabs">'+
-        '<button type="button" class="ingest-tab'+(activeTab==="file"?' active':'')+'" data-itab="file">📄 '+(isZH()?"截圖 / PDF / MD / Docs":"File / Image / PDF")+'</button>'+
-        '<button type="button" class="ingest-tab'+(activeTab==="url"?' active':'')+'" data-itab="url">🔗 '+(isZH()?"網友連結 Link":"Web Link")+'</button>'+
-        '<button type="button" class="ingest-tab'+(activeTab==="menu"?' active':'')+'" data-itab="menu">🍽️ '+(isZH()?"餐廳菜單 (圖/文字/連結)":"Restaurant Menu")+'</button>'+
-        '<button type="button" class="ingest-tab'+(activeTab==="text"?' active':'')+'" data-itab="text">📝 '+(isZH()?"貼上文字 / Markdown":"Paste Text / MD")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="file"?' active':'')+'" data-itab="file">📄 '+(isZH()?"檔案 / 截圖":"File / Image")+'</button>'+
+        '<button type="button" class="ingest-tab" data-itab="gpx">🥾 GPX</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="url"?' active':'')+'" data-itab="url">🔗 '+(isZH()?"連結":"Link")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="menu"?' active':'')+'" data-itab="menu">🍽️ '+(isZH()?"菜單":"Menu")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="text"?' active':'')+'" data-itab="text">📝 '+(isZH()?"文字":"Text")+'</button>'+
       '</div>'+
       '<div id="ing_pane_file" style="'+(activeTab==="file"||activeTab==="menu"?'':'display:none')+'">'+
-        '<div class="field"><label>'+(isZH()?"選擇檔案（截圖 PNG/JPG、PDF、Markdown .md、Word .docx、.gpx）":"Choose File (Image, PDF, .md, .docx, .gpx)")+'</label><input id="ing_file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.docx,.gpx"></div>'+
-        '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:-4px 0 10px"><input type="checkbox" id="ing_savefile" checked> '+(isZH()?"同時將原始檔案保存至雲端檔案庫":"Also save original file to Trip Vault")+'</label>'+
+        '<div class="field"><label>'+(isZH()?"選擇檔案（PDF / 圖片 / .md / .docx / .gpx）":"File (PDF / Image / .md / .docx / .gpx)")+'</label><input id="ing_file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.docx,.gpx"></div>'+
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:-4px 0 10px"><input type="checkbox" id="ing_savefile" checked> '+(isZH()?"保存原檔":"Save original file")+'</label>'+
       '</div>'+
       '<div id="ing_pane_url" style="'+(activeTab==="url"||activeTab==="menu"?'':'display:none')+'">'+
         '<div class="two" style="gap:8px">'+
-          '<div class="field"><label>'+(isZH()?"網頁 / 餐廳 / 遊記 URL":"URL")+'</label><input id="ing_url" type="url" placeholder="https://..."></div>'+
-          '<div class="field"><label>'+(isZH()?"推薦來源 / 備註 (選填)":"Source / Recommended by")+'</label><input id="ing_recby" placeholder="'+(isZH()?"例：網友推薦 / 部落客":"e.g. Blog / Friend")+'"></div>'+
+          '<div class="field"><label>URL</label><input id="ing_url" type="url" placeholder="https://..."></div>'+
+          '<div class="field"><label>'+(isZH()?"推薦來源":"Recommended by")+'</label><input id="ing_recby" placeholder="'+(isZH()?"選填":"Optional")+'"></div>'+
         '</div>'+
       '</div>'+
       '<div id="ing_pane_text" style="'+(activeTab==="text"||activeTab==="menu"?'':'display:none')+'">'+
-        '<div class="field"><label>'+(isZH()?"補充或貼上文字 / Markdown / 菜單內容":"Paste Text / Markdown / Menu List")+'</label><textarea id="ing_text" rows="4" placeholder="'+(isZH()?"貼上訂房文字、行程 Markdown，或餐廳菜色與價格列表…":"Paste confirmation text, Markdown itinerary, or menu text…")+'"></textarea></div>'+
+        '<div class="field"><label>'+(isZH()?"貼上文字 / Markdown / 菜單":"Paste Text / Markdown / Menu")+'</label><textarea id="ing_text" rows="4" placeholder="'+(isZH()?"訂房確認內容、攻略或菜單…":"Confirmation, notes, or menu…")+'"></textarea></div>'+
       '</div>'+
       '<div class="err" id="ing_err"></div>'+
       '<div id="ing_preview" style="margin-top:8px"></div>'+
       '<div class="modal-actions">'+
         '<button class="btn" id="ing_cancel">'+(isZH()?"關閉":"Close")+'</button>'+
-        '<button class="btn solid" id="ing_run">'+(isZH()?"開始 AI 解析":"Analyze Now")+'</button>'+
-        '<button class="btn solid" id="ing_apply" style="display:none;background:var(--green);border-color:var(--green)">'+(isZH()?"✓ 套用結果至行程":"✓ Apply to Trip")+'</button>'+
+        '<button class="btn solid" id="ing_run">'+(isZH()?"解析":"Parse")+'</button>'+
+        '<button class="btn solid" id="ing_apply" style="display:none;background:var(--green);border-color:var(--green)">'+(isZH()?"✓ 套用":"✓ Apply")+'</button>'+
       '</div>');
 
     function refreshPanes(){
@@ -4776,6 +4775,7 @@
     }
     document.querySelectorAll("#ing_tabs .ingest-tab").forEach(function(b){
       b.onclick = function(){
+        if(b.dataset.itab === "gpx"){ openQuickGpxModal(tr.id); return; }
         activeTab = b.dataset.itab;
         document.querySelectorAll("#ing_tabs .ingest-tab").forEach(function(x){ x.classList.toggle("active", x === b); });
         refreshPanes();
@@ -4933,8 +4933,7 @@
   function openTripExportModal(tripId){
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
     var md = tripToMarkdownLocal(tr);
-    openModal('<h3>📄 '+(isZH()?"匯出行程文件 (Markdown / PDF)":"Export Trip Document")+'</h3>'+
-      '<div class="hint" style="margin-top:0;margin-bottom:10px">'+(isZH()?"可下載完整 .md 檔（支援 Obsidian / Notion / AI Agent），或開啟列印模式另存為 PDF 手冊。":"Download .md for Obsidian/Notion/Agents or Print to PDF.")+'</div>'+
+    openModal('<h3>📄 '+(isZH()?"匯出行程 (Markdown / PDF)":"Export Trip")+'</h3>'+
       '<textarea id="exp_md_box" rows="11" style="font-family:var(--mono);font-size:12px" readonly>'+esc(md)+'</textarea>'+
       '<div class="modal-actions">'+
         '<button class="btn" id="exp_copy">'+lucideIcon('copy',14)+' <span>'+(isZH()?"複製 Markdown":"Copy MD")+'</span></button>'+
@@ -4958,9 +4957,27 @@
     };
   }
 
+  function closeAllCardMenus(){
+    document.querySelectorAll(".card-menu.show").forEach(function(m){ m.classList.remove("show"); });
+    document.querySelectorAll(".trip.menu-open").forEach(function(c){ c.classList.remove("menu-open"); });
+  }
+  document.addEventListener("click", function(e){
+    if(!e.target.closest(".card-more-wrap")) closeAllCardMenus();
+  });
+
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
+    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
     if(!t)return;
+    if(t.dataset.moremenu){
+      e.stopPropagation();
+      var menu = document.getElementById("cmenu_"+t.dataset.moremenu);
+      var card = t.closest(".trip");
+      var wasOpen = menu && menu.classList.contains("show");
+      closeAllCardMenus();
+      if(menu && !wasOpen){ menu.classList.add("show"); if(card) card.classList.add("menu-open"); }
+      return;
+    }
+    closeAllCardMenus();
     if(t.dataset.ai){openCopilot(t.dataset.ai);}
     else if(t.dataset.magic){openMagicIngestModal(t.dataset.magic);}
     else if(t.dataset.upfile){openQuickUploadModal(t.dataset.upfile);}
@@ -4995,8 +5012,8 @@
     else if(t.dataset.editw){modal.dataset.editId=t.dataset.editw;openModal(wishForm(wishes.find(function(x){return x.id===t.dataset.editw;})));bindModal();}
     else if(t.dataset.addsegday){var adp=t.dataset.addsegday.split("|");openSeg(adp[0],null,parseInt(adp[1],10)||1);}
     else if(t.dataset.addseg){openSeg(t.dataset.addseg,null);}
-    else if(t.dataset.editseg){var p=t.dataset.editseg.split("|");openSeg(p[0],p[1]);}
-    else if(t.dataset.delseg){var p=t.dataset.delseg.split("|");delSeg(p[0],p[1]);}
+    else if(t.dataset.editseg){e.stopPropagation();var p=t.dataset.editseg.split("|");openSeg(p[0],p[1]);}
+    else if(t.dataset.delseg){e.stopPropagation();var p=t.dataset.delseg.split("|");delSeg(p[0],p[1]);}
     else if(t.dataset.ics){downloadICS(t.dataset.ics);}
     else if(t.dataset.sharetrip){shareTrip(t.dataset.sharetrip);}
     else if(t.dataset.photo){changePhoto(t.dataset.photo);}
