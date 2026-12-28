@@ -902,6 +902,24 @@ export default {
       if (!t) return new Response("This trip link is no longer active.", { status: 404 });
       return new Response(shareTripHtml(t), { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
+    const shareFileMatch = url.pathname.match(/^\/t\/([a-zA-Z0-9]+)\/files\/([a-zA-Z0-9_-]+)\/?$/);
+    if (shareFileMatch && request.method === "GET") {
+      const tok = shareFileMatch[1], fid = shareFileMatch[2];
+      let targetUid = "usr_admin", targetTripId = null;
+      const shareRaw = await env.TRIPS.get("share:" + tok);
+      if (shareRaw) {
+        try { const info = JSON.parse(shareRaw); targetUid = info.uid; targetTripId = info.tripId; } catch (e) {}
+      }
+      const store = await loadStore(env, targetUid);
+      const t = targetTripId ? store.trips[targetTripId] : Object.values(store.trips).find((x) => x.shareToken === tok);
+      if (!t) return new Response("Not found", { status: 404 });
+      const allAtts = [...(t.attachments || []), ...((t.segments || []).flatMap((s) => s.attachments || []))];
+      const ref = allAtts.find((a) => a && a.id === fid && a.kind !== "ticket");
+      if (!ref) return new Response("Forbidden or not found", { status: 404 });
+      const hit = await readVaultFile(env, targetUid, fid);
+      if (!hit) return new Response("Not found", { status: 404 });
+      return serveVaultFileResponse(hit.meta, hit.bytes, url.searchParams.get("download") === "1");
+    }
     // --- Calendar feed: one private ICS URL any calendar app can subscribe to
     // (Apple/Outlook/Google "from URL") - all trips with their plans, no OAuth
     // needed. Authorised by the feed token because calendar apps cannot send
@@ -972,6 +990,8 @@ export default {
             notes: t.notes || "",
             timezone: t.timezone || "",
             photo: t.photo || "",
+            links: t.links || [],
+            attachments: t.attachments || [],
             updatedAt: t.updatedAt || null,
             segmentCount: (t.segments || []).length,
             segments: t.segments || []
@@ -1015,6 +1035,8 @@ export default {
           notes: body.notes ? String(body.notes).trim() : "",
           timezone: body.timezone ? String(body.timezone).trim() : "",
           photo: body.photo ? String(body.photo).trim() : "",
+          links: sanitizeLinksList(body.links),
+          attachments: sanitizeAttachmentsList(body.attachments),
           segments: initialSegs,
           updatedAt: Date.now()
         };
@@ -1064,7 +1086,7 @@ export default {
         if (!s) return cors(json({ error: "Segment not found" }, 404));
 
         const body = await request.json().catch(() => ({}));
-        if (body.type) s.type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "other"].includes(body.type) ? body.type : s.type;
+        if (body.type) s.type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "hike", "other"].includes(body.type) ? body.type : s.type;
         if (body.name !== undefined) s.name = String(body.name).trim();
         if (body.address !== undefined) s.address = String(body.address).trim();
         if (body.note !== undefined) s.note = String(body.note).trim();
@@ -1097,6 +1119,28 @@ export default {
         if (body.openNow !== undefined) s.openNow = body.openNow;
         if (body.mapsUrl !== undefined) s.mapsUrl = body.mapsUrl;
         if (body.placeId !== undefined) s.placeId = body.placeId;
+        if (body.gpx === null) {
+          delete s.gpx;
+        } else if (body.gpx && typeof body.gpx === "object") {
+          const cleanGpx = sanitizeGpxPayload(body.gpx);
+          if (cleanGpx) s.gpx = cleanGpx;
+        }
+        if (body.attachments === null) {
+          delete s.attachments;
+        } else if (Array.isArray(body.attachments)) {
+          s.attachments = sanitizeAttachmentsList(body.attachments);
+        }
+        if (body.links === null) {
+          delete s.links;
+        } else if (Array.isArray(body.links)) {
+          s.links = sanitizeLinksList(body.links);
+        }
+        if (body.menu === null) {
+          delete s.menu;
+        } else if (body.menu && typeof body.menu === "object") {
+          const cleanMenu = sanitizeMenuPayload(body.menu);
+          if (cleanMenu) s.menu = cleanMenu;
+        }
         s.source = "manual";
 
         if (body.fallback === null) {
@@ -1181,6 +1225,8 @@ export default {
           if (body.timezone !== undefined) t.timezone = String(body.timezone).trim();
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
+          if (body.links !== undefined) t.links = sanitizeLinksList(body.links);
+          if (body.attachments !== undefined) t.attachments = sanitizeAttachmentsList(body.attachments);
           let pendingCalDelete = "";
           if (body.dateUndecided === true) {
             if (!isUndecidedTrip(t)) {
@@ -1266,13 +1312,22 @@ export default {
         return cors(json({
           ok: true,
           service: "888travel",
-          version: "2.9.0",
+          version: "2.12.0",
           instance: url.origin,
           serverTime: new Date().toISOString(),
           totalTrips: trips.length,
           upcomingTrips: upcoming,
           draftTrips,
           totalWishes: (store.wishes || []).length,
+          capabilities: [
+            "trips_crud",
+            "gpx_hiking",
+            "files_vault",
+            "multimodal_ingest",
+            "reference_links",
+            "restaurant_menu_preorder",
+            "markdown_export"
+          ],
           integrations: {
             llm: { configured: !!llm.apiKey, provider: llm.provider, model: llm.model, fallbackModel: llm.fallbackModel || null },
             googlePlaces: { configured: places.configured },
@@ -1436,6 +1491,247 @@ export default {
         const result = await dispatchAiChat(env, rawMessages, currentTripId, currentUid);
         if (!result.ok) return cors(json(result, result.status || 400));
         return cors(json(result));
+      }
+
+      // GET /api/v1/files - List stored files in KV File Vault (optional ?tripId=)
+      if (url.pathname === "/api/v1/files" && request.method === "GET") {
+        const tripId = (url.searchParams.get("tripId") || "").trim();
+        const files = await listVaultFiles(env, currentUid, tripId);
+        return cors(json({ ok: true, count: files.length, files }));
+      }
+
+      // POST /api/v1/files - Upload file (multipart/form-data OR JSON { name, mime, contentBase64|text, kind, tripId, sid, note })
+      if (url.pathname === "/api/v1/files" && request.method === "POST") {
+        try {
+          const ct = (request.headers.get("Content-Type") || "").toLowerCase();
+          let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "", parseGpx = true;
+          if (ct.includes("multipart/form-data")) {
+            const fd = await request.formData();
+            const f = fd.get("file");
+            if (!f || typeof f === "string") return cors(json({ error: "Missing 'file' field in multipart/form-data" }, 400));
+            fileName = f.name || String(fd.get("name") || "upload.bin");
+            mime = f.type || String(fd.get("mime") || "application/octet-stream");
+            bytes = new Uint8Array(await f.arrayBuffer());
+            kind = String(fd.get("kind") || "other");
+            note = String(fd.get("note") || "");
+            tripId = String(fd.get("tripId") || "");
+            sid = String(fd.get("sid") || "");
+            parseGpx = fd.get("parseGpx") !== "false";
+          } else {
+            const body = await request.json().catch(() => null);
+            if (!body || typeof body !== "object") return cors(json({ error: "Invalid request body" }, 400));
+            fileName = String(body.name || body.fileName || "file.txt");
+            mime = String(body.mime || body.mimeType || (fileName.endsWith(".md") ? "text/markdown" : (fileName.endsWith(".gpx") ? "application/gpx+xml" : "text/plain")));
+            if (body.contentBase64) bytes = base64ToUint8(body.contentBase64);
+            else if (typeof body.text === "string") bytes = new TextEncoder().encode(body.text);
+            else return cors(json({ error: "Provide 'contentBase64' or 'text' (or upload multipart/form-data)" }, 400));
+            kind = String(body.kind || "other");
+            note = String(body.note || "");
+            tripId = String(body.tripId || "");
+            sid = String(body.sid || "");
+            parseGpx = body.parseGpx !== false;
+          }
+          if ((fileName.toLowerCase().endsWith(".gpx") || mime.includes("gpx")) && kind === "other") kind = "gpx";
+          const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid });
+          let parsedGpx = null;
+          if (parseGpx && (fileName.toLowerCase().endsWith(".gpx") || mime.includes("gpx"))) {
+            try {
+              const store = tripId ? await loadStore(env, currentUid) : null;
+              const tz = (store && store.trips[tripId] && store.trips[tripId].timezone) || "Asia/Taipei";
+              parsedGpx = parseGpxXmlServer(new TextDecoder().decode(bytes), fileName, tz);
+            } catch (e) {}
+          }
+          return cors(json({
+            ok: true,
+            file: saved.ref,
+            url: `${url.origin}/api/v1/files/${saved.ref.id}`,
+            ...(parsedGpx ? { gpx: parsedGpx } : {})
+          }, 201));
+        } catch (err) {
+          return cors(json({ error: err && err.message ? err.message : String(err) }, 400));
+        }
+      }
+
+      // GET & DELETE /api/v1/files/:fid
+      const fileItemMatch = url.pathname.match(/^\/api\/v1\/files\/([a-zA-Z0-9_-]+)\/?$/);
+      if (fileItemMatch) {
+        const fid = fileItemMatch[1];
+        if (request.method === "GET") {
+          const hit = await readVaultFile(env, currentUid, fid);
+          if (!hit) return cors(json({ error: "File not found" }, 404));
+          const dl = url.searchParams.get("download") === "1";
+          return cors(serveVaultFileResponse(hit.meta, hit.bytes, dl));
+        }
+        if (request.method === "DELETE") {
+          await deleteVaultFile(env, currentUid, fid);
+          return cors(json({ ok: true, deleted: true, id: fid }));
+        }
+      }
+
+      // POST /api/v1/gpx/parse - Server-side GPX track/route/time parser (optionally attaches to tripId)
+      if (url.pathname === "/api/v1/gpx/parse" && request.method === "POST") {
+        try {
+          const ct = (request.headers.get("Content-Type") || "").toLowerCase();
+          let xml = "", fileName = "route.gpx", tz = "", tripId = "", apply = false;
+          if (ct.includes("xml") || ct.includes("gpx") || ct.includes("text/plain")) {
+            xml = await request.text();
+            fileName = url.searchParams.get("fileName") || "route.gpx";
+            tripId = url.searchParams.get("tripId") || "";
+            tz = url.searchParams.get("timezone") || "";
+            apply = url.searchParams.get("apply") === "1" || url.searchParams.get("apply") === "true";
+          } else {
+            const body = await request.json().catch(() => null);
+            if (!body || typeof body.xml !== "string") return cors(json({ error: "Missing 'xml' string in request body" }, 400));
+            xml = body.xml;
+            fileName = String(body.fileName || "route.gpx");
+            tripId = String(body.tripId || "");
+            tz = String(body.timezone || "");
+            apply = Boolean(body.apply);
+          }
+          const store = tripId ? await loadStore(env, currentUid) : null;
+          const activeTrip = store && store.trips[tripId] ? store.trips[tripId] : null;
+          const gpx = parseGpxXmlServer(xml, fileName, tz || (activeTrip && activeTrip.timezone) || "Asia/Taipei");
+          let createdSegment = null;
+          if (apply && activeTrip) {
+            createdSegment = buildManualSegment({
+              type: "hike",
+              name: gpx.trackName || fileName.replace(/\.gpx$/i, ""),
+              start: gpx.recordedStart || (!isUndecidedTrip(activeTrip) ? `${activeTrip.start}T${gpx.plannedStartTime || "06:00"}` : ""),
+              end: gpx.recordedEnd || "",
+              day: isUndecidedTrip(activeTrip) ? 1 : undefined,
+              startTime: gpx.plannedStartTime || "06:00",
+              note: `${gpx.distanceKm} km · +${gpx.gainM}m / -${gpx.lossM}m`,
+              gpx
+            });
+            activeTrip.segments = activeTrip.segments || [];
+            activeTrip.segments.push(createdSegment);
+            activeTrip.segments.sort(segCmp);
+            activeTrip.updatedAt = Date.now();
+            await saveStore(env, store, currentUid);
+          }
+          return cors(json({ ok: true, gpx, ...(createdSegment ? { segment: createdSegment } : {}) }));
+        } catch (err) {
+          return cors(json({ error: err && err.message ? err.message : "Failed to parse GPX" }, 400));
+        }
+      }
+
+      // POST /api/v1/ingest - Multimodal / PDF / Markdown / DOCX / Screenshot / URL / Menu Ingestion
+      if (url.pathname === "/api/v1/ingest" && request.method === "POST") {
+        try {
+          const ct = (request.headers.get("Content-Type") || "").toLowerCase();
+          let params = {};
+          if (ct.includes("multipart/form-data")) {
+            const fd = await request.formData();
+            const f = fd.get("file");
+            params = {
+              mode: String(fd.get("mode") || "auto"),
+              tripId: String(fd.get("tripId") || ""),
+              sid: String(fd.get("sid") || ""),
+              text: String(fd.get("text") || ""),
+              url: String(fd.get("url") || ""),
+              recommendedBy: String(fd.get("recommendedBy") || ""),
+              saveFile: fd.get("saveFile") !== "false",
+              apply: fd.get("apply") === "true" || fd.get("apply") === "1"
+            };
+            if (f && typeof f !== "string") {
+              params.fileName = f.name || "upload";
+              params.mime = f.type || "";
+              params.bytes = new Uint8Array(await f.arrayBuffer());
+            }
+          } else {
+            const body = await request.json().catch(() => null);
+            if (!body || typeof body !== "object") return cors(json({ error: "Invalid JSON body" }, 400));
+            params = {
+              mode: body.mode || "auto",
+              tripId: body.tripId || "",
+              sid: body.sid || "",
+              text: body.text || "",
+              url: body.url || "",
+              fileName: body.fileName || body.name || "",
+              mime: body.mime || body.mimeType || "",
+              recommendedBy: body.recommendedBy || "",
+              saveFile: body.saveFile !== false,
+              apply: Boolean(body.apply)
+            };
+            if (body.contentBase64) params.bytes = base64ToUint8(body.contentBase64);
+          }
+          const result = await dispatchSmartIngest(env, currentUid, params);
+          if (!result.ok) return cors(json(result, result.status || 400));
+          return cors(json(result));
+        } catch (err) {
+          return cors(json({ error: err && err.message ? err.message : String(err) }, 400));
+        }
+      }
+
+      // POST /api/v1/trips/:id/links - Add reference link bookmark to a trip
+      const tripLinksMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/links\/?$/);
+      if (tripLinksMatch && request.method === "POST") {
+        const tripId = tripLinksMatch[1];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        const body = await request.json().catch(() => null);
+        const clean = sanitizeLinkRef(body);
+        if (!clean) return cors(json({ error: "Valid http(s) 'url' is required" }, 400));
+        t.links = sanitizeLinksList([...(t.links || []).filter((x) => x.url !== clean.url), clean]);
+        t.updatedAt = Date.now();
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, link: clean, links: t.links }, 201));
+      }
+
+      // DELETE /api/v1/trips/:id/links/:lid - Remove reference link from a trip
+      const tripLinkDelMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/links\/([a-zA-Z0-9_-]+)\/?$/);
+      if (tripLinkDelMatch && request.method === "DELETE") {
+        const tripId = tripLinkDelMatch[1], lid = tripLinkDelMatch[2];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        t.links = (t.links || []).filter((l) => l.id !== lid);
+        t.updatedAt = Date.now();
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, deleted: true, id: lid }));
+      }
+
+      // PUT /api/v1/trips/:id/segments/:sid/menu - Set or update restaurant menu & pre-orders
+      const segMenuMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/segments\/([a-zA-Z0-9_-]+)\/menu\/?$/);
+      if (segMenuMatch && request.method === "PUT") {
+        const tripId = segMenuMatch[1], sid = segMenuMatch[2];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        const s = (t.segments || []).find((x) => x.sid === sid);
+        if (!s) return cors(json({ error: "Segment not found" }, 404));
+        const body = await request.json().catch(() => null);
+        if (body === null) {
+          delete s.menu;
+        } else {
+          const cleanMenu = sanitizeMenuPayload(body);
+          if (!cleanMenu) return cors(json({ error: "Valid menu payload with 'items' or 'sourceUrl' required" }, 400));
+          s.menu = cleanMenu;
+        }
+        s.source = "manual";
+        t.updatedAt = Date.now();
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, menu: s.menu || null }));
+      }
+
+      // GET /api/v1/trips/:id/export - Export single trip as Markdown (?format=markdown) or JSON (?format=json)
+      const tripExportMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/export\/?$/);
+      if (tripExportMatch && request.method === "GET") {
+        const tripId = tripExportMatch[1];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        const fmt = (url.searchParams.get("format") || "markdown").toLowerCase();
+        if (fmt === "json") return cors(json({ ok: true, trip: t }));
+        const md = tripToMarkdown(t);
+        const slug = encodeURIComponent((t.label || t.to || "trip").replace(/[^\w\u4e00-\u9fff-]+/g, "_"));
+        return cors(new Response(md, {
+          headers: {
+            "Content-Type": "text/markdown; charset=utf-8",
+            "Content-Disposition": `attachment; filename*=UTF-8''${slug}.md`
+          }
+        }));
       }
 
       return cors(json({ error: "Not found" }, 404));
@@ -1809,6 +2105,125 @@ export default {
       return cors(json(result));
     }
 
+    // In-App Multimodal / PDF / Markdown / Screenshot / URL / Menu Ingestion
+    if (url.pathname === "/ai/ingest" && request.method === "POST") {
+      try {
+        const ct = (request.headers.get("Content-Type") || "").toLowerCase();
+        let params = {};
+        if (ct.includes("multipart/form-data")) {
+          const fd = await request.formData();
+          const f = fd.get("file");
+          params = {
+            mode: String(fd.get("mode") || "auto"),
+            tripId: String(fd.get("tripId") || ""),
+            sid: String(fd.get("sid") || ""),
+            text: String(fd.get("text") || ""),
+            url: String(fd.get("url") || ""),
+            recommendedBy: String(fd.get("recommendedBy") || ""),
+            saveFile: fd.get("saveFile") !== "false",
+            apply: fd.get("apply") === "true" || fd.get("apply") === "1"
+          };
+          if (f && typeof f !== "string") {
+            params.fileName = f.name || "upload";
+            params.mime = f.type || "";
+            params.bytes = new Uint8Array(await f.arrayBuffer());
+          }
+        } else {
+          const body = await request.json().catch(() => null);
+          if (!body || typeof body !== "object") return cors(json({ error: "Invalid JSON body" }, 400));
+          params = {
+            mode: body.mode || "auto",
+            tripId: body.tripId || "",
+            sid: body.sid || "",
+            text: body.text || "",
+            url: body.url || "",
+            fileName: body.fileName || body.name || "",
+            mime: body.mime || body.mimeType || "",
+            recommendedBy: body.recommendedBy || "",
+            saveFile: body.saveFile !== false,
+            apply: Boolean(body.apply)
+          };
+          if (body.contentBase64) params.bytes = base64ToUint8(body.contentBase64);
+        }
+        const result = await dispatchSmartIngest(env, currentUid, params);
+        if (!result.ok) return cors(json(result, result.status || 400));
+        return cors(json(result));
+      } catch (err) {
+        return cors(json({ error: err && err.message ? err.message : String(err) }, 400));
+      }
+    }
+
+    // In-App KV File Vault (/files, /files/:fid)
+    if (url.pathname === "/files" && request.method === "GET") {
+      const tripId = (url.searchParams.get("tripId") || "").trim();
+      const files = await listVaultFiles(env, currentUid, tripId);
+      return cors(json({ ok: true, files }));
+    }
+    if (url.pathname === "/files" && request.method === "POST") {
+      try {
+        const ct = (request.headers.get("Content-Type") || "").toLowerCase();
+        let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "";
+        if (ct.includes("multipart/form-data")) {
+          const fd = await request.formData();
+          const f = fd.get("file");
+          if (!f || typeof f === "string") return cors(json({ error: "Missing file" }, 400));
+          fileName = f.name || "upload.bin";
+          mime = f.type || "application/octet-stream";
+          bytes = new Uint8Array(await f.arrayBuffer());
+          kind = String(fd.get("kind") || "other");
+          note = String(fd.get("note") || "");
+          tripId = String(fd.get("tripId") || "");
+          sid = String(fd.get("sid") || "");
+        } else {
+          const body = await request.json().catch(() => null);
+          if (!body || typeof body !== "object") return cors(json({ error: "Invalid JSON body" }, 400));
+          fileName = String(body.name || "file.txt");
+          mime = String(body.mime || "text/plain");
+          if (body.contentBase64) bytes = base64ToUint8(body.contentBase64);
+          else if (typeof body.text === "string") bytes = new TextEncoder().encode(body.text);
+          else return cors(json({ error: "Missing contentBase64 or text" }, 400));
+          kind = String(body.kind || "other");
+          note = String(body.note || "");
+          tripId = String(body.tripId || "");
+          sid = String(body.sid || "");
+        }
+        const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid });
+        return cors(json({ ok: true, file: saved.ref }, 201));
+      } catch (err) {
+        return cors(json({ error: err && err.message ? err.message : String(err) }, 400));
+      }
+    }
+    const appFileMatch = url.pathname.match(/^\/files\/([a-zA-Z0-9_-]+)\/?$/);
+    if (appFileMatch) {
+      const fid = appFileMatch[1];
+      if (request.method === "GET") {
+        const hit = await readVaultFile(env, currentUid, fid);
+        if (!hit) return cors(json({ error: "File not found" }, 404));
+        return cors(serveVaultFileResponse(hit.meta, hit.bytes, url.searchParams.get("download") === "1"));
+      }
+      if (request.method === "DELETE") {
+        await deleteVaultFile(env, currentUid, fid);
+        return cors(json({ ok: true, deleted: true, id: fid }));
+      }
+    }
+
+    // Export single trip as Markdown (/trips/:id/export)
+    const appTripExpMatch = url.pathname.match(/^\/trips\/([a-zA-Z0-9_-]+)\/export\/?$/);
+    if (appTripExpMatch && request.method === "GET") {
+      const tripId = appTripExpMatch[1];
+      const store = await loadStore(env, currentUid);
+      const t = store.trips[tripId];
+      if (!t) return cors(json({ error: "Trip not found" }, 404));
+      const md = tripToMarkdown(t);
+      const slug = encodeURIComponent((t.label || t.to || "trip").replace(/[^\w\u4e00-\u9fff-]+/g, "_"));
+      return cors(new Response(md, {
+        headers: {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Content-Disposition": `attachment; filename*=UTF-8''${slug}.md`
+        }
+      }));
+    }
+
     // Resend Email Delivery Settings
     if (url.pathname === "/settings/resend" && request.method === "POST") {
       if (currentUid !== "usr_admin") return cors(json({ error: "Resend configuration is restricted to administrator" }, 403));
@@ -2114,18 +2529,29 @@ export default {
         } else if (wasUndecided && !undecided && isDate(start)) {
           ingested = ingested.map((s) => mapSegToDate({ ...s }, start, days));
         }
-        const manualRaw = rawSegs.filter((s) => !s.source || s.source === "manual");
+        const manualRaw = rawSegs.filter((s) => !s.source || s.source === "manual").map((s) => {
+          const out = { ...s };
+          if (out.gpx && typeof out.gpx === "object") { const cg = sanitizeGpxPayload(out.gpx); if (cg) out.gpx = cg; else delete out.gpx; }
+          if (out.menu && typeof out.menu === "object") { const cm = sanitizeMenuPayload(out.menu); if (cm) out.menu = cm; else delete out.menu; }
+          if (Array.isArray(out.attachments)) out.attachments = sanitizeAttachmentsList(out.attachments);
+          if (Array.isArray(out.links)) out.links = sanitizeLinksList(out.links);
+          return out;
+        });
         const manual = undecided
           ? manualRaw.map((s) => convertSegToUndecided({ ...s }, !wasUndecided && isDate(existing.start) ? existing.start : "", days))
           : (wasUndecided && isDate(start)
               ? manualRaw.map((s) => (!s.start && s.day ? mapSegToDate({ ...s }, start, days) : s))
               : manualRaw);
         const staleCalId = (!wasUndecided && undecided && existing.calEventId) ? existing.calEventId : "";
+        const nextLinks = body.links !== undefined ? sanitizeLinksList(body.links) : sanitizeLinksList(existing.links || []);
+        const nextAtts = body.attachments !== undefined ? sanitizeAttachmentsList(body.attachments) : sanitizeAttachmentsList(existing.attachments || []);
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
           calEventId: staleCalId ? "" : (existing.calEventId || ""),
           label: body.label, notes: body.notes || "", timezone: body.timezone !== undefined ? body.timezone : (existing.timezone || ""),
+          links: nextLinks,
+          attachments: nextAtts,
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
         if (undecided) clampDraftSegments(store.trips[id], days);
@@ -2144,14 +2570,32 @@ export default {
           ctx.waitUntil(deleteCalendarEventQueued(env, staleCalId));
         }
       } else {
+        const cleanNewSegs = rawSegs.map((s) => {
+          if (!s || typeof s !== "object") return s;
+          const copy = { ...s };
+          if (copy.gpx && typeof copy.gpx === "object") {
+            const cg = sanitizeGpxPayload(copy.gpx);
+            if (cg) copy.gpx = cg; else delete copy.gpx;
+          }
+          if (copy.menu && typeof copy.menu === "object") {
+            const cm = sanitizeMenuPayload(copy.menu);
+            if (cm) copy.menu = cm; else delete copy.menu;
+          }
+          if (Array.isArray(copy.attachments)) copy.attachments = sanitizeAttachmentsList(copy.attachments);
+          if (Array.isArray(copy.links)) copy.links = sanitizeLinksList(copy.links);
+          return copy;
+        });
         const initSegs = undecided
-          ? rawSegs.map((s) => convertSegToUndecided({ ...s }, "", days))
-          : rawSegs;
+          ? cleanNewSegs.map((s) => convertSegToUndecided({ ...s }, "", days))
+          : cleanNewSegs;
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
           label: body.label || "", notes: body.notes || "",
-          timezone: body.timezone || "", segments: initSegs,
+          timezone: body.timezone || "",
+          links: sanitizeLinksList(body.links),
+          attachments: sanitizeAttachmentsList(body.attachments),
+          segments: initSegs,
           photo: body.photo || "", updatedAt: Date.now() };
         if (undecided) clampDraftSegments(store.trips[id], days);
         await saveStore(env, store, currentUid);
@@ -3014,11 +3458,31 @@ async function dispatchAiChat(env, rawMessages, currentTripId = "", uid = "usr_a
       .map((s) => {
         const whenStr = s.start ? s.start : (s.day ? ("Day " + s.day + (s.startTime ? " " + s.startTime : "")) : "未定時間");
         let line = `[${whenStr}] ${s.type || "other"}: ${s.name || "未命名"}`;
+        if (s.gpx && s.gpx.distanceKm) {
+          const durMin = Math.round(((s.gpx.movingSec || s.gpx.totalSec || s.gpx.estSec || 0)) / 60);
+          const durStr = durMin ? `${Math.floor(durMin / 60)}h${durMin % 60}m` : "";
+          line += ` [GPX: ${Number(s.gpx.distanceKm).toFixed(1)}km, +${Math.round(s.gpx.gainM || 0)}m/-${Math.round(s.gpx.lossM || 0)}m${s.gpx.maxEleM ? ", 最高" + Math.round(s.gpx.maxEleM) + "m" : ""}${durStr ? ", 路程" + durStr : ""}]`;
+        }
+        if (s.menu && Array.isArray(s.menu.items) && s.menu.items.length) {
+          const pre = s.menu.items.filter((it) => (it.qty || 0) > 0);
+          if (pre.length) {
+            line += ` [預選點餐: ${pre.slice(0, 6).map((it) => `${it.name}x${it.qty}`).join("、")}]`;
+          } else {
+            line += ` [已收錄菜單 ${s.menu.items.length} 道]`;
+          }
+        }
         if (s.address) line += ` [地點: ${s.address.slice(0, 30)}]`;
         if (s.note) line += ` (${s.note.slice(0, 40)})`;
         if (s.fallback && s.fallback.name) line += ` [備案: ${s.fallback.name}]`;
         return line;
       })
+      .join("\n");
+
+    const linkSummary = (activeTrip.links || []).slice(0, 8)
+      .map((l) => `  - ${l.title} (${l.category}): ${l.url}${l.summary ? " — " + l.summary.slice(0, 60) : ""}`)
+      .join("\n");
+    const fileSummary = (activeTrip.attachments || []).slice(0, 8)
+      .map((a) => `  - ${a.name} (${a.kind})`)
       .join("\n");
 
     const dateDesc = activeIsUndecided
@@ -3033,7 +3497,7 @@ async function dispatchAiChat(env, rawMessages, currentTripId = "", uid = "usr_a
 - 時區: ${activeTrip.timezone || "未設定"}
 - 概述/備註: ${cleanNotes || "無"}
 - 目前已安排細項 (${(activeTrip.segments || []).length} 項):
-${segSummary || "（目前尚無細項安排）"}`;
+${segSummary || "（目前尚無細項安排）"}${linkSummary ? `\n- 參考連結書籤:\n${linkSummary}` : ""}${fileSummary ? `\n- 已上傳旅遊檔案:\n${fileSummary}` : ""}`;
   } else {
     const upcoming = Object.values(store.trips)
       .slice()
@@ -3087,13 +3551,14 @@ ${tripContext}
 
 【原則與行為指引】
 1. 回應親切自然、條理分明、具備專業旅遊洞察。建議應考慮當地的地理距離、營業時間、動線流暢度與時差/交通。
-2. 支援 7 種細項規劃類別:
+2. 支援 8 種細項規劃類別:
    - flight (✈️ 航班)
    - hotel (🏨 飯店住宿)
    - restaurant (🍽️ 餐廳美食)
    - rail (🚆 鐵路/新幹線/地鐵)
    - car (🚗 租車自駕)
    - ride (🚕 計程車/機場接送)
+   - hike (🥾 登山健行/步道/GPX 路線)
    - other (📍 景點活動/展覽/會議)
 3. 當你在對話中建議「具體的行程項目、餐廳預約、景點活動或交通」時，除了親切回應用戶外，請務必在回應結尾附上結構化提案區塊 (proposal block)。格式嚴格遵循：
 :::proposal
@@ -3578,9 +4043,1319 @@ async function gmailMessage(token, id) {
   return { text: "", plus };
 }
 
+function sanitizeGpxPayload(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const num = (v, dec = 2) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    const f = Math.pow(10, dec);
+    return Math.round(n * f) / f;
+  };
+  const tracksIn = Array.isArray(raw.tracks) ? raw.tracks : [];
+  const tracks = [];
+  let totalPts = 0;
+  for (const seg of tracksIn) {
+    if (!Array.isArray(seg) || seg.length === 0) continue;
+    const cleanSeg = [];
+    for (const pt of seg) {
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      if (totalPts >= 400) break;
+      const lat = num(pt[0], 5), lon = num(pt[1], 5);
+      if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+      const ele = pt[2] !== null && pt[2] !== undefined ? num(pt[2], 1) : null;
+      const distKm = pt[3] !== null && pt[3] !== undefined ? num(pt[3], 3) : 0;
+      const timeSec = pt[4] !== null && pt[4] !== undefined ? Math.max(0, Math.round(Number(pt[4]) || 0)) : null;
+      cleanSeg.push([lat, lon, ele, distKm, timeSec]);
+      totalPts++;
+    }
+    if (cleanSeg.length) tracks.push(cleanSeg);
+    if (totalPts >= 400) break;
+  }
+  const wptsIn = Array.isArray(raw.wpts) ? raw.wpts : [];
+  const wpts = wptsIn.slice(0, 80).map((w) => {
+    if (!w || typeof w !== "object") return null;
+    const lat = num(w.lat, 5), lon = num(w.lon, 5);
+    if (lat === null || lon === null) return null;
+    const out = {
+      name: String(w.name || "Waypoint").trim().slice(0, 80),
+      lat,
+      lon,
+      ele: w.ele !== null && w.ele !== undefined ? num(w.ele, 1) : null,
+      distKm: num(w.distKm, 2) || 0,
+      gainM: Math.max(0, Math.round(Number(w.gainM) || 0)),
+      lossM: Math.max(0, Math.round(Number(w.lossM) || 0)),
+      cumSec: w.cumSec !== null && w.cumSec !== undefined ? Math.max(0, Math.round(Number(w.cumSec) || 0)) : null,
+      estCumSec: Math.max(0, Math.round(Number(w.estCumSec) || 0))
+    };
+    if (w.auto) out.auto = true;
+    return out;
+  }).filter(Boolean);
+  const b = raw.bounds && typeof raw.bounds === "object" ? {
+    minLat: num(raw.bounds.minLat, 5),
+    maxLat: num(raw.bounds.maxLat, 5),
+    minLon: num(raw.bounds.minLon, 5),
+    maxLon: num(raw.bounds.maxLon, 5)
+  } : null;
+  const out = {
+    fileName: String(raw.fileName || "").trim().slice(0, 120),
+    trackName: String(raw.trackName || "").trim().slice(0, 120),
+    routeType: ["loop", "out_and_back", "point_to_point"].includes(raw.routeType) ? raw.routeType : "point_to_point",
+    hasTimestamps: Boolean(raw.hasTimestamps),
+    distanceKm: Math.max(0, num(raw.distanceKm, 2) || 0),
+    gainM: Math.max(0, Math.round(Number(raw.gainM) || 0)),
+    lossM: Math.max(0, Math.round(Number(raw.lossM) || 0)),
+    minEleM: raw.minEleM !== null && raw.minEleM !== undefined ? Math.round(Number(raw.minEleM)) : null,
+    maxEleM: raw.maxEleM !== null && raw.maxEleM !== undefined ? Math.round(Number(raw.maxEleM)) : null,
+    startEleM: raw.startEleM !== null && raw.startEleM !== undefined ? Math.round(Number(raw.startEleM)) : null,
+    endEleM: raw.endEleM !== null && raw.endEleM !== undefined ? Math.round(Number(raw.endEleM)) : null,
+    recordedStart: raw.recordedStart ? String(raw.recordedStart).slice(0, 16) : "",
+    recordedEnd: raw.recordedEnd ? String(raw.recordedEnd).slice(0, 16) : "",
+    totalSec: Math.max(0, Math.round(Number(raw.totalSec) || 0)),
+    movingSec: Math.max(0, Math.round(Number(raw.movingSec) || 0)),
+    restSec: Math.max(0, Math.round(Number(raw.restSec) || 0)),
+    estSec: Math.max(0, Math.round(Number(raw.estSec) || 0)),
+    paceFactor: [0.75, 1, 1.25, 1.5].includes(Number(raw.paceFactor)) ? Number(raw.paceFactor) : 1,
+    plannedStartTime: normTime(raw.plannedStartTime || ""),
+    bounds: b && b.minLat !== null ? b : null,
+    tracks,
+    wpts
+  };
+  if (!out.tracks.length && !out.distanceKm) return null;
+  if (JSON.stringify(out).length > 260000) return null;
+  return out;
+}
+
+function sanitizeAttachmentRef(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+  const name = String(raw.name || "").trim().slice(0, 160);
+  if (!id || !name) return null;
+  const allowedKinds = ["ticket", "gpx", "menu", "doc", "screenshot", "other"];
+  const kind = allowedKinds.includes(raw.kind) ? raw.kind : "other";
+  const out = {
+    id,
+    name,
+    mime: String(raw.mime || "application/octet-stream").trim().slice(0, 120),
+    size: Math.max(0, Math.round(Number(raw.size) || 0)),
+    kind,
+    createdAt: Number(raw.createdAt) || Date.now()
+  };
+  if (raw.note) out.note = String(raw.note).trim().slice(0, 300);
+  if (raw.extractedText) out.extractedText = String(raw.extractedText).trim().slice(0, 2000);
+  return out;
+}
+
+function sanitizeAttachmentsList(arr) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const clean = sanitizeAttachmentRef(item);
+    if (!clean || seen.has(clean.id)) continue;
+    seen.add(clean.id);
+    out.push(clean);
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
+function sanitizeLinkRef(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const urlStr = String(raw.url || "").trim();
+  if (!/^https?:\/\/\S+/i.test(urlStr)) return null;
+  const allowedCats = ["food", "hike", "stay", "transport", "guide", "shopping", "other"];
+  const cat = allowedCats.includes(raw.category) ? raw.category : "other";
+  return {
+    id: String(raw.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || ("lnk_" + uid()),
+    url: urlStr.slice(0, 1000),
+    title: String(raw.title || urlStr).trim().slice(0, 180),
+    category: cat,
+    summary: raw.summary ? String(raw.summary).trim().slice(0, 500) : "",
+    recommendedBy: raw.recommendedBy ? String(raw.recommendedBy).trim().slice(0, 80) : "",
+    addedAt: Number(raw.addedAt) || Date.now()
+  };
+}
+
+function sanitizeLinksList(arr) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const clean = sanitizeLinkRef(item);
+    if (!clean || seen.has(clean.url)) continue;
+    seen.add(clean.url);
+    out.push(clean);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+function sanitizeMenuPayload(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const itemsIn = Array.isArray(raw.items) ? raw.items : [];
+  const items = [];
+  for (let i = 0; i < itemsIn.length && items.length < 120; i++) {
+    const it = itemsIn[i];
+    if (!it || typeof it !== "object") continue;
+    const name = String(it.name || it.originalName || "").trim().slice(0, 160);
+    if (!name) continue;
+    const pNum = (it.price !== null && it.price !== undefined && it.price !== "" && Number.isFinite(Number(it.price)))
+      ? Math.max(0, Math.round(Number(it.price) * 100) / 100)
+      : null;
+    const item = {
+      id: String(it.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || ("mi_" + (items.length + 1) + "_" + randHex(3)),
+      name,
+      originalName: it.originalName ? String(it.originalName).trim().slice(0, 160) : "",
+      category: it.category ? String(it.category).trim().slice(0, 60) : "",
+      price: pNum,
+      priceText: it.priceText ? String(it.priceText).trim().slice(0, 40) : "",
+      recommended: Boolean(it.recommended),
+      dietary: Array.isArray(it.dietary) ? it.dietary.map((d) => String(d).trim().slice(0, 30)).filter(Boolean).slice(0, 8) : [],
+      note: it.note ? String(it.note).trim().slice(0, 240) : "",
+      qty: Math.max(0, Math.min(99, Math.round(Number(it.qty) || 0))),
+      forWhom: it.forWhom ? String(it.forWhom).trim().slice(0, 80) : ""
+    };
+    items.push(item);
+  }
+  const sourceUrl = (raw.sourceUrl && /^https?:\/\/\S+/i.test(String(raw.sourceUrl).trim())) ? String(raw.sourceUrl).trim().slice(0, 600) : "";
+  if (!items.length && !sourceUrl) return null;
+  return {
+    currency: String(raw.currency || "").trim().toUpperCase().slice(0, 8),
+    sourceUrl,
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+    items
+  };
+}
+
+function uint8ToBase64(u8) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < u8.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToUint8(b64) {
+  const clean = String(b64 || "").replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function isPublicHttpUrl(urlStr) {
+  try {
+    const u = new URL(String(urlStr || "").trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".localhost")) return false;
+    if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return false;
+    if (h === "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("::ffff:127.") || h.startsWith("::ffff:10.") || h.startsWith("::ffff:192.168.")) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function decodeHtmlEntities(s) {
+  return String(s || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+function parseGpxXmlServer(xmlText, fileName = "route.gpx", tz = "Asia/Taipei") {
+  if (!xmlText || typeof xmlText !== "string") throw new Error("Empty GPX XML");
+  const unescapeXml = (s) => decodeHtmlEntities(s).trim();
+  const tagText = (xml, tag) => {
+    const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i").exec(xml || "");
+    return m ? unescapeXml(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")) : "";
+  };
+  const attrMap = (attrStr) => {
+    const out = {};
+    const re = /([A-Za-z0-9:_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let m;
+    while ((m = re.exec(attrStr || "")) !== null) out[m[1]] = m[2] !== undefined ? m[2] : m[3];
+    return out;
+  };
+  const haversineKm = (lat1, lon1, lat2, lon2) => {
+    const R = 6371, toR = Math.PI / 180;
+    const dLat = (lat2 - lat1) * toR, dLon = (lon2 - lon1) * toR;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+  const stepEstSec = (dKm, dEleM) => {
+    const horizH = dKm / 4.0;
+    const vertH = dEleM >= 0 ? (dEleM / 300.0) : (Math.abs(dEleM) / 500.0);
+    return (Math.max(horizH, vertH) + 0.5 * Math.min(horizH, vertH)) * 3600;
+  };
+  const fmtTz = (ms) => {
+    if (!Number.isFinite(ms)) return "";
+    const dt = new Date(ms);
+    if (isNaN(dt.getTime())) return "";
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz || "Asia/Taipei",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(dt);
+      const map = {};
+      parts.forEach((p) => { map[p.type] = p.value; });
+      const hr = map.hour === "24" ? "00" : map.hour;
+      return `${map.year}-${map.month}-${map.day}T${hr}:${map.minute}`;
+    } catch (e) {
+      return dt.toISOString().slice(0, 16);
+    }
+  };
+  const simplifyDP = (pts, maxPts) => {
+    if (!pts || pts.length <= maxPts) return pts || [];
+    const dp = (arr, eps) => {
+      if (arr.length <= 2) return arr;
+      const first = arr[0], last = arr[arr.length - 1];
+      let maxD = -1, idx = 0;
+      const dx = last[1] - first[1], dy = last[0] - first[0];
+      const len2 = dx * dx + dy * dy;
+      for (let i = 1; i < arr.length - 1; i++) {
+        const px = arr[i][1] - first[1], py = arr[i][0] - first[0];
+        const d = len2 === 0 ? Math.hypot(px, py) : Math.abs(px * dy - py * dx) / Math.sqrt(len2);
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > eps) {
+        return dp(arr.slice(0, idx + 1), eps).slice(0, -1).concat(dp(arr.slice(idx), eps));
+      }
+      return [first, last];
+    };
+    let tol = 0.00008;
+    let out = dp(pts, tol);
+    while (out.length > maxPts && tol < 0.05) { tol *= 1.6; out = dp(pts, tol); }
+    if (out.length > maxPts) {
+      const step = (out.length - 1) / (maxPts - 1);
+      const sampled = [];
+      for (let k = 0; k < maxPts - 1; k++) sampled.push(out[Math.round(k * step)]);
+      sampled.push(out[out.length - 1]);
+      out = sampled;
+    }
+    return out;
+  };
+
+  const metaBlock = (/<metadata(?:\s[^>]*)?>([\s\S]*?)<\/metadata>/i.exec(xmlText) || [])[1] || "";
+  const trkBlock = (/<trk(?:\s[^>]*)?>([\s\S]*?)<\/trk>/i.exec(xmlText) || [])[1] || "";
+  const rteBlock = (/<rte(?:\s[^>]*)?>([\s\S]*?)<\/rte>/i.exec(xmlText) || [])[1] || "";
+  const trackName = tagText(trkBlock, "name") || tagText(rteBlock, "name") || tagText(metaBlock, "name") || String(fileName || "").replace(/\.gpx$/i, "") || "Hiking Trail";
+
+  const parsePoints = (block, tag) => {
+    const out = [];
+    const re = new RegExp(`<${tag}\\s+([^>]*?)(?:\\/>|>([\\s\\S]*?)<\\/${tag}>)`, "gi");
+    let m;
+    while ((m = re.exec(block)) !== null) {
+      const a = attrMap(m[1]);
+      const lat = parseFloat(a.lat), lon = parseFloat(a.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const body = m[2] || "";
+      const eleStr = tagText(body, "ele");
+      const ele = eleStr !== "" && Number.isFinite(parseFloat(eleStr)) ? parseFloat(eleStr) : null;
+      const tStr = tagText(body, "time");
+      const tMs = tStr ? Date.parse(tStr) : NaN;
+      out.push({ lat, lon, ele, tMs: Number.isFinite(tMs) ? tMs : null });
+    }
+    return out;
+  };
+
+  const rawSegments = [];
+  const segRe = /<trkseg(?:\s[^>]*)?>([\s\S]*?)<\/trkseg>/gi;
+  let sm;
+  while ((sm = segRe.exec(xmlText)) !== null) {
+    const pts = parsePoints(sm[1], "trkpt");
+    if (pts.length) rawSegments.push(pts);
+  }
+  if (!rawSegments.length) {
+    const rteRe = /<rte(?:\s[^>]*)?>([\s\S]*?)<\/rte>/gi;
+    let rm;
+    while ((rm = rteRe.exec(xmlText)) !== null) {
+      const pts = parsePoints(rm[1], "rtept");
+      if (pts.length) rawSegments.push(pts);
+    }
+  }
+  if (!rawSegments.length) throw new Error("No track or route points found in GPX");
+
+  const flatPts = [];
+  let totalDistKm = 0, gainM = 0, lossM = 0;
+  let minEle = Infinity, maxEle = -Infinity, startEle = null, endEle = null;
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  let firstMs = null, lastMs = null, movingSec = 0, restSec = 0, estSec = 0;
+
+  for (const seg of rawSegments) {
+    let refEle = null, prev = null;
+    for (const pt of seg) {
+      if (pt.lat < minLat) minLat = pt.lat;
+      if (pt.lat > maxLat) maxLat = pt.lat;
+      if (pt.lon < minLon) minLon = pt.lon;
+      if (pt.lon > maxLon) maxLon = pt.lon;
+      if (pt.ele !== null) {
+        if (pt.ele < minEle) minEle = pt.ele;
+        if (pt.ele > maxEle) maxEle = pt.ele;
+        if (startEle === null) startEle = pt.ele;
+        endEle = pt.ele;
+        if (refEle === null) refEle = pt.ele;
+      }
+      if (pt.tMs !== null) {
+        if (firstMs === null) firstMs = pt.tMs;
+        lastMs = pt.tMs;
+      }
+      if (prev) {
+        const ds = haversineKm(prev.lat, prev.lon, pt.lat, pt.lon);
+        if (ds < 50) {
+          totalDistKm += ds;
+          const dEle = (pt.ele !== null && prev.ele !== null) ? (pt.ele - prev.ele) : 0;
+          estSec += stepEstSec(ds, dEle);
+          if (pt.tMs !== null && prev.tMs !== null && pt.tMs >= prev.tMs) {
+            const dtSec = (pt.tMs - prev.tMs) / 1000;
+            if (dtSec > 0) {
+              const speedKmh = ds / (dtSec / 3600);
+              if (dtSec > 1800) {
+                if (speedKmh >= 0.4 && ds >= 0.1) movingSec += dtSec;
+                else restSec += dtSec;
+              } else {
+                if (speedKmh >= 0.5 || ds >= 0.008) movingSec += dtSec;
+                else restSec += dtSec;
+              }
+            }
+          }
+        }
+      }
+      if (pt.ele !== null && refEle !== null) {
+        const diff = pt.ele - refEle;
+        if (diff >= 3.0) { gainM += diff; refEle = pt.ele; }
+        else if (diff <= -3.0) { lossM += Math.abs(diff); refEle = pt.ele; }
+      }
+      const tOff = (firstMs !== null && pt.tMs !== null) ? Math.max(0, Math.round((pt.tMs - firstMs) / 1000)) : null;
+      const row = {
+        lat: Math.round(pt.lat * 100000) / 100000,
+        lon: Math.round(pt.lon * 100000) / 100000,
+        ele: pt.ele !== null ? Math.round(pt.ele * 10) / 10 : null,
+        distKm: Math.round(totalDistKm * 1000) / 1000,
+        gainM: Math.round(gainM),
+        lossM: Math.round(lossM),
+        tOff,
+        estSec: Math.round(estSec)
+      };
+      pt._cum = row;
+      flatPts.push(row);
+      prev = pt;
+    }
+  }
+
+  const hasTimestamps = firstMs !== null && lastMs !== null && lastMs > firstMs;
+  const totalSec = hasTimestamps ? Math.round((lastMs - firstMs) / 1000) : 0;
+  if (hasTimestamps && movingSec === 0 && totalSec > 0) movingSec = totalSec;
+
+  const firstP = flatPts[0], lastP = flatPts[flatPts.length - 1];
+  const endGapKm = haversineKm(firstP.lat, firstP.lon, lastP.lat, lastP.lon);
+  const routeType = (endGapKm < 0.35 && totalDistKm > 1.0) ? "loop" : "point_to_point";
+
+  let snappedWpts = [];
+  const wptRe = /<wpt\s+([^>]*?)(?:\/>|>([\s\S]*?)<\/wpt>)/gi;
+  let wm;
+  let wi = 0;
+  while ((wm = wptRe.exec(xmlText)) !== null) {
+    wi++;
+    const a = attrMap(wm[1]);
+    const wlat = parseFloat(a.lat), wlon = parseFloat(a.lon);
+    if (!Number.isFinite(wlat) || !Number.isFinite(wlon)) continue;
+    const body = wm[2] || "";
+    const wname = tagText(body, "name") || tagText(body, "desc") || ("WPT " + wi);
+    const weleStr = tagText(body, "ele");
+    const wele = weleStr !== "" && Number.isFinite(parseFloat(weleStr)) ? parseFloat(weleStr) : null;
+    let bestIdx = 0, bestDist = Infinity;
+    for (let fi = 0; fi < flatPts.length; fi++) {
+      const dKm = haversineKm(wlat, wlon, flatPts[fi].lat, flatPts[fi].lon);
+      if (dKm < bestDist) { bestDist = dKm; bestIdx = fi; }
+    }
+    if (bestDist <= 2.5) {
+      const fp = flatPts[bestIdx];
+      snappedWpts.push({
+        idx: bestIdx,
+        name: wname.slice(0, 80),
+        lat: Math.round(wlat * 100000) / 100000,
+        lon: Math.round(wlon * 100000) / 100000,
+        ele: wele !== null ? Math.round(wele) : (fp.ele !== null ? Math.round(fp.ele) : null),
+        distKm: Math.round(fp.distKm * 100) / 100,
+        gainM: fp.gainM,
+        lossM: fp.lossM,
+        cumSec: fp.tOff,
+        estCumSec: fp.estSec
+      });
+    }
+  }
+  snappedWpts.sort((a, b) => a.idx - b.idx);
+
+  if (snappedWpts.length < 2 && flatPts.length >= 2) {
+    const autoList = [{
+      idx: 0, name: "Start / Trailhead", lat: firstP.lat, lon: firstP.lon,
+      ele: firstP.ele !== null ? Math.round(firstP.ele) : null,
+      distKm: 0, gainM: 0, lossM: 0, cumSec: firstP.tOff, estCumSec: 0, auto: true
+    }];
+    let peakIdx = -1, peakVal = -Infinity;
+    for (let pi = 0; pi < flatPts.length; pi++) {
+      if (flatPts[pi].ele !== null && flatPts[pi].ele > peakVal) { peakVal = flatPts[pi].ele; peakIdx = pi; }
+    }
+    const splitStep = totalDistKm <= 6 ? 1 : (totalDistKm <= 15 ? 2 : 5);
+    let nextMark = splitStep;
+    for (let si = 1; si < flatPts.length - 1; si++) {
+      const pt2 = flatPts[si];
+      if (peakIdx === si && si > flatPts.length * 0.08 && si < flatPts.length * 0.92) {
+        autoList.push({
+          idx: si, name: `High Point (${Math.round(peakVal)}m)`,
+          lat: pt2.lat, lon: pt2.lon, ele: Math.round(peakVal),
+          distKm: Math.round(pt2.distKm * 100) / 100, gainM: pt2.gainM, lossM: pt2.lossM,
+          cumSec: pt2.tOff, estCumSec: pt2.estSec, auto: true
+        });
+      } else if (pt2.distKm >= nextMark && (totalDistKm - pt2.distKm) >= splitStep * 0.4) {
+        autoList.push({
+          idx: si, name: `${Math.round(nextMark * 10) / 10} km`,
+          lat: pt2.lat, lon: pt2.lon, ele: pt2.ele !== null ? Math.round(pt2.ele) : null,
+          distKm: Math.round(pt2.distKm * 100) / 100, gainM: pt2.gainM, lossM: pt2.lossM,
+          cumSec: pt2.tOff, estCumSec: pt2.estSec, auto: true
+        });
+        nextMark += splitStep;
+      }
+    }
+    autoList.push({
+      idx: flatPts.length - 1, name: "Finish", lat: lastP.lat, lon: lastP.lon,
+      ele: lastP.ele !== null ? Math.round(lastP.ele) : null,
+      distKm: Math.round(lastP.distKm * 100) / 100, gainM: lastP.gainM, lossM: lastP.lossM,
+      cumSec: lastP.tOff, estCumSec: lastP.estSec, auto: true
+    });
+    snappedWpts.forEach((uw) => autoList.push(uw));
+    autoList.sort((a, b) => a.idx - b.idx);
+    snappedWpts = autoList;
+  }
+
+  const totalRawCount = rawSegments.reduce((acc, s) => acc + s.length, 0);
+  const simplifiedTracks = rawSegments.map((seg) => {
+    const quota = Math.max(8, Math.round((seg.length / Math.max(1, totalRawCount)) * 240));
+    const rawArr = seg.map((p) => [p._cum.lat, p._cum.lon, p._cum.ele, p._cum.distKm, p._cum.tOff]);
+    return simplifyDP(rawArr, quota);
+  }).filter((a) => a.length > 0);
+
+  const recStart = hasTimestamps ? fmtTz(firstMs) : "";
+  const recEnd = hasTimestamps ? fmtTz(lastMs) : "";
+
+  return sanitizeGpxPayload({
+    fileName: String(fileName || "").slice(0, 120),
+    trackName: trackName.slice(0, 120),
+    routeType,
+    hasTimestamps,
+    distanceKm: Math.round(totalDistKm * 100) / 100,
+    gainM: Math.round(gainM),
+    lossM: Math.round(lossM),
+    minEleM: Number.isFinite(minEle) ? Math.round(minEle) : null,
+    maxEleM: Number.isFinite(maxEle) ? Math.round(maxEle) : null,
+    startEleM: startEle !== null ? Math.round(startEle) : null,
+    endEleM: endEle !== null ? Math.round(endEle) : null,
+    recordedStart: recStart,
+    recordedEnd: recEnd,
+    totalSec,
+    movingSec: Math.round(movingSec),
+    restSec: Math.round(restSec),
+    estSec: Math.round(estSec),
+    paceFactor: 1,
+    plannedStartTime: recStart ? recStart.slice(11, 16) : "06:00",
+    bounds: {
+      minLat: Math.round(minLat * 100000) / 100000,
+      maxLat: Math.round(maxLat * 100000) / 100000,
+      minLon: Math.round(minLon * 100000) / 100000,
+      maxLon: Math.round(maxLon * 100000) / 100000
+    },
+    tracks: simplifiedTracks,
+    wpts: snappedWpts.slice(0, 60).map((w) => {
+      const o = { name: w.name, lat: w.lat, lon: w.lon, ele: w.ele, distKm: w.distKm, gainM: w.gainM, lossM: w.lossM, cumSec: w.cumSec, estCumSec: w.estCumSec };
+      if (w.auto) o.auto = true;
+      return o;
+    })
+  });
+}
+
+async function extractDocxText(u8) {
+  try {
+    // Scan ZIP local file headers or central directory for word/document.xml
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let pos = 0;
+    const dec = new TextDecoder();
+    while (pos + 30 <= u8.length) {
+      if (dv.getUint32(pos, true) !== 0x04034b50) break;
+      const compMethod = dv.getUint16(pos + 8, true);
+      const compSize = dv.getUint32(pos + 18, true);
+      const fnLen = dv.getUint16(pos + 26, true);
+      const exLen = dv.getUint16(pos + 28, true);
+      const fn = dec.decode(u8.subarray(pos + 30, pos + 30 + fnLen));
+      const dataStart = pos + 30 + fnLen + exLen;
+      const dataEnd = compSize > 0 ? (dataStart + compSize) : u8.length;
+      if (fn === "word/document.xml" && dataEnd <= u8.length && typeof DecompressionStream !== "undefined") {
+        const slice = u8.subarray(dataStart, dataEnd);
+        let xmlStr = "";
+        if (compMethod === 0) {
+          xmlStr = dec.decode(slice);
+        } else if (compMethod === 8) {
+          const ds = new DecompressionStream("deflate-raw");
+          const w = ds.writable.getWriter();
+          w.write(slice);
+          w.close();
+          const buf = await new Response(ds.readable).arrayBuffer();
+          xmlStr = dec.decode(buf);
+        }
+        if (xmlStr) {
+          return xmlStr
+            .replace(/<w:p[^>]*>/g, "\n")
+            .replace(/<w:tab\/>/g, "\t")
+            .replace(/<[^>]+>/g, "")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim()
+            .slice(0, 15000);
+        }
+      }
+      if (compSize === 0) break;
+      pos = dataEnd;
+    }
+  } catch (e) {}
+  return "";
+}
+
+async function extractPdfTextFallback(u8) {
+  try {
+    const latin = new TextDecoder("latin1").decode(u8);
+    const chunks = [];
+    // Attempt FlateDecode streams if small PDF
+    const streamRe = /<<[\s\S]{0,400}?\/FlateDecode[\s\S]{0,400}?>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let sm;
+    let decodedCount = 0;
+    if (typeof DecompressionStream !== "undefined") {
+      while ((sm = streamRe.exec(latin)) !== null && decodedCount < 16) {
+        decodedCount++;
+        const rawStr = sm[1];
+        const rawBytes = new Uint8Array(rawStr.length);
+        for (let i = 0; i < rawStr.length; i++) rawBytes[i] = rawStr.charCodeAt(i) & 0xff;
+        try {
+          const ds = new DecompressionStream("deflate");
+          const w = ds.writable.getWriter();
+          w.write(rawBytes);
+          w.close();
+          const outBuf = await new Response(ds.readable).arrayBuffer();
+          const s = new TextDecoder("latin1").decode(outBuf);
+          const litRe = /\(([^()\\]{2,200})\)\s*Tj/g;
+          let lm;
+          while ((lm = litRe.exec(s)) !== null) chunks.push(lm[1]);
+        } catch (e) {}
+      }
+    }
+    const rawLitRe = /\(([^()\\]{3,200})\)\s*Tj/g;
+    let rm;
+    while ((rm = rawLitRe.exec(latin)) !== null && chunks.length < 400) chunks.push(rm[1]);
+    return chunks.join(" ").replace(/\s+/g, " ").trim().slice(0, 12000);
+  } catch (e) {
+    return "";
+  }
+}
+
+async function fetchLinkContext(urlStr) {
+  if (!isPublicHttpUrl(urlStr)) {
+    throw new Error("僅支援公開的 http:// 或 https:// 網址 / Only public http(s) URLs are allowed");
+  }
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
+  let res;
+  try {
+    res = await fetch(urlStr, {
+      redirect: "follow",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; 888travelBot/2.12; +https://travel.david888.com)",
+        "Accept": "text/html,application/xhtml+xml,application/gpx+xml,text/plain,text/markdown;q=0.9,*/*;q=0.8"
+      },
+      ...(ctrl ? { signal: ctrl.signal } : {})
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!res.ok) throw new Error(`無法讀取連結 (HTTP ${res.status})`);
+  if (!isPublicHttpUrl(res.url || urlStr)) throw new Error("Redirected to disallowed URL");
+  const ctype = (res.headers.get("content-type") || "").toLowerCase();
+  const text = (await res.text()).slice(0, 260000);
+  if (ctype.includes("gpx") || (/<gpx[\s>]/i.test(text) && (/<trkpt[\s>]/i.test(text) || /<rtept[\s>]/i.test(text)))) {
+    return { kind: "gpx", url: res.url || urlStr, title: urlStr.split("/").pop() || "route.gpx", text };
+  }
+  const getMeta = (pat) => {
+    const m = pat.exec(text);
+    return m ? decodeHtmlEntities(m[1]).trim() : "";
+  };
+  const title = getMeta(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+    || getMeta(/<title[^>]*>([\s\S]*?)<\/title>/i)
+    || res.url || urlStr;
+  const description = getMeta(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)
+    || getMeta(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
+  const ldJsonBlocks = [];
+  const ldRe = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let lm;
+  while ((lm = ldRe.exec(text)) !== null && ldJsonBlocks.length < 3) {
+    ldJsonBlocks.push(lm[1].trim().slice(0, 2500));
+  }
+  const plainText = decodeHtmlEntities(
+    text
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+      .replace(/<footer[\s\S]*?<\/footer>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+  ).trim().slice(0, 12000);
+
+  return {
+    kind: "webpage",
+    url: res.url || urlStr,
+    title: title.slice(0, 180),
+    description: description.slice(0, 500),
+    ldJson: ldJsonBlocks.join("\n"),
+    text: plainText
+  };
+}
+
+async function saveVaultFile(env, uid, { name, mime, bytes, kind = "other", note = "", extractedText = "", tripId = "", sid = "" }) {
+  const targetUid = uid || "usr_admin";
+  if (!bytes || bytes.byteLength === 0) throw new Error("Empty file");
+  if (bytes.byteLength > 10 * 1024 * 1024) throw new Error("檔案大小不可超過 10 MB / File exceeds 10 MB limit");
+  const fid = "f_" + randHex(8);
+  const cleanName = String(name || "file").replace(/[\\/\r\n<>:"|?*]+/g, "_").trim().slice(0, 160) || "file";
+  const cleanMime = String(mime || "application/octet-stream").trim().slice(0, 120);
+  const meta = {
+    id: fid,
+    uid: targetUid,
+    name: cleanName,
+    mime: cleanMime,
+    size: bytes.byteLength,
+    kind: ["ticket", "gpx", "menu", "doc", "screenshot", "other"].includes(kind) ? kind : "other",
+    note: String(note || "").trim().slice(0, 300),
+    extractedText: String(extractedText || "").trim().slice(0, 2000),
+    tripId: tripId ? String(tripId).trim() : "",
+    sid: sid ? String(sid).trim() : "",
+    createdAt: Date.now()
+  };
+
+  await env.TRIPS.put(`file:${targetUid}:${fid}`, bytes);
+  await env.TRIPS.put(`filemeta:${targetUid}:${fid}`, JSON.stringify(meta));
+
+  // Maintain user file index
+  let idx = [];
+  try {
+    const rawIdx = await env.TRIPS.get(`fileidx:${targetUid}`);
+    if (rawIdx) idx = JSON.parse(rawIdx);
+  } catch (e) {}
+  if (!Array.isArray(idx)) idx = [];
+  idx = [meta, ...idx.filter((x) => x && x.id !== fid)].slice(0, 250);
+  await env.TRIPS.put(`fileidx:${targetUid}`, JSON.stringify(idx));
+
+  const ref = sanitizeAttachmentRef(meta);
+  if (tripId && ref) {
+    const store = await loadStore(env, targetUid);
+    const t = store.trips[tripId];
+    if (t) {
+      if (sid) {
+        const s = (t.segments || []).find((x) => x.sid === sid);
+        if (s) {
+          s.attachments = sanitizeAttachmentsList([...(s.attachments || []), ref]);
+          s.source = "manual";
+        }
+      } else {
+        t.attachments = sanitizeAttachmentsList([...(t.attachments || []), ref]);
+      }
+      t.updatedAt = Date.now();
+      await saveStore(env, store, targetUid);
+    }
+  }
+  return { meta, ref };
+}
+
+async function readVaultFile(env, uid, fid) {
+  const targetUid = uid || "usr_admin";
+  const cleanId = String(fid || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleanId) return null;
+  const [metaRaw, bytes] = await Promise.all([
+    env.TRIPS.get(`filemeta:${targetUid}:${cleanId}`),
+    env.TRIPS.get(`file:${targetUid}:${cleanId}`, "arrayBuffer")
+  ]);
+  if (!metaRaw || !bytes) return null;
+  try {
+    return { meta: JSON.parse(metaRaw), bytes };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function listVaultFiles(env, uid, tripId = "") {
+  const targetUid = uid || "usr_admin";
+  let idx = [];
+  try {
+    const raw = await env.TRIPS.get(`fileidx:${targetUid}`);
+    if (raw) idx = JSON.parse(raw);
+  } catch (e) {}
+  if (!Array.isArray(idx)) idx = [];
+  if (tripId) return idx.filter((f) => f && f.tripId === tripId);
+  return idx;
+}
+
+async function deleteVaultFile(env, uid, fid) {
+  const targetUid = uid || "usr_admin";
+  const cleanId = String(fid || "").replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleanId) return false;
+  await Promise.all([
+    env.TRIPS.delete(`file:${targetUid}:${cleanId}`),
+    env.TRIPS.delete(`filemeta:${targetUid}:${cleanId}`)
+  ]);
+  try {
+    const rawIdx = await env.TRIPS.get(`fileidx:${targetUid}`);
+    if (rawIdx) {
+      const idx = JSON.parse(rawIdx).filter((x) => x && x.id !== cleanId);
+      await env.TRIPS.put(`fileidx:${targetUid}`, JSON.stringify(idx));
+    }
+  } catch (e) {}
+  const store = await loadStore(env, targetUid);
+  let changed = false;
+  for (const t of Object.values(store.trips || {})) {
+    if (Array.isArray(t.attachments) && t.attachments.some((a) => a.id === cleanId)) {
+      t.attachments = t.attachments.filter((a) => a.id !== cleanId);
+      t.updatedAt = Date.now();
+      changed = true;
+    }
+    for (const s of (t.segments || [])) {
+      if (Array.isArray(s.attachments) && s.attachments.some((a) => a.id === cleanId)) {
+        s.attachments = s.attachments.filter((a) => a.id !== cleanId);
+        t.updatedAt = Date.now();
+        changed = true;
+      }
+    }
+  }
+  if (changed) await saveStore(env, store, targetUid);
+  return true;
+}
+
+function serveVaultFileResponse(meta, bytes, forceDownload = false) {
+  const mime = (meta.mime || "application/octet-stream").toLowerCase();
+  const safeInline = /^(image\/(png|jpeg|jpg|webp|gif|avif)|application\/pdf|text\/(plain|markdown|csv)|application\/json)/.test(mime);
+  const disp = (forceDownload || !safeInline) ? "attachment" : "inline";
+  const safeFn = encodeURIComponent(meta.name || "file");
+  const outMime = (!safeInline && (mime.includes("html") || mime.includes("svg"))) ? "text/plain; charset=utf-8" : (meta.mime || "application/octet-stream");
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": outMime,
+      "Content-Disposition": `${disp}; filename*=UTF-8''${safeFn}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=3600"
+    }
+  });
+}
+
+function tripToMarkdown(t) {
+  const undecided = isUndecidedTrip(t);
+  const days = tripDayCount(t);
+  const lines = [];
+  lines.push(`# ${t.label || t.to || "Trip"}`);
+  lines.push("");
+  lines.push(`- **Route**: ${t.from || "?"} → ${t.to || "?"}`);
+  lines.push(`- **Dates**: ${undecided ? `Undecided (${days} days${t.versionTag ? ` · ${t.versionTag}` : ""})` : `${t.start} ~ ${t.end} (${days} days)`}`);
+  if (t.timezone) lines.push(`- **Timezone**: \`${t.timezone}\``);
+  lines.push("");
+  if (t.notes) {
+    lines.push("## Notes & Overview");
+    lines.push("");
+    lines.push(t.notes.trim());
+    lines.push("");
+  }
+  const segs = (t.segments || []).slice().sort(segCmp);
+  if (segs.length) {
+    lines.push("## Itinerary");
+    lines.push("");
+    for (const s of segs) {
+      const when = s.start
+        ? `${s.start}${s.end && s.end !== s.start ? ` – ${s.end}` : ""}`
+        : (s.day ? `Day ${s.day}${s.endDay && s.endDay > s.day ? `–${s.endDay}` : ""}${s.startTime ? ` ${s.startTime}${s.endTime ? `–${s.endTime}` : ""}` : ""}` : "TBD");
+      lines.push(`### [${s.type || "other"}] ${s.name || "Plan"} (${when})`);
+      if (s.address) lines.push(`- **Address**: ${s.address}`);
+      if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push(`- **Confirmation**: \`${s.conf}\``);
+      if (s.note) lines.push(`- **Notes**: ${s.note}`);
+      if (s.gpx && s.gpx.distanceKm) {
+        const g = s.gpx;
+        const durSec = g.movingSec || g.totalSec || Math.round((g.estSec || 0) * (g.paceFactor || 1));
+        const durM = Math.round(durSec / 60);
+        const durStr = durM >= 60 ? `${Math.floor(durM / 60)}h ${String(durM % 60).padStart(2, "0")}m` : `${durM}m`;
+        lines.push(`- **GPX Trail**: ${Number(g.distanceKm).toFixed(2)} km · +${Math.round(g.gainM || 0)}m / -${Math.round(g.lossM || 0)}m${g.maxEleM != null ? ` · Max ${Math.round(g.maxEleM)}m` : ""}${durStr ? ` · ${g.hasTimestamps ? "" : "~"}${durStr}` : ""}`);
+      }
+      if (s.menu && Array.isArray(s.menu.items) && s.menu.items.length) {
+        const cur = s.menu.currency || "";
+        const pre = s.menu.items.filter((it) => (it.qty || 0) > 0);
+        const estSum = pre.reduce((acc, it) => acc + (Number(it.price) || 0) * (it.qty || 0), 0);
+        lines.push(`- **Menu & Pre-order** (${s.menu.items.length} items${pre.length ? `, ${pre.length} pre-selected` : ""}${estSum > 0 ? `, est. ${cur} ${estSum}` : ""}):`);
+        for (const it of (pre.length ? pre : s.menu.items.slice(0, 12))) {
+          const pStr = it.price != null ? `${cur} ${it.price}` : (it.priceText || "");
+          const qStr = (it.qty || 0) > 0 ? ` **x${it.qty}**${it.forWhom ? ` (${it.forWhom})` : ""}` : "";
+          lines.push(`  - ${it.recommended ? "⭐ " : ""}${it.name}${it.originalName ? ` / ${it.originalName}` : ""}${pStr ? ` — ${pStr}` : ""}${qStr}`);
+        }
+      }
+      if (s.fallback && s.fallback.name) {
+        lines.push(`- **Fallback**: ${s.fallback.name}${s.fallback.address ? ` (${s.fallback.address})` : ""}${s.fallback.note ? ` — ${s.fallback.note}` : ""}`);
+      }
+      if (Array.isArray(s.attachments) && s.attachments.length) {
+        lines.push(`- **Attachments**: ${s.attachments.map((a) => `${a.name} (${a.kind})`).join(", ")}`);
+      }
+      lines.push("");
+    }
+  }
+  if (Array.isArray(t.links) && t.links.length) {
+    lines.push("## Reference Links & Guides");
+    lines.push("");
+    for (const l of t.links) {
+      lines.push(`- [${l.title || l.url}](${l.url})${l.recommendedBy ? ` — *by ${l.recommendedBy}*` : ""}${l.summary ? `: ${l.summary}` : ""}`);
+    }
+    lines.push("");
+  }
+  if (Array.isArray(t.attachments) && t.attachments.length) {
+    lines.push("## Attached Files");
+    lines.push("");
+    for (const a of t.attachments) {
+      lines.push(`- \`${a.name}\` (${a.kind}, ${Math.max(1, Math.round((a.size || 0) / 1024))} KB)${a.note ? ` — ${a.note}` : ""}`);
+    }
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+async function dispatchSmartIngest(env, uid, params) {
+  const {
+    mode = "auto",
+    tripId = "",
+    sid = "",
+    text = "",
+    url = "",
+    fileName = "",
+    mime = "",
+    bytes = null,
+    saveFile = true,
+    apply = false,
+    recommendedBy = ""
+  } = params || {};
+
+  const store = await loadStore(env, uid);
+  const activeTrip = tripId && store.trips[tripId] ? store.trips[tripId] : null;
+  const tz = (activeTrip && activeTrip.timezone) || "Asia/Taipei";
+  const cleanMime = String(mime || "").toLowerCase();
+  const lowerName = String(fileName || "").toLowerCase();
+
+  // 1. Direct GPX XML fast-path (file or text or .gpx URL)
+  const isGpxFile = lowerName.endsWith(".gpx") || cleanMime.includes("gpx");
+  if (isGpxFile && bytes) {
+    const xmlText = new TextDecoder().decode(bytes);
+    const parsedGpx = parseGpxXmlServer(xmlText, fileName, tz);
+    let savedVault = null;
+    if (saveFile) {
+      savedVault = await saveVaultFile(env, uid, {
+        name: fileName || "route.gpx",
+        mime: "application/gpx+xml",
+        bytes,
+        kind: "gpx",
+        note: `${parsedGpx.distanceKm} km · +${parsedGpx.gainM}m`,
+        tripId,
+        sid
+      });
+    }
+    const segProposal = {
+      type: "hike",
+      name: parsedGpx.trackName || fileName.replace(/\.gpx$/i, ""),
+      start: parsedGpx.recordedStart || (activeTrip && !isUndecidedTrip(activeTrip) ? `${activeTrip.start}T${parsedGpx.plannedStartTime || "06:00"}` : ""),
+      end: parsedGpx.recordedEnd || "",
+      day: (activeTrip && isUndecidedTrip(activeTrip)) ? 1 : undefined,
+      startTime: parsedGpx.plannedStartTime || "06:00",
+      note: `${parsedGpx.distanceKm} km · +${parsedGpx.gainM}m / -${parsedGpx.lossM}m`,
+      gpx: parsedGpx,
+      attachments: savedVault && savedVault.ref ? [savedVault.ref] : []
+    };
+    if (apply && activeTrip) {
+      const segObj = buildManualSegment(segProposal);
+      activeTrip.segments = activeTrip.segments || [];
+      activeTrip.segments.push(segObj);
+      activeTrip.segments.sort(segCmp);
+      activeTrip.updatedAt = Date.now();
+      await saveStore(env, store, uid);
+    }
+    return {
+      ok: true,
+      detectedKind: "gpx_trail",
+      summary: `已解析 GPX 路線：${parsedGpx.trackName} (${parsedGpx.distanceKm} km, +${parsedGpx.gainM}m)`,
+      gpx: parsedGpx,
+      segments: [segProposal],
+      menu: null,
+      link: null,
+      attachment: savedVault ? savedVault.ref : null
+    };
+  }
+
+  // 2. Link URL Fetching (with SSRF protection)
+  let fetchedLink = null;
+  let extraText = String(text || "").trim();
+  if (url) {
+    fetchedLink = await fetchLinkContext(url);
+    if (fetchedLink.kind === "gpx") {
+      const gpxBytes = new TextEncoder().encode(fetchedLink.text);
+      return await dispatchSmartIngest(env, uid, {
+        ...params,
+        url: "",
+        fileName: fetchedLink.title || "linked-route.gpx",
+        mime: "application/gpx+xml",
+        bytes: gpxBytes
+      });
+    }
+    extraText = `[網頁連結 URL]: ${fetchedLink.url}\n[網頁標題]: ${fetchedLink.title}\n[描述]: ${fetchedLink.description || ""}\n`
+      + (fetchedLink.ldJson ? `[結構化資料 JSON-LD]:\n${fetchedLink.ldJson}\n` : "")
+      + `[網頁內文擷取]:\n${fetchedLink.text}`
+      + (extraText ? `\n\n[使用者補充說明]:\n${extraText}` : "");
+  }
+
+  // 3. Extract text or prepare binary content for PDF / Image / DOCX / Markdown
+  const isImage = cleanMime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(lowerName);
+  const isPdf = cleanMime === "application/pdf" || lowerName.endsWith(".pdf");
+  const isDocx = cleanMime.includes("wordprocessingml") || lowerName.endsWith(".docx");
+  let docText = extraText;
+  let binaryB64 = "";
+  let binaryMime = cleanMime || "application/octet-stream";
+
+  if (bytes) {
+    if (isImage) {
+      binaryB64 = uint8ToBase64(bytes);
+      if (!binaryMime.startsWith("image/")) {
+        binaryMime = lowerName.endsWith(".png") ? "image/png" : (lowerName.endsWith(".webp") ? "image/webp" : "image/jpeg");
+      }
+    } else if (isPdf) {
+      binaryB64 = uint8ToBase64(bytes);
+      binaryMime = "application/pdf";
+      const pdfFallbackText = await extractPdfTextFallback(bytes);
+      if (pdfFallbackText) docText = (docText ? docText + "\n\n" : "") + `[PDF 文字萃取]:\n${pdfFallbackText}`;
+    } else if (isDocx) {
+      const docxTxt = await extractDocxText(bytes);
+      docText = (docText ? docText + "\n\n" : "") + (docxTxt || "(無法從 .docx 讀取文字，請改存為 PDF 或貼上文字)");
+    } else {
+      const txtDecoded = new TextDecoder().decode(bytes);
+      docText = (docText ? docText + "\n\n" : "") + txtDecoded.slice(0, 18000);
+    }
+  }
+
+  if (!docText && !binaryB64) {
+    return { ok: false, status: 400, error: "INVALID_INPUT", message: "請提供檔案、截圖、連結或文字內容 / Provide file, image, URL, or text" };
+  }
+
+  // Detect default attachment kind
+  let inferredKind = "other";
+  if (mode === "menu") inferredKind = "menu";
+  else if (isImage) inferredKind = mode === "booking" ? "ticket" : "screenshot";
+  else if (isPdf || lowerName.endsWith(".md") || lowerName.endsWith(".txt") || isDocx) inferredKind = "doc";
+
+  // Save uploaded file to KV vault first if requested
+  let savedVault = null;
+  if (bytes && saveFile) {
+    savedVault = await saveVaultFile(env, uid, {
+      name: fileName || (isImage ? "screenshot.png" : (isPdf ? "document.pdf" : "note.md")),
+      mime: binaryMime,
+      bytes,
+      kind: inferredKind,
+      note: url ? `Source: ${url}` : "",
+      extractedText: docText ? docText.slice(0, 1000) : "",
+      tripId,
+      sid
+    });
+  }
+
+  // Check LLM configuration
+  const llm = await getLLMConfig(env, uid);
+  const linkObjBase = fetchedLink ? sanitizeLinkRef({
+    url: fetchedLink.url,
+    title: fetchedLink.title,
+    summary: fetchedLink.description || "",
+    category: mode === "menu" ? "food" : "guide",
+    recommendedBy
+  }) : null;
+
+  if (llm.byokRequired || !llm.apiKey) {
+    // Graceful non-LLM fallback when saving links/markdown/files without LLM key
+    if (apply && activeTrip && linkObjBase) {
+      activeTrip.links = sanitizeLinksList([...(activeTrip.links || []), linkObjBase]);
+      activeTrip.updatedAt = Date.now();
+      await saveStore(env, store, uid);
+    }
+    return {
+      ok: true,
+      llmSkipped: true,
+      detectedKind: fetchedLink ? "link_bookmark" : inferredKind,
+      summary: fetchedLink
+        ? `已擷取連結書籤「${fetchedLink.title}」（未設定 AI 模型金鑰，略過自動結構化提取）`
+        : `檔案已儲存至雲端檔案庫（未設定 AI 模型金鑰，略過自動解析）`,
+      segments: [],
+      menu: null,
+      link: linkObjBase,
+      gpx: null,
+      attachment: savedVault ? savedVault.ref : null
+    };
+  }
+
+  const tripHint = activeTrip
+    ? `Active Trip: ${activeTrip.label || activeTrip.to} (${activeTrip.from || "?"} -> ${activeTrip.to}), `
+      + (isUndecidedTrip(activeTrip) ? `Undecided Draft ${tripDayCount(activeTrip)} days` : `${activeTrip.start} to ${activeTrip.end}`)
+      + `, Timezone: ${activeTrip.timezone || "Asia/Taipei"}`
+    : "No active trip selected.";
+
+  const sysPrompt = `You are 888travel's multimodal travel document, ticket screenshot, link bookmark, and restaurant menu parser.
+Analyze the user's input (${mode === "auto" ? "auto-detect type" : "focus mode: " + mode}) and return ONLY ONE valid JSON object (no markdown fences, no commentary) with this schema:
+{
+  "detectedKind": "flight_ticket|hotel_booking|rail_ticket|restaurant_menu|travel_guide|link_bookmark|other",
+  "summary": "1-2 sentence Traditional Chinese summary of what was extracted",
+  "segments": [
+    {
+      "type": "flight|hotel|restaurant|car|ride|rail|hike|other",
+      "name": "Clean concise title (e.g. 'JX802 TPE ➔ NRT' or restaurant/spot name)",
+      "address": "Airport/Terminal/Address if known",
+      "start": "YYYY-MM-DDTHH:mm or YYYY-MM-DD (leave empty if undated draft or unknown)",
+      "end": "YYYY-MM-DDTHH:mm or YYYY-MM-DD",
+      "day": 1,
+      "startTime": "HH:mm",
+      "endTime": "HH:mm",
+      "conf": "Booking / PNR confirmation code if present",
+      "note": "Key details: flight seat/terminal/baggage, hotel check-in/PIN, or restaurant tips"
+    }
+  ],
+  "menu": {
+    "currency": "JPY|TWD|USD|EUR|...",
+    "items": [
+      {
+        "name": "Traditional Chinese name (with original dish name if foreign)",
+        "originalName": "Original local menu name for showing waiter",
+        "category": "主餐|前菜|小點|飲品|甜點",
+        "price": 1800,
+        "priceText": "¥1,800",
+        "recommended": true,
+        "note": "Ordering tip or flavor description"
+      }
+    ]
+  },
+  "link": {
+    "title": "Concise bookmark title",
+    "category": "food|hike|stay|transport|guide|shopping|other",
+    "summary": "Key takeaways from this link in Traditional Chinese"
+  }
+}
+Rules:
+- Only populate "menu" when the content contains restaurant dishes/prices/recommendations; otherwise set "menu": null.
+- Only populate "link" when a URL was provided; otherwise set "link": null.
+- For flight/train/hotel screenshots or PDFs, carefully transcribe confirmation/PNR codes, flight numbers, terminals, seats, baggage, and timestamps.
+- If the trip is an Undecided Draft, use "day" (1..N) + "startTime"/"endTime"; otherwise use ISO "start"/"end".
+- Context: ${tripHint}`;
+
+  const userInstruction = `Analyze this travel artifact (filename: ${fileName || "none"}, mime: ${binaryMime || "text/plain"}, url: ${url || "none"}):\n\n${(docText || "").slice(0, 14000)}`;
+
+  const primaryModel = llm.model || (llm.provider === "anthropic" ? "claude-3-5-haiku-latest" : (llm.provider === "gemini" ? "gemini-2.0-flash" : "gpt-4o"));
+  const fallbackModel = (llm.fallbackModel || "").trim();
+
+  async function runIngestLLM(targetModel) {
+    if (!targetModel) return { ok: false, error: "NO_MODEL", message: "未指定模型" };
+    try {
+      if (llm.provider === "anthropic" || (!llm.baseUrl && llm.apiKey.startsWith("sk-ant-"))) {
+        const contentBlocks = [];
+        if (isImage && binaryB64) {
+          contentBlocks.push({ type: "image", source: { type: "base64", media_type: binaryMime, data: binaryB64 } });
+        } else if (isPdf && binaryB64 && binaryB64.length < 8 * 1024 * 1024) {
+          contentBlocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: binaryB64 } });
+        }
+        contentBlocks.push({ type: "text", text: userInstruction });
+
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": llm.apiKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            max_tokens: 3500,
+            system: sysPrompt,
+            messages: [{ role: "user", content: contentBlocks }]
+          })
+        });
+        if (!res.ok) {
+          const et = await res.text().catch(() => "");
+          return { ok: false, status: res.status, error: "PROVIDER_ERROR", message: `Anthropic (${res.status}): ${et.slice(0, 180)}` };
+        }
+        const data = await res.json();
+        const txt = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+        return txt ? { ok: true, text: txt } : { ok: false, status: 500, error: "EMPTY_REPLY", message: "模型未回傳內容" };
+      }
+
+      // Gemini native PDF inline_data support when provider === "gemini" and PDF uploaded
+      if (llm.provider === "gemini" && isPdf && binaryB64 && !llm.baseUrl.includes("workers.ai")) {
+        const gModel = targetModel.replace(/^models\//, "");
+        const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(gModel)}:generateContent?key=${encodeURIComponent(llm.apiKey)}`;
+        const res = await fetch(gUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{
+              role: "user",
+              parts: [
+                { inline_data: { mime_type: "application/pdf", data: binaryB64 } },
+                { text: userInstruction }
+              ]
+            }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 3500 }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const txt = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
+            .map((p) => p.text || "").join("").trim();
+          if (txt) return { ok: true, text: txt };
+        }
+      }
+
+      // OpenAI-compatible path (supports image_url vision)
+      const baseUrl = (llm.baseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
+      const endpoint = baseUrl.endsWith("/chat/completions") ? baseUrl : `${baseUrl}/chat/completions`;
+      let userContent = userInstruction;
+      if (isImage && binaryB64) {
+        userContent = [
+          { type: "text", text: userInstruction },
+          { type: "image_url", image_url: { url: `data:${binaryMime};base64,${binaryB64}` } }
+        ];
+      }
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${llm.apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: targetModel,
+          temperature: 0.15,
+          max_tokens: 3500,
+          messages: [
+            { role: "system", content: sysPrompt },
+            { role: "user", content: userContent }
+          ]
+        })
+      });
+      if (!res.ok) {
+        const et = await res.text().catch(() => "");
+        return { ok: false, status: res.status, error: "PROVIDER_ERROR", message: `LLM (${res.status}): ${et.slice(0, 180)}` };
+      }
+      const data = await res.json();
+      const txt = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "").trim();
+      return txt ? { ok: true, text: txt } : { ok: false, status: 500, error: "EMPTY_REPLY", message: "模型未回傳內容" };
+    } catch (e) {
+      return { ok: false, status: 500, error: "NETWORK_ERROR", message: e && e.message ? e.message : String(e) };
+    }
+  }
+
+  let llmRes = await runIngestLLM(primaryModel);
+  if (!llmRes.ok && fallbackModel && fallbackModel !== primaryModel) {
+    llmRes = await runIngestLLM(fallbackModel);
+  }
+  if (!llmRes.ok) {
+    return {
+      ok: false,
+      status: llmRes.status || 500,
+      error: llmRes.error || "INGEST_FAILED",
+      message: llmRes.message || "智慧解析失敗",
+      attachment: savedVault ? savedVault.ref : null,
+      link: linkObjBase
+    };
+  }
+
+  let parsed = null;
+  try {
+    const cleaned = llmRes.text.replace(/```json\s*|```\s*/gi, "").trim();
+    parsed = JSON.parse(cleaned);
+  } catch (e) {
+    const m = llmRes.text.match(/\{[\s\S]*\}/);
+    if (m) {
+      try { parsed = JSON.parse(m[0]); } catch (e2) { parsed = null; }
+    }
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return {
+      ok: false,
+      status: 500,
+      error: "PARSE_JSON_ERROR",
+      message: "AI 回傳格式無法解析為 JSON",
+      raw: llmRes.text.slice(0, 1000),
+      attachment: savedVault ? savedVault.ref : null,
+      link: linkObjBase
+    };
+  }
+
+  const outSegs = (Array.isArray(parsed.segments) ? parsed.segments : [])
+    .filter((s) => s && typeof s === "object" && s.name)
+    .slice(0, 12)
+    .map((s) => buildManualSegment(s));
+
+  const outMenu = parsed.menu ? sanitizeMenuPayload({ ...parsed.menu, sourceUrl: url || "" }) : null;
+  if (outMenu && outSegs.length && outSegs[0].type === "restaurant" && !outSegs[0].menu) {
+    outSegs[0].menu = outMenu;
+  }
+  if (savedVault && savedVault.ref && outSegs.length) {
+    outSegs[0].attachments = sanitizeAttachmentsList([...(outSegs[0].attachments || []), savedVault.ref]);
+  }
+
+  const outLink = fetchedLink ? sanitizeLinkRef({
+    url: fetchedLink.url,
+    title: (parsed.link && parsed.link.title) || fetchedLink.title,
+    category: (parsed.link && parsed.link.category) || "guide",
+    summary: (parsed.link && parsed.link.summary) || fetchedLink.description || "",
+    recommendedBy
+  }) : null;
+
+  if (apply && activeTrip) {
+    if (outLink) {
+      activeTrip.links = sanitizeLinksList([...(activeTrip.links || []), outLink]);
+    }
+    if (sid && outMenu) {
+      const targetSeg = (activeTrip.segments || []).find((x) => x.sid === sid);
+      if (targetSeg) {
+        targetSeg.menu = outMenu;
+        targetSeg.source = "manual";
+      }
+    } else if (outSegs.length) {
+      activeTrip.segments = activeTrip.segments || [];
+      for (const sg of outSegs) {
+        activeTrip.segments.push(sg);
+        if (isUndecidedTrip(activeTrip) && (sg.endDay || sg.day)) {
+          activeTrip.days = Math.max(tripDayCount(activeTrip), sg.endDay || sg.day);
+        }
+      }
+      activeTrip.segments.sort(segCmp);
+    }
+    activeTrip.updatedAt = Date.now();
+    await saveStore(env, store, uid);
+  }
+
+  return {
+    ok: true,
+    detectedKind: parsed.detectedKind || inferredKind,
+    summary: String(parsed.summary || "").trim(),
+    segments: outSegs,
+    menu: outMenu,
+    link: outLink,
+    gpx: null,
+    attachment: savedVault ? savedVault.ref : null
+  };
+}
+
 function buildManualSegment(s) {
   const sid = s.sid || uid();
-  const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "other"].includes(s.type) ? s.type : guessType(s.name || "");
+  const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "hike", "other"].includes(s.type) ? s.type : guessType(s.name || "");
   const segObj = {
     sid,
     type,
@@ -3591,12 +5366,28 @@ function buildManualSegment(s) {
     end: s.end ? String(s.end).slice(0, 16) : "",
     conf: s.conf ? String(s.conf).trim() : ("man:" + uid()),
     source: "manual",
-    rating: s.rating !== undefined ? Number(s.rating) : null,
-    userRatingsTotal: s.userRatingsTotal !== undefined ? Number(s.userRatingsTotal) : null,
-    openNow: s.openNow !== undefined ? Boolean(s.openNow) : null,
+    rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
+    userRatingsTotal: s.userRatingsTotal !== undefined && s.userRatingsTotal !== null ? Number(s.userRatingsTotal) : null,
+    openNow: s.openNow !== undefined && s.openNow !== null ? Boolean(s.openNow) : null,
     mapsUrl: s.mapsUrl ? String(s.mapsUrl) : "",
     placeId: s.placeId ? String(s.placeId) : ""
   };
+  if (s.gpx && typeof s.gpx === "object") {
+    const cleanGpx = sanitizeGpxPayload(s.gpx);
+    if (cleanGpx) segObj.gpx = cleanGpx;
+  }
+  if (Array.isArray(s.attachments) && s.attachments.length) {
+    const cleanAtt = sanitizeAttachmentsList(s.attachments);
+    if (cleanAtt.length) segObj.attachments = cleanAtt;
+  }
+  if (Array.isArray(s.links) && s.links.length) {
+    const cleanLinks = sanitizeLinksList(s.links);
+    if (cleanLinks.length) segObj.links = cleanLinks;
+  }
+  if (s.menu && typeof s.menu === "object") {
+    const cleanMenu = sanitizeMenuPayload(s.menu);
+    if (cleanMenu) segObj.menu = cleanMenu;
+  }
   if (s.day !== undefined && s.day !== null && s.day !== "") {
     const d = parseInt(s.day, 10);
     if (d >= 1) segObj.day = d;
@@ -3615,9 +5406,9 @@ function buildManualSegment(s) {
       address: s.fallback.address ? String(s.fallback.address).trim() : "",
       note: s.fallback.note ? String(s.fallback.note).trim() : "",
       mapsUrl: s.fallback.mapsUrl ? String(s.fallback.mapsUrl) : "",
-      rating: s.fallback.rating !== undefined ? Number(s.fallback.rating) : null,
-      userRatingsTotal: s.fallback.userRatingsTotal !== undefined ? Number(s.fallback.userRatingsTotal) : null,
-      openNow: s.fallback.openNow !== undefined ? Boolean(s.fallback.openNow) : null,
+      rating: s.fallback.rating !== undefined && s.fallback.rating !== null ? Number(s.fallback.rating) : null,
+      userRatingsTotal: s.fallback.userRatingsTotal !== undefined && s.fallback.userRatingsTotal !== null ? Number(s.fallback.userRatingsTotal) : null,
+      openNow: s.fallback.openNow !== undefined && s.fallback.openNow !== null ? Boolean(s.fallback.openNow) : null,
       placeId: s.fallback.placeId ? String(s.fallback.placeId) : ""
     };
   }
@@ -3705,10 +5496,10 @@ function segSortKey(s) {
   }
   return "9999-12-31T12:00";
 }
-const SEG_RANK = { flight: 0, rail: 1, car: 2, ride: 3, hotel: 4, restaurant: 5 };
+const SEG_RANK = { flight: 0, rail: 1, car: 2, ride: 3, hike: 4, hotel: 5, restaurant: 6 };
 function segCmp(a, b) {
   const ka = segSortKey(a), kb = segSortKey(b);
-  return ka < kb ? -1 : ka > kb ? 1 : (SEG_RANK[a.type] !== undefined ? SEG_RANK[a.type] : 6) - (SEG_RANK[b.type] !== undefined ? SEG_RANK[b.type] : 6);
+  return ka < kb ? -1 : ka > kb ? 1 : (SEG_RANK[a.type] !== undefined ? SEG_RANK[a.type] : 7) - (SEG_RANK[b.type] !== undefined ? SEG_RANK[b.type] : 7);
 }
 function findTripForDate(store, dateISO) {
   return Object.values(store.trips).find((t) => t.start && t.end && dateISO >= t.start && dateISO <= t.end);
@@ -3759,10 +5550,11 @@ async function findTripByCity(store, city) {
 function guessType(s) {
   s = s.toLowerCase();
   if (/flight|airlines?|\b[a-z]{2}\d{2,4}\b/.test(s)) return "flight";
-  if (/hotel|airbnb|booking|stay|inn|resort/.test(s)) return "hotel";
+  if (/hotel|airbnb|booking|stay|inn|resort|山屋|山莊/.test(s)) return "hotel";
   if (/car|rental|hertz|avis|sixt/.test(s)) return "car";
   if (/uber|bolt|ride|pickup|driver|transfer/.test(s)) return "ride";
   if (/train|rail|sncf|trenitalia|shinkansen|jr/.test(s)) return "rail";
+  if (/hike|hiking|trail|trek|summit|peak|mountain|gpx|climb|登山|步道|百岳|古道|縱走|健行/.test(s)) return "hike";
   if (/restaurant|cafe|coffee|dining|bistro|dinner|lunch|bar|food|ramen|sushi|table|resy|opentable|tabelog|bbq|steak|pizza|michelin/.test(s)) return "restaurant";
   return "other";
 }
@@ -3969,6 +5761,28 @@ function hesc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "
 function shareTripHtml(t) {
   const segs = (t.segments || []).slice().sort(segCmp);
   const undecided = isUndecidedTrip(t);
+  const fmtDurShort = (sec) => {
+    const m = Math.round((sec || 0) / 60);
+    if (!m) return "";
+    const h = Math.floor(m / 60), r = m % 60;
+    return h ? (h + "h " + (r < 10 ? "0" : "") + r + "m") : (r + "m");
+  };
+  const gpxSparkline = (g) => {
+    const pts = (g && Array.isArray(g.tracks)) ? g.tracks.flat().filter((p) => Array.isArray(p) && p[2] !== null && p[2] !== undefined) : [];
+    if (pts.length < 2) return "";
+    const distMax = Math.max(0.01, g.distanceKm || pts[pts.length - 1][3] || 1);
+    const eles = pts.map((p) => Number(p[2]));
+    const minE = Math.min(...eles), maxE = Math.max(...eles);
+    const spanE = Math.max(10, maxE - minE);
+    const w = 320, h = 44;
+    const coords = pts.map((p) => {
+      const x = ((Number(p[3]) || 0) / distMax) * w;
+      const y = h - 4 - ((Number(p[2]) - minE) / spanE) * (h - 8);
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    return '<svg class="gpx-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">'
+      + '<polyline fill="none" stroke="#0D9488" stroke-width="2" points="' + coords + '"/></svg>';
+  };
   const rows = segs.map((s) => {
     let when = "";
     if (s.start) {
@@ -3977,10 +5791,55 @@ function shareTripHtml(t) {
       when = "Day " + s.day + (s.endDay && s.endDay > s.day ? "–" + s.endDay : "")
         + (s.startTime ? " " + s.startTime + (s.endTime ? "–" + s.endTime : "") : "");
     }
-    return '<div class="p"><div class="t">' + hesc(s.type || "plan") + '</div><div class="b"><b>' + hesc(s.name || "Booking") + "</b>"
+    let gpxHtml = "";
+    if (s.gpx && s.gpx.distanceKm) {
+      const g = s.gpx;
+      const durSec = g.movingSec || g.totalSec || Math.round((g.estSec || 0) * (g.paceFactor || 1));
+      const durStr = fmtDurShort(durSec);
+      gpxHtml = '<div class="gpx-box">'
+        + '<div class="gpx-chips">'
+        + '<span>📏 ' + Number(g.distanceKm).toFixed(1) + ' km</span>'
+        + '<span>⛰️ +' + Math.round(g.gainM || 0) + 'm / -' + Math.round(g.lossM || 0) + 'm</span>'
+        + (g.maxEleM !== null && g.maxEleM !== undefined ? '<span>🔺 ' + Math.round(g.maxEleM) + 'm</span>' : '')
+        + (durStr ? '<span>⏱️ ' + (g.hasTimestamps ? '' : '~') + durStr + '</span>' : '')
+        + '</div>'
+        + gpxSparkline(g)
+        + '</div>';
+    }
+    let menuHtml = "";
+    if (s.menu && Array.isArray(s.menu.items) && s.menu.items.length) {
+      const pre = s.menu.items.filter((it) => (it.qty || 0) > 0);
+      const showItems = pre.length ? pre : s.menu.items.slice(0, 5);
+      const cur = s.menu.currency ? (hesc(s.menu.currency) + " ") : "";
+      const est = pre.reduce((acc, it) => acc + (Number(it.price) || 0) * (it.qty || 0), 0);
+      menuHtml = '<div class="menu-box">'
+        + '<div class="menu-hdr">🍽️ ' + (pre.length ? ('已預選點餐 (' + pre.length + ' 項' + (est > 0 ? ' · 預估 ' + cur + est : '') + ')') : ('菜單摘要 (' + s.menu.items.length + ' 道)')) + '</div>'
+        + showItems.map((it) => '<div class="menu-row"><span>' + (it.recommended ? '⭐ ' : '') + hesc(it.name) + (it.qty ? ' <b>×' + it.qty + '</b>' : '') + (it.forWhom ? ' (' + hesc(it.forWhom) + ')' : '') + '</span>'
+          + '<span>' + (it.price != null ? cur + it.price : hesc(it.priceText || '')) + '</span></div>').join("")
+        + '</div>';
+    }
+    const segAtts = (Array.isArray(s.attachments) ? s.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
+    const segAttHtml = segAtts.length
+      ? ('<div class="att-row">' + segAtts.map((a) => '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div>')
+      : "";
+    const badgeCls = s.type === "hike" ? "t hike" : "t";
+    return '<div class="p"><div class="' + badgeCls + '">' + hesc(s.type || "plan") + '</div><div class="b"><b>' + hesc(s.name || "Booking") + "</b>"
       + (s.note ? "<br>" + hesc(s.note) : "") + (s.address ? '<br><span class="a">' + hesc(s.address) + "</span>" : "")
+      + gpxHtml + menuHtml + segAttHtml
       + '</div><div class="w">' + hesc(when) + "</div></div>";
   }).join("");
+  const tripLinksHtml = (Array.isArray(t.links) && t.links.length)
+    ? ('<div class="sec-box"><h3>🔗 網友攻略與參考連結</h3>' + t.links.map((l) =>
+        '<a class="lnk-item" href="' + hesc(l.url) + '" target="_blank" rel="noopener"><b>' + hesc(l.title || l.url) + '</b>'
+        + (l.recommendedBy ? ' <span class="tag">' + hesc(l.recommendedBy) + '</span>' : '')
+        + (l.summary ? '<div class="lnk-sum">' + hesc(l.summary) + '</div>' : '')
+        + '</a>').join("") + '</div>')
+    : "";
+  const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
+  const tripAttsHtml = tripAtts.length
+    ? ('<div class="sec-box"><h3>📂 旅程附件檔案</h3><div class="att-row">' + tripAtts.map((a) =>
+        '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div></div>')
+    : "";
   const dateLabel = undecided
     ? ("時間未定 · " + tripDayCount(t) + " 天行程" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
     : (hesc(t.start || "") + " – " + hesc(t.end || ""));
@@ -3990,10 +5849,19 @@ function shareTripHtml(t) {
     + "main{max-width:560px;width:100%}h1{font-size:30px;margin:0 0 4px}.d{color:#756d5e;margin:0 0 22px;font-size:15px}"
     + ".p{display:flex;gap:12px;background:#fff;border:1px solid #e5decd;border-radius:14px;padding:14px 16px;margin-bottom:10px;align-items:flex-start}"
     + ".t{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1b8a57;background:rgba(27,138,87,.1);padding:3px 8px;border-radius:999px;flex:0 0 auto;margin-top:2px}"
-    + ".b{flex:1;line-height:1.5;font-size:15px}.a{color:#756d5e}.w{flex:0 0 auto;font-size:13px;color:#756d5e;white-space:nowrap}"
+    + ".t.hike{color:#0D9488;background:rgba(13,148,136,.12)}"
+    + ".b{flex:1;line-height:1.5;font-size:15px;min-width:0}.a{color:#756d5e}.w{flex:0 0 auto;font-size:13px;color:#756d5e;white-space:nowrap}"
+    + ".gpx-box,.menu-box{margin-top:8px;padding:8px 10px;background:#f7f4ec;border:1px solid #e5decd;border-radius:10px}"
+    + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;font-weight:600;color:#0f5132;font-family:ui-monospace,monospace}"
+    + ".gpx-svg{width:100%;height:40px;margin-top:6px;display:block}"
+    + ".menu-hdr{font-size:12.5px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0;border-top:1px dashed #e5decd}"
+    + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:#efe9db;color:#16130c;text-decoration:none;border:1px solid #dcd3bf}"
+    + ".sec-box{background:#fff;border:1px solid #e5decd;border-radius:14px;padding:14px 16px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:15px}"
+    + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:#16130c;text-decoration:none}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:13px;color:#756d5e;margin-top:2px}.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:#f0eadc;color:#756d5e}"
     + "footer{margin-top:22px;color:#a9a190;font-size:12px}</style>"
     + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + dateLabel + (t.timezone ? " · 🕒 " + hesc(t.timezone) : "") + "</p>"
     + (rows || "<p class='d'>No plans on this trip yet.</p>")
+    + tripLinksHtml + tripAttsHtml
     + "<footer>Shared read-only · plans update live as the trip owner adds them</footer></main>";
 }
 // Minimal, standards-happy ICS: one all-day event per trip, plans in the description.
@@ -4002,7 +5870,10 @@ function buildIcs(store) {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   const ev = Object.values(store.trips).filter((t) => isDate(t.start) && isDate(t.end)).map((t) => {
     let desc = (t.segments || []).slice().sort(segCmp)
-      .map((s) => (s.type || "plan") + ": " + (s.name || "") + (s.note ? " — " + s.note : "")).join("\n");
+      .map((s) => {
+        const gInfo = (s.gpx && s.gpx.distanceKm) ? ` [${Number(s.gpx.distanceKm).toFixed(1)}km, +${Math.round(s.gpx.gainM || 0)}m]` : "";
+        return (s.type || "plan") + ": " + (s.name || "") + gInfo + (s.note ? " — " + s.note : "");
+      }).join("\n");
     if (t.timezone) desc = (desc ? desc + "\n" : "") + "Timezone: " + t.timezone;
     return ["BEGIN:VEVENT",
       "UID:" + t.id + "@travel-hub",
@@ -4959,13 +6830,14 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 ## Key Capabilities & Rules
 1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`).
 2. **Granular Segment Planning**: Append, edit, or remove itinerary segments individually or in high-performance batches (\`POST\`, \`PUT\`, \`DELETE /api/v1/trips/:id/segments\`).
-3. **7 Standard Categories**:
+3. **8 Standard Categories**:
    - \`flight\` ✈️: Airline flights, layovers, and airport terminals.
    - \`hotel\` 🏨: Accommodations, hotels, ryokans, resorts, and Airbnbs.
    - \`restaurant\` 🍽️: Dining reservations, culinary spots, and cafes.
    - \`rail\` 🚆: Trains, Shinkansen, high-speed rail, metro, and scenic rail.
    - \`car\` 🚗: Rental cars and vehicle hire pick-up and drop-off.
    - \`ride\` 🚕: Taxis, airport transfers, and private chauffeurs.
+   - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
    - \`other\` 📍: Attractions, museums, activities, and meetings.
 4. **Smart Contingency & Fallback Plans**: Attach alternative backup plans to any item. Support 1-click in-app promotion and programmatic 1-click swap (\`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`).
 5. **Google Places Discovery**: Search verified real-world places, opening hours, Google ratings, review counts, and Maps links (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`).
@@ -4975,25 +6847,38 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 9. **In-App AI Copilot Chat**: Query 888travel's internal AI travel assistant with active trip context to generate structured proposal cards (\`POST /api/v1/copilot/chat\`).
 10. **Manual Invariant Protection**: All items created via the Agent API are stamped with \`source: "manual"\`. They will NEVER be overwritten or deleted by automated background calendar or email synchronization.
 11. **Instance Health & Status**: Inspect instance health, version, trip counts, and active integration flags (\`GET /api/v1/status\`).
+12. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and attach tickets, PDFs, screenshots, Markdown/DOCX docs, and GPX trails (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
+13. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public URLs (\`POST /api/v1/ingest\`).
+14. **Reference Links, Restaurant Pre-Orders & Markdown Export**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), pre-select restaurant menu dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export trips as Markdown (\`GET /api/v1/trips/:id/export\`).
 
 ## Quick API Reference
 
 ### Base URL & Authentication
 - Base URL: \`https://<your-instance-domain>/api/v1\`
 - Header: \`Authorization: Bearer rr_agent_<your-token>\`
-- Content-Type: \`application/json\`
+- Content-Type: \`application/json\` (or \`multipart/form-data\` for file uploads)
 
 ### Endpoints Index
-- \`GET /api/v1/status\`: Instance health, metrics, and integrations status.
-- \`GET /api/v1/trips\`: List all trips with summary metrics and segments.
+- \`GET /api/v1/status\`: Instance health, metrics, capabilities, and integrations status.
+- \`GET /api/v1/trips\`: List all trips with summary metrics, links, attachments, and segments.
 - \`POST /api/v1/trips\`: Create a new trip with destination, dates, notes, and optional initial segments.
 - \`GET /api/v1/trips/:id\`: Retrieve single trip details by ID.
-- \`PUT /api/v1/trips/:id\`: Update trip destination, dates, timezone, photo, or notes.
+- \`PUT /api/v1/trips/:id\`: Update trip destination, dates, timezone, photo, links, attachments, or notes.
 - \`DELETE /api/v1/trips/:id\`: Delete a trip and its itinerary.
-- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional fallback plans).
+- \`GET /api/v1/trips/:id/export\`: Export a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
+- \`POST /api/v1/trips/:id/links\`: Add or update a traveler reference link bookmark on a trip.
+- \`DELETE /api/v1/trips/:id/links/:lid\`: Remove a reference link bookmark from a trip.
+- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional fallback, gpx, menu, attachments).
 - \`PUT /api/v1/trips/:id/segments/:sid\`: Update an existing segment.
 - \`DELETE /api/v1/trips/:id/segments/:sid\`: Delete an itinerary segment with automatic tombstoning.
 - \`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`: 1-Click swap primary plan with its backup fallback plan.
+- \`PUT /api/v1/trips/:id/segments/:sid/menu\`: Set or update restaurant menu items and pre-ordered quantities/diners.
+- \`GET /api/v1/files\`: List files in user's KV File Vault (optional \`?tripId=\`).
+- \`POST /api/v1/files\`: Upload a file via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`), optionally attaching to \`tripId\`/\`sid\` and parsing \`.gpx\`.
+- \`GET /api/v1/files/:fid\`: Download or preview a stored file (\`?download=1\` forces attachment download).
+- \`DELETE /api/v1/files/:fid\`: Delete a file from KV and unlink from trips/segments.
+- \`POST /api/v1/gpx/parse\`: Parse GPX XML on the server into distance/elevation/DIN 33466 duration/splits (\`apply=true\` creates a \`hike\` segment).
+- \`POST /api/v1/ingest\`: Multimodal & document ingestion for flight screenshots, PDFs, Markdown, DOCX, URLs, GPX, and restaurant menus.
 - \`POST /api/v1/places/search\`: Search Google Places for verified venues, ratings, reviews, open status.
 - \`POST /api/v1/places/details\`: Fetch details for a specific Google Place ID.
 - \`GET /api/v1/wishes\`: List all wishlist travel radar items.
@@ -5018,17 +6903,18 @@ const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
 
 ## 1. System Architecture & Invariants
 
-888travel is a privacy-first, single-tenant personal travel hub. All data is persisted in Cloudflare KV as a unified store.
+888travel is a privacy-first, single-tenant personal travel hub. All data is persisted in Cloudflare KV as a unified store, with binary/text attachments stored in separate KV keys (\`file:<uid>:<fid>\`).
 
 ### The Invariant Rules
 1. **Manual Invariant**: Any segment created or updated via the Agent API is assigned \`source: "manual"\`. The background sync engine (which periodically scans Google Calendar and Gmail) will **NEVER** overwrite, modify, or delete manual plans.
-2. **Category Fidelity**: Categories must strictly match one of the 7 supported values:
+2. **Category Fidelity**: Categories must strictly match one of the 8 supported values:
    - \`flight\` ✈️: Flight bookings, airport codes, flight numbers, terminals.
    - \`hotel\` 🏨: Accommodations, hotels, ryokans, villas, Airbnbs.
    - \`restaurant\` 🍽️: Dining, restaurants, cafes, food stalls, ramen shops, izakayas.
    - \`rail\` 🚆: Trains, high-speed rail (Shinkansen, TGV, ICE), subways, scenic railways.
    - \`car\` 🚗: Rental cars, car hire pick-up and drop-off.
    - \`ride\` 🚕: Taxi, airport pick-up, Uber, private chauffeur.
+   - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks (optionally with embedded \`gpx\` metrics/track summary).
    - \`other\` 📍: Sightseeing attractions, theme parks, museum entries, appointments.
 3. **Contingency / Fallback Plans**: Any segment can hold an embedded \`fallback\` object representing a backup alternative. If the primary plan is full, closed, or delayed, the user can switch to the fallback plan in 1 click in the UI, or agents can invoke \`/swap-fallback\`.
 4. **Data Layer Purity**: Never localize data literals (e.g. store \`"flight"\`, not \`"航班"\`). UI and markdown formatters handle display localization.
@@ -5062,6 +6948,8 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "notes": "Flight booked via BR198",
   "timezone": "Asia/Tokyo",
   "photo": "https://example.com/p.jpg",
+  "links": [],
+  "attachments": [],
   "segments": [],
   "updatedAt": 1729000000000
 }
@@ -5084,6 +6972,9 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "openNow": true,
   "mapsUrl": "https://maps.google.com/?cid=123",
   "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+  "attachments": [],
+  "links": [],
+  "menu": { "currency": "JPY", "items": [] },
   "fallback": {
     "name": "Afuri Ramen Harajuku",
     "address": "1-1-7 Jingumae, Shibuya",
@@ -5116,9 +7007,7 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### 4.1 System & Diagnostics
 
 #### \`GET /api/v1/status\`
-Returns instance health, version, metric counts, and configured integrations.
-- **Request**: No body required.
-- **Response**: \`200 OK\`
+Returns instance health, version, capabilities, metric counts, and configured integrations.
 
 ### 4.2 Trips Management
 
@@ -5132,7 +7021,7 @@ Retrieves single trip details by ID.
 Creates a new trip.
 
 #### \`PUT /api/v1/trips/:id\`
-Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`photo\`).
+Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`photo\`, \`links\`, \`attachments\`).
 
 #### \`DELETE /api/v1/trips/:id\`
 Deletes a trip and its itinerary.
@@ -5143,7 +7032,7 @@ Deletes a trip and its itinerary.
 Appends one or more itinerary segments to an existing trip (single object or array of objects).
 
 #### \`PUT /api/v1/trips/:id/segments/:sid\`
-Updates an existing segment.
+Updates an existing segment (including \`gpx\`, \`attachments\`, \`links\`, \`menu\`).
 
 #### \`DELETE /api/v1/trips/:id/segments/:sid\`
 Removes a segment from the trip and tombstones its confirmation reference.
@@ -5187,16 +7076,52 @@ Exports a full JSON snapshot of trips, wishes, and home configuration.
 
 #### \`POST /api/v1/copilot/chat\`
 Allows external agents or companion tools to chat directly with 888travel's internal AI copilot with active trip context.
+
+### 4.8 KV Travel File Vault & GPX Parser
+
+#### \`GET /api/v1/files\`
+Lists stored files in the KV File Vault (optional \`?tripId=\`).
+
+#### \`POST /api/v1/files\`
+Uploads a file (PDF, image screenshot, Markdown, DOCX, GPX, max 10 MB) via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`).
+
+#### \`GET /api/v1/files/:fid\`
+Downloads or previews a stored file (\`?download=1\` forces attachment).
+
+#### \`DELETE /api/v1/files/:fid\`
+Deletes a stored file and unlinks references.
+
+#### \`POST /api/v1/gpx/parse\`
+Parses raw GPX XML into distance, 3m-hysteresis elevation gain/loss, DIN 33466 duration, moving/rest time, and waypoint splits (\`apply=true\` creates a \`hike\` segment).
+
+### 4.9 Multimodal, Document & URL Smart Ingestion
+
+#### \`POST /api/v1/ingest\`
+Extracts structured itinerary segments, PNR codes, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, GPX, or public URLs (\`multipart/form-data\` or JSON).
+
+### 4.10 Reference Links, Restaurant Pre-Orders & Markdown Export
+
+#### \`POST /api/v1/trips/:id/links\`
+Adds or updates a reference link bookmark on a trip.
+
+#### \`DELETE /api/v1/trips/:id/links/:lid\`
+Removes a reference link bookmark from a trip.
+
+#### \`PUT /api/v1/trips/:id/segments/:sid/menu\`
+Sets or updates restaurant menu items and pre-ordered quantities (\`qty\`, \`forWhom\`).
+
+#### \`GET /api/v1/trips/:id/export\`
+Exports a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
 `;
 
 const SKILL_MD = `---
 name: 888travel-planner
-description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, and wishlist radar skill for 888travel.
+description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, file vault, multimodal ingest, GPX hiking, restaurant menu pre-order, and wishlist radar skill for 888travel.
 ---
 
 # 888travel Travel Planner Skill
 
-Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items, Google Places discovery, contingency fallback plans, wishlist radar, backups, and synchronizations.
+Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items, Google Places discovery, contingency fallback plans, file vault attachments, multimodal document/screenshot/link ingestion, GPX hiking analysis, restaurant menu pre-orders, wishlist radar, backups, and synchronizations.
 
 ## Configuration & Headers
 - **Base URL**: \`https://<your-instance-domain>/api/v1\`
@@ -5206,15 +7131,16 @@ Use this skill when tasked with researching, structuring, modifying, or managing
   Content-Type: application/json
   \`\`\`
 
-## 7 Standard Categories
-Every itinerary segment must strictly use one of the following 7 categories:
+## 8 Standard Categories
+Every itinerary segment must strictly use one of the following 8 categories:
 1. \`flight\` ✈️: Flights, connections, airport departure/arrival.
 2. \`hotel\` 🏨: Accommodations, hotels, ryokans, resorts, Airbnbs.
 3. \`restaurant\` 🍽️: Dining, restaurants, food stalls, cafes, bars.
 4. \`rail\` 🚆: Trains, Shinkansen, high-speed rail, subways.
 5. \`car\` 🚗: Rental cars, car hire pick-up and drop-off.
 6. \`ride\` 🚕: Taxis, airport transfers, ride-hailing services.
-7. \`other\` 📍: Sightseeing attractions, museums, activities, meetings.
+7. \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
+8. \`other\` 📍: Sightseeing attractions, museums, activities, meetings.
 
 ## Contingency & Fallback Plans
 Travelers encounter unexpected queues, closures, and weather changes. Whenever proposing restaurants or outdoor activities, attach a viable alternative in the \`fallback\` object:
@@ -5238,7 +7164,7 @@ Travelers encounter unexpected queues, closures, and weather changes. Whenever p
 ## Available Tool Actions & Endpoints
 
 ### 1. \`get_status\`
-Check instance health, version, trip counts, and active integration flags.
+Check instance health, version, capabilities, trip counts, and active integration flags.
 - **Method**: \`GET /api/v1/status\`
 
 ### 2. \`list_trips\`
@@ -5246,7 +7172,7 @@ Retrieve all existing trips to check dates or find a trip ID.
 - **Method**: \`GET /api/v1/trips\`
 
 ### 3. \`get_trip\`
-Fetch complete trip details including all segments and notes.
+Fetch complete trip details including all segments, links, attachments, and notes.
 - **Method**: \`GET /api/v1/trips/:id\`
 
 ### 4. \`create_trip\`
@@ -5254,7 +7180,7 @@ Create a new multi-day trip container.
 - **Method**: \`POST /api/v1/trips\`
 
 ### 5. \`update_trip\`
-Modify trip dates, destination, notes, timezone, or photo.
+Modify trip dates, destination, notes, timezone, photo, links, or attachments.
 - **Method**: \`PUT /api/v1/trips/:id\`
 
 ### 6. \`delete_trip\`
@@ -5312,4 +7238,28 @@ Download full instance JSON export.
 ### 19. \`chat_copilot\`
 Query 888travel's internal AI copilot with active trip context.
 - **Method**: \`POST /api/v1/copilot/chat\`
+
+### 20. \`manage_files\`
+Upload, list, download, or delete PDF e-tickets, screenshots, \`.md\`, \`.docx\`, or \`.gpx\` files in the KV File Vault.
+- **Methods**: \`POST /api/v1/files\`, \`GET /api/v1/files\`, \`GET /api/v1/files/:fid\`, \`DELETE /api/v1/files/:fid\`
+
+### 21. \`parse_gpx\`
+Parse raw GPX XML into track geometry, elevation gain/loss, DIN 33466 hiking time, and waypoint splits.
+- **Method**: \`POST /api/v1/gpx/parse\`
+
+### 22. \`ingest_artifact\`
+Extract structured segments, flight confirmations, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, or URLs.
+- **Method**: \`POST /api/v1/ingest\`
+
+### 23. \`manage_trip_links\`
+Add or delete traveler reference link bookmarks on a trip.
+- **Methods**: \`POST /api/v1/trips/:id/links\`, \`DELETE /api/v1/trips/:id/links/:lid\`
+
+### 24. \`update_segment_menu\`
+Set or update restaurant menu items and pre-ordered quantities (\`qty\`, \`forWhom\`).
+- **Method**: \`PUT /api/v1/trips/:id/segments/:sid/menu\`
+
+### 25. \`export_trip_markdown\`
+Export a single trip itinerary (including GPX stats, restaurant pre-orders, and links) as Markdown or JSON.
+- **Method**: \`GET /api/v1/trips/:id/export?format=markdown\`
 `;

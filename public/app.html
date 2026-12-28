@@ -26,7 +26,7 @@
     --line:rgba(22,19,12,.12); --line-strong:rgba(22,19,12,.22); --card:#FFFFFF;
     --cobalt:#1E40FF; --coral:#FF5A35; --amber:#E89A2B; --green:#1B8A57; --purple:#7C4DFF;
     --cream:#F4EFE4; --soft:#F6F2E9;
-    --flight:var(--cobalt); --hotel:var(--green); --car:var(--amber); --ride:var(--purple); --rail:var(--coral); --restaurant:#FF5A35; --other:var(--muted);
+    --flight:var(--cobalt); --hotel:var(--green); --car:var(--amber); --ride:var(--purple); --rail:var(--coral); --restaurant:#FF5A35; --hike:#0D9488; --other:var(--muted);
     --display:'JetBrains Mono','Noto Sans TC',-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",monospace,sans-serif; --body:'JetBrains Mono','Noto Sans TC',-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",monospace,sans-serif; --mono:'JetBrains Mono','Noto Sans TC',"SF Mono","PingFang TC",ui-monospace,monospace;
   }
   *{box-sizing:border-box} html,body{margin:0;padding:0}
@@ -750,6 +750,7 @@
   .copilot-prop-type.rail{background:rgba(255,90,53,.12);color:var(--coral)}
   .copilot-prop-type.car{background:rgba(232,154,43,.14);color:var(--amber)}
   .copilot-prop-type.ride{background:rgba(124,77,255,.12);color:var(--purple)}
+  .copilot-prop-type.hike{background:rgba(13,148,136,.12);color:var(--hike)}
   .copilot-prop-type.other{background:rgba(117,109,94,.12);color:var(--muted)}
   .copilot-prop-badge{font-family:var(--mono);font-size:12.5px;color:var(--coral);font-weight:700;display:inline-flex;align-items:center;gap:4px}
   .copilot-prop-name{font-family:var(--display);font-size:16.5px;font-weight:700;color:var(--ink)}
@@ -832,6 +833,120 @@
     html[lang*="zh"] .rating-badge,
     html[lang*="zh"] .c-badge{font-size:13px!important;line-height:1.35!important}
     html[lang*="zh"] .copilot-drawer{height:88dvh;max-height:88dvh}
+  }
+
+  /* ===================== GPX & Hiking Integration ===================== */
+  .gpx-mini-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .gpx-pill{font-family:var(--mono);font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.22);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .gpx-trip-chip{font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.24)}
+  .addplan.gpx-btn{color:#0F766E;background:rgba(13,148,136,.1)}
+  .addplan.gpx-btn:hover{background:rgba(13,148,136,.18)}
+  .gpx-drop{border:2px dashed rgba(13,148,136,.38);background:rgba(13,148,136,.04);border-radius:14px;padding:14px 16px;margin:12px 0 16px;transition:all .15s ease;cursor:pointer}
+  .gpx-drop:hover,.gpx-drop.drag{border-color:var(--hike);background:rgba(13,148,136,.1)}
+  .gpx-drop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .gpx-drop-title{font-weight:700;font-size:14.5px;color:#0F766E;display:flex;align-items:center;gap:7px}
+  .gpx-drop-sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .gpx-parsed-card{margin-top:10px;background:var(--card);border:1px solid rgba(13,148,136,.28);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .gpx-dash{margin-top:14px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .gpx-dash-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .gpx-dash-title{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0F766E;display:flex;align-items:center;gap:6px}
+  .gpx-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .gpx-stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .gpx-stat .k{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:3px}
+  .gpx-stat .v{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);line-height:1.2}
+  .gpx-stat .s{font-family:var(--mono);font-size:11.5px;color:#0F766E;margin-top:2px}
+  .gpx-map-box{position:relative;width:100%;height:230px;background:#EAE5D9;background-image:linear-gradient(rgba(22,19,12,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(22,19,12,.05) 1px,transparent 1px);background-size:24px 24px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
+  .gpx-map-tiles{position:absolute;inset:0;pointer-events:none;opacity:.88}
+  .gpx-map-tiles img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
+  .gpx-map-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .gpx-map-toolbar{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:3}
+  .gpx-map-btn{font-family:var(--mono);font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--ink);border:1px solid var(--line);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  .gpx-map-btn:hover{background:#fff;border-color:var(--hike);color:#0F766E}
+  .gpx-ele-box{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin-bottom:12px}
+  .gpx-ele-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .gpx-ele-readout{font-weight:700;color:#0F766E;font-size:12.5px}
+  .gpx-ele-svg{width:100%;height:132px;display:block;touch-action:none;cursor:crosshair}
+  .gpx-sim-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .gpx-pace-pills{display:flex;gap:5px;flex-wrap:wrap}
+  .gpx-pace-btn{font-family:var(--mono);font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);cursor:pointer;transition:all .12s ease}
+  .gpx-pace-btn.active{background:#0F766E;color:#fff;border-color:#0F766E}
+  .gpx-start-ctrl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
+  .gpx-start-ctrl input{font-family:var(--mono);font-size:13.5px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+  .gpx-splits-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .gpx-splits{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+  .gpx-splits th{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--muted);background:var(--soft);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .gpx-splits td{padding:8px 10px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px;color:var(--ink);white-space:nowrap}
+  .gpx-splits td.cp-name{font-family:var(--body);font-weight:600;white-space:normal;min-width:120px}
+  .gpx-splits tr:last-child td{border-bottom:none}
+  .gpx-splits tr.cp-auto td.cp-name{color:var(--muted);font-weight:500}
+  @media(max-width:760px){
+    .gpx-stats-grid{grid-template-columns:repeat(2,1fr)}
+    .gpx-map-box{height:190px}
+  }
+  html[lang*="zh"] .gpx-pill,html[lang*="zh"] .gpx-trip-chip{font-size:13px!important}
+  html[lang*="zh"] .gpx-stat .k{font-size:12.5px!important}
+  html[lang*="zh"] .gpx-stat .s{font-size:12.5px!important}
+  html[lang*="zh"] .gpx-splits th{font-size:12.5px!important}
+  html[lang*="zh"] .gpx-splits td.cp-name{font-size:14px!important}
+  html[lang*="zh"] .gpx-pace-btn{font-size:13px!important}
+
+  /* Trip File Vault, Reference Links, Magic Import & Restaurant Menu Pre-order */
+  .hub-strip{border-top:1px solid var(--line);background:rgba(244,239,228,.45);padding:10px 20px}
+  .hub-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .hub-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink)}
+  .hub-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .hub-btn{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-family:inherit;transition:all .14s}
+  .hub-btn:hover{border-color:var(--coral);color:var(--coral)}
+  .hub-btn.magic{background:rgba(255,90,53,.09);border-color:rgba(255,90,53,.35);color:var(--coral)}
+  .hub-body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .hub-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .att-chip{display:inline-flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--ink);cursor:pointer;max-width:260px;transition:all .14s}
+  .att-chip:hover{border-color:var(--cobalt);color:var(--cobalt)}
+  .att-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .att-chip .rm{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .att-chip .rm:hover{color:var(--coral)}
+  .lnk-chip{display:inline-flex;align-items:center;gap:5px;background:rgba(30,64,255,.06);border:1px solid rgba(30,64,255,.22);border-radius:10px;padding:4px 10px;font-size:12.5px;color:var(--cobalt);text-decoration:none;max-width:290px}
+  .lnk-chip:hover{background:rgba(30,64,255,.11)}
+  .lnk-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .lnk-chip .by{font-size:11px;color:var(--muted);background:var(--card);padding:1px 5px;border-radius:6px}
+  .seg-meta-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+  .seg-mpill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(22,19,12,.06);color:var(--ink)}
+  .seg-mpill.menu{background:rgba(232,154,43,.14);color:#9A5B06}
+  .seg-mpill.file{background:rgba(30,64,255,.09);color:var(--cobalt)}
+
+  .menu-dash{margin-top:14px;border:1px solid rgba(232,154,43,.3);border-radius:12px;padding:12px 14px;background:rgba(232,154,43,.04)}
+  .menu-dash-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .menu-dash-title{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;color:#9A5B06}
+  .menu-summary-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;font-size:13px}
+  .menu-items-list{display:flex;flex-direction:column;gap:7px;max-height:310px;overflow-y:auto}
+  .menu-item-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line)}
+  .menu-item-row.selected{border-color:#E89A2B;background:rgba(232,154,43,.07)}
+  .menu-item-name{font-weight:700;font-size:13.5px;color:var(--ink);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .menu-item-orig{font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .menu-item-note{font-size:12px;color:var(--muted);margin-top:2px}
+  .menu-qty-ctrl{display:flex;align-items:center;gap:4px}
+  .menu-qbtn{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--paper);font-weight:700;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+  .menu-qbtn:hover{border-color:var(--coral);color:var(--coral)}
+  .menu-qnum{min-width:22px;text-align:center;font-family:var(--mono);font-weight:700;font-size:13px}
+  .menu-who-inp{width:76px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:11.5px;background:var(--paper);color:var(--ink)}
+  .waiter-board{background:#16130C;color:#F4EFE4;border-radius:14px;padding:18px;max-height:65vh;overflow-y:auto}
+  .waiter-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:12px 0;border-bottom:1px dashed rgba(244,239,228,.2)}
+  .waiter-row:last-child{border-bottom:0}
+  .waiter-dish{font-size:21px;font-weight:800;line-height:1.35}
+  .waiter-sub{font-size:13.5px;color:rgba(244,239,228,.7);margin-top:2px}
+  .waiter-qty{font-size:24px;font-weight:800;font-family:var(--mono);color:#FF8B70;white-space:nowrap}
+
+  .ingest-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .ingest-tab{flex:1;min-width:105px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-size:13px;font-weight:600;cursor:pointer;text-align:center;font-family:inherit}
+  .ingest-tab.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .preview-frame{width:100%;height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .preview-img{max-width:100%;max-height:62vh;display:block;margin:0 auto;border-radius:10px;object-fit:contain}
+  .preview-md{max-height:60vh;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:14px;line-height:1.65}
+  @media print{
+    body{background:#fff!important;color:#000!important}
+    .topbar,.tabs,.ctl,.card-acts,.addplan,.copilot-scrim,.scrim,.app-footer,.hub-acts,.mini,.x,#hero,#stats{display:none!important}
+    .trip .itin{display:block!important}
+    .trip{break-inside:avoid;border:1px solid #ccc!important;box-shadow:none!important}
   }
 </style>
 </head>
@@ -976,7 +1091,16 @@
   "filter": "<path d=\"M22 3H2l8 9.46V19l4 2v-8.54z\"/>",
   "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575a1 1 0 0 1 0 .696a10.8 10.8 0 0 1-1.444 2.49m-6.41-.679a3 3 0 0 1-4.242-4.242\"/><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151a1 1 0 0 1 0-.696a10.75 10.75 0 0 1 4.446-5.143M2 2l20 20\"/>",
   "heart": "<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676a.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/>",
-  "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\"/>"
+  "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\"/>",
+  "mountain": "<path d=\"m8 3 4 8 5-5 5 15H2L8 3z\"/>",
+  "trending-up": "<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>",
+  "timer": "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>",
+  "upload": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"17 8 12 3 7 8\"/><line x1=\"12\" y1=\"3\" x2=\"12\" y2=\"15\"/>",
+  "route": "<circle cx=\"6\" cy=\"19\" r=\"3\"/><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/>",
+  "paperclip": "<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"/>",
+  "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>",
+  "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
+  "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/>"
 };
 
   function lucideIcon(name, size, strokeWidth, className, style) {
@@ -1742,15 +1866,15 @@
     a.href=URL.createObjectURL(b);a.download=(codeify(t.to)||"trip")+".ics";document.body.appendChild(a);a.click();document.body.removeChild(a);toast(isZH()?"行事曆檔案已備妥":"Calendar file ready");
   }
 
-  var CAT={flight:{c:"var(--flight)",t:"rgba(30,64,255,.1)"},hotel:{c:"var(--hotel)",t:"rgba(27,138,87,.12)"},restaurant:{c:"var(--restaurant)",t:"rgba(255,90,53,.14)"},car:{c:"var(--car)",t:"rgba(232,154,43,.14)"},ride:{c:"var(--ride)",t:"rgba(124,77,255,.12)"},rail:{c:"var(--rail)",t:"rgba(255,90,53,.12)"},other:{c:"var(--other)",t:"rgba(117,109,94,.12)"}};
+  var CAT={flight:{c:"var(--flight)",t:"rgba(30,64,255,.1)"},hotel:{c:"var(--hotel)",t:"rgba(27,138,87,.12)"},restaurant:{c:"var(--restaurant)",t:"rgba(255,90,53,.14)"},car:{c:"var(--car)",t:"rgba(232,154,43,.14)"},ride:{c:"var(--ride)",t:"rgba(124,77,255,.12)"},rail:{c:"var(--rail)",t:"rgba(255,90,53,.12)"},hike:{c:"var(--hike)",t:"rgba(13,148,136,.12)"},other:{c:"var(--other)",t:"rgba(117,109,94,.12)"}};
   function cat(type){return CAT[type]||CAT.other;}
   function segTypeIcon(type, size){
-    var m = {flight:"plane",hotel:"bed",restaurant:"utensils",car:"car",ride:"navigation",rail:"train",other:"map-pin"};
+    var m = {flight:"plane",hotel:"bed",restaurant:"utensils",car:"car",ride:"navigation",rail:"train",hike:"mountain",other:"map-pin"};
     return lucideIcon(m[type]||"map-pin", size||14);
   }
   function segTypeLabel(type){
-    var zhMap={flight:"航班",hotel:"住宿",restaurant:"餐廳",car:"租車",ride:"接駁",rail:"鐵路",other:"景點/其他"};
-    var enMap={flight:"Flight",hotel:"Hotel",restaurant:"Dining",car:"Car rental",ride:"Transfer",rail:"Rail",other:"Plan"};
+    var zhMap={flight:"航班",hotel:"住宿",restaurant:"餐廳",car:"租車",ride:"接駁",rail:"鐵路",hike:"登山健行",other:"景點/其他"};
+    var enMap={flight:"Flight",hotel:"Hotel",restaurant:"Dining",car:"Car rental",ride:"Transfer",rail:"Rail",hike:"Hike / Trail",other:"Plan"};
     return isZH() ? (zhMap[type]||type) : (enMap[type]||type);
   }
   function segTypeName(type){
@@ -1759,6 +1883,397 @@
   function segTypeBadge(type){
     var cc = cat(type);
     return '<span class="type" style="color:'+cc.c+';background:'+cc.t+';display:inline-flex;align-items:center;gap:5px">'+segTypeIcon(type, 13)+'<span>'+esc(segTypeLabel(type))+'</span></span>';
+  }
+
+  /* ===================== GPX Parser, Route-Time Analyzer & Visualizer ===================== */
+  function gpxHaversineKm(lat1, lon1, lat2, lon2){
+    var R = 6371, toR = Math.PI / 180;
+    var dLat = (lat2 - lat1) * toR, dLon = (lon2 - lon1) * toR;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  // DIN 33466 / SAC mountain hiking duration formula for a single track step (seconds)
+  function gpxStepEstSec(dKm, dEleM){
+    var horizH = dKm / 4.0;
+    var vertH = dEleM >= 0 ? (dEleM / 300.0) : (Math.abs(dEleM) / 500.0);
+    return (Math.max(horizH, vertH) + 0.5 * Math.min(horizH, vertH)) * 3600;
+  }
+  function fmtGpxDur(sec){
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    var totalMin = Math.round(sec / 60);
+    if(totalMin < 1) return isZH() ? "< 1分" : "< 1m";
+    var h = Math.floor(totalMin / 60), m = totalMin % 60;
+    if(h && m) return h + "h " + (m < 10 ? "0" : "") + m + "m";
+    if(h) return h + "h";
+    return m + "m";
+  }
+  function fmtGpxClockFromBase(baseHHMM, addSec){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(baseHHMM || "").trim());
+    if(!m) return "";
+    var baseMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    var totMin = baseMin + Math.round((Number(addSec) || 0) / 60);
+    var dayPlus = Math.floor(totMin / 1440);
+    var modMin = ((totMin % 1440) + 1440) % 1440;
+    var hh = String(Math.floor(modMin / 60)).padStart(2, "0");
+    var mm = String(modMin % 60).padStart(2, "0");
+    return hh + ":" + mm + (dayPlus > 0 ? (" (+" + dayPlus + "d)") : "");
+  }
+  function fmtEpochInTz(ms, tz){
+    if(!Number.isFinite(ms)) return "";
+    var dt = new Date(ms);
+    if(isNaN(dt.getTime())) return "";
+    try{
+      var parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz || getHomeTz(),
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(dt);
+      var map = {};
+      parts.forEach(function(p){ map[p.type] = p.value; });
+      var hr = map.hour === "24" ? "00" : map.hour;
+      return map.year + "-" + map.month + "-" + map.day + "T" + hr + ":" + map.minute;
+    }catch(e){
+      var y = dt.getFullYear(), mo = String(dt.getMonth()+1).padStart(2,"0"), da = String(dt.getDate()).padStart(2,"0");
+      var h = String(dt.getHours()).padStart(2,"0"), mi = String(dt.getMinutes()).padStart(2,"0");
+      return y + "-" + mo + "-" + da + "T" + h + ":" + mi;
+    }
+  }
+  function simplifyTrackDP(pts, maxPts){
+    if(!pts || pts.length <= maxPts) return pts || [];
+    var tol = 0.00008;
+    function dp(arr, eps){
+      if(arr.length <= 2) return arr;
+      var first = arr[0], last = arr[arr.length - 1];
+      var maxD = -1, idx = 0;
+      var dx = last[1] - first[1], dy = last[0] - first[0];
+      var len2 = dx * dx + dy * dy;
+      for(var i = 1; i < arr.length - 1; i++){
+        var px = arr[i][1] - first[1], py = arr[i][0] - first[0];
+        var d = len2 === 0 ? Math.hypot(px, py) : Math.abs(px * dy - py * dx) / Math.sqrt(len2);
+        if(d > maxD){ maxD = d; idx = i; }
+      }
+      if(maxD > eps){
+        var left = dp(arr.slice(0, idx + 1), eps);
+        var right = dp(arr.slice(idx), eps);
+        return left.slice(0, -1).concat(right);
+      }
+      return [first, last];
+    }
+    var out = dp(pts, tol);
+    while(out.length > maxPts && tol < 0.05){
+      tol *= 1.6;
+      out = dp(pts, tol);
+    }
+    if(out.length > maxPts){
+      var step = (out.length - 1) / (maxPts - 1);
+      var sampled = [];
+      for(var k = 0; k < maxPts - 1; k++) sampled.push(out[Math.round(k * step)]);
+      sampled.push(out[out.length - 1]);
+      out = sampled;
+    }
+    return out;
+  }
+  function parseGpxXml(xmlText, fileName, tz){
+    if(!xmlText || typeof xmlText !== "string") throw new Error(isZH() ? "GPX 檔案內容空白" : "Empty GPX file");
+    var parser = new DOMParser();
+    var doc = parser.parseFromString(xmlText, "application/xml");
+    if(doc.querySelector("parsererror")){
+      throw new Error(isZH() ? "GPX XML 格式解析失敗，請確認為標準 .gpx 檔案" : "Invalid GPX XML format");
+    }
+    var tagText = function(parent, tag){
+      if(!parent) return "";
+      var el = parent.getElementsByTagName(tag)[0];
+      return el && el.textContent ? el.textContent.trim() : "";
+    };
+    var metaEl = doc.getElementsByTagName("metadata")[0];
+    var trkEl = doc.getElementsByTagName("trk")[0];
+    var rteEl = doc.getElementsByTagName("rte")[0];
+    var trackName = tagText(trkEl, "name") || tagText(rteEl, "name") || tagText(metaEl, "name") || String(fileName || "").replace(/\.gpx$/i, "") || (isZH() ? "登山健行路線" : "Hiking Trail");
+
+    var rawSegments = [];
+    var trksegs = doc.getElementsByTagName("trkseg");
+    for(var si = 0; si < trksegs.length; si++){
+      var pts = trksegs[si].getElementsByTagName("trkpt");
+      var segArr = [];
+      for(var pi = 0; pi < pts.length; pi++){
+        var p = pts[pi];
+        var lat = parseFloat(p.getAttribute("lat")), lon = parseFloat(p.getAttribute("lon"));
+        if(!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+        var eleStr = tagText(p, "ele");
+        var ele = eleStr !== "" && Number.isFinite(parseFloat(eleStr)) ? parseFloat(eleStr) : null;
+        var tStr = tagText(p, "time");
+        var tMs = tStr ? Date.parse(tStr) : NaN;
+        segArr.push({ lat: lat, lon: lon, ele: ele, tMs: Number.isFinite(tMs) ? tMs : null });
+      }
+      if(segArr.length) rawSegments.push(segArr);
+    }
+    if(!rawSegments.length){
+      var rtes = doc.getElementsByTagName("rte");
+      for(var ri = 0; ri < rtes.length; ri++){
+        var rpts = rtes[ri].getElementsByTagName("rtept");
+        var rArr = [];
+        for(var rpi = 0; rpi < rpts.length; rpi++){
+          var rp = rpts[rpi];
+          var rlat = parseFloat(rp.getAttribute("lat")), rlon = parseFloat(rp.getAttribute("lon"));
+          if(!Number.isFinite(rlat) || !Number.isFinite(rlon)) continue;
+          var releStr = tagText(rp, "ele");
+          var rele = releStr !== "" && Number.isFinite(parseFloat(releStr)) ? parseFloat(releStr) : null;
+          var rtStr = tagText(rp, "time");
+          var rtMs = rtStr ? Date.parse(rtStr) : NaN;
+          rArr.push({ lat: rlat, lon: rlon, ele: rele, tMs: Number.isFinite(rtMs) ? rtMs : null });
+        }
+        if(rArr.length) rawSegments.push(rArr);
+      }
+    }
+    if(!rawSegments.length){
+      throw new Error(isZH() ? "GPX 中找不到軌跡點 (trkpt/rtept)" : "No track or route points found in GPX");
+    }
+
+    var flatPts = [];
+    var totalDistKm = 0, gainM = 0, lossM = 0;
+    var minEle = Infinity, maxEle = -Infinity, startEle = null, endEle = null;
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    var firstMs = null, lastMs = null, movingSec = 0, restSec = 0, estSec = 0;
+
+    rawSegments.forEach(function(seg){
+      var refEle = null;
+      var prev = null;
+      seg.forEach(function(pt){
+        if(pt.lat < minLat) minLat = pt.lat;
+        if(pt.lat > maxLat) maxLat = pt.lat;
+        if(pt.lon < minLon) minLon = pt.lon;
+        if(pt.lon > maxLon) maxLon = pt.lon;
+        if(pt.ele !== null){
+          if(pt.ele < minEle) minEle = pt.ele;
+          if(pt.ele > maxEle) maxEle = pt.ele;
+          if(startEle === null) startEle = pt.ele;
+          endEle = pt.ele;
+          if(refEle === null) refEle = pt.ele;
+        }
+        if(pt.tMs !== null){
+          if(firstMs === null) firstMs = pt.tMs;
+          lastMs = pt.tMs;
+        }
+        if(prev){
+          var ds = gpxHaversineKm(prev.lat, prev.lon, pt.lat, pt.lon);
+          if(ds < 50){ // guard GPS teleport glitches
+            totalDistKm += ds;
+            var dEle = (pt.ele !== null && prev.ele !== null) ? (pt.ele - prev.ele) : 0;
+            estSec += gpxStepEstSec(ds, dEle);
+            if(pt.tMs !== null && prev.tMs !== null && pt.tMs >= prev.tMs){
+              var dtSec = (pt.tMs - prev.tMs) / 1000;
+              if(dtSec > 0){
+                var speedKmh = ds / (dtSec / 3600);
+                if(dtSec > 1800){
+                  if(speedKmh >= 0.4 && ds >= 0.1) movingSec += dtSec;
+                  else restSec += dtSec;
+                } else {
+                  if(speedKmh >= 0.5 || ds >= 0.008) movingSec += dtSec;
+                  else restSec += dtSec;
+                }
+              }
+            }
+          }
+        }
+        if(pt.ele !== null && refEle !== null){
+          var diff = pt.ele - refEle;
+          if(diff >= 3.0){ gainM += diff; refEle = pt.ele; }
+          else if(diff <= -3.0){ lossM += Math.abs(diff); refEle = pt.ele; }
+        }
+        var tOff = (firstMs !== null && pt.tMs !== null) ? Math.max(0, Math.round((pt.tMs - firstMs) / 1000)) : null;
+        var row = {
+          lat: Math.round(pt.lat * 100000) / 100000,
+          lon: Math.round(pt.lon * 100000) / 100000,
+          ele: pt.ele !== null ? Math.round(pt.ele * 10) / 10 : null,
+          distKm: Math.round(totalDistKm * 1000) / 1000,
+          gainM: Math.round(gainM),
+          lossM: Math.round(lossM),
+          tOff: tOff,
+          estSec: Math.round(estSec)
+        };
+        pt._cum = row;
+        flatPts.push(row);
+        prev = pt;
+      });
+    });
+
+    var hasTimestamps = firstMs !== null && lastMs !== null && lastMs > firstMs;
+    var totalSec = hasTimestamps ? Math.round((lastMs - firstMs) / 1000) : 0;
+    if(hasTimestamps && movingSec === 0 && totalSec > 0) movingSec = totalSec;
+
+    var firstP = flatPts[0], lastP = flatPts[flatPts.length - 1];
+    var endGapKm = gpxHaversineKm(firstP.lat, firstP.lon, lastP.lat, lastP.lon);
+    var routeType = (endGapKm < 0.35 && totalDistKm > 1.0) ? "loop" : "point_to_point";
+
+    // Parse & snap <wpt> waypoints
+    var rawWpts = doc.getElementsByTagName("wpt");
+    var snappedWpts = [];
+    for(var wi = 0; wi < rawWpts.length; wi++){
+      var w = rawWpts[wi];
+      var wlat = parseFloat(w.getAttribute("lat")), wlon = parseFloat(w.getAttribute("lon"));
+      if(!Number.isFinite(wlat) || !Number.isFinite(wlon)) continue;
+      var wname = tagText(w, "name") || tagText(w, "desc") || ("WPT " + (wi + 1));
+      var weleStr = tagText(w, "ele");
+      var wele = weleStr !== "" && Number.isFinite(parseFloat(weleStr)) ? parseFloat(weleStr) : null;
+      var bestIdx = 0, bestDist = Infinity;
+      for(var fi = 0; fi < flatPts.length; fi++){
+        var dKm = gpxHaversineKm(wlat, wlon, flatPts[fi].lat, flatPts[fi].lon);
+        if(dKm < bestDist){ bestDist = dKm; bestIdx = fi; }
+      }
+      if(bestDist <= 2.5){
+        var fp = flatPts[bestIdx];
+        snappedWpts.push({
+          idx: bestIdx,
+          name: wname.slice(0, 80),
+          lat: Math.round(wlat * 100000) / 100000,
+          lon: Math.round(wlon * 100000) / 100000,
+          ele: wele !== null ? Math.round(wele) : (fp.ele !== null ? Math.round(fp.ele) : null),
+          distKm: Math.round(fp.distKm * 100) / 100,
+          gainM: fp.gainM,
+          lossM: fp.lossM,
+          cumSec: fp.tOff,
+          estCumSec: fp.estSec
+        });
+      }
+    }
+    snappedWpts.sort(function(a, b){ return a.idx - b.idx; });
+
+    // Ensure Start, Peak (if notable), & End checkpoints, or auto distance splits when sparse
+    if(snappedWpts.length < 2 && flatPts.length >= 2){
+      var autoList = [];
+      autoList.push({
+        idx: 0, name: isZH() ? "起點 / 登山口" : "Start / Trailhead",
+        lat: firstP.lat, lon: firstP.lon, ele: firstP.ele !== null ? Math.round(firstP.ele) : null,
+        distKm: 0, gainM: 0, lossM: 0, cumSec: firstP.tOff, estCumSec: 0, auto: true
+      });
+      var peakIdx = -1, peakVal = -Infinity;
+      for(var pi2 = 0; pi2 < flatPts.length; pi2++){
+        if(flatPts[pi2].ele !== null && flatPts[pi2].ele > peakVal){ peakVal = flatPts[pi2].ele; peakIdx = pi2; }
+      }
+      var splitStep = totalDistKm <= 6 ? 1 : (totalDistKm <= 15 ? 2 : 5);
+      var nextMark = splitStep;
+      for(var si2 = 1; si2 < flatPts.length - 1; si2++){
+        var pt2 = flatPts[si2];
+        if(peakIdx === si2 && si2 > flatPts.length * 0.08 && si2 < flatPts.length * 0.92){
+          autoList.push({
+            idx: si2, name: isZH() ? ("最高點 (" + Math.round(peakVal) + "m)") : ("High Point (" + Math.round(peakVal) + "m)"),
+            lat: pt2.lat, lon: pt2.lon, ele: Math.round(peakVal),
+            distKm: Math.round(pt2.distKm * 100) / 100, gainM: pt2.gainM, lossM: pt2.lossM,
+            cumSec: pt2.tOff, estCumSec: pt2.estSec, auto: true
+          });
+        } else if(pt2.distKm >= nextMark && (totalDistKm - pt2.distKm) >= splitStep * 0.4){
+          autoList.push({
+            idx: si2, name: (Math.round(nextMark * 10) / 10) + " km",
+            lat: pt2.lat, lon: pt2.lon, ele: pt2.ele !== null ? Math.round(pt2.ele) : null,
+            distKm: Math.round(pt2.distKm * 100) / 100, gainM: pt2.gainM, lossM: pt2.lossM,
+            cumSec: pt2.tOff, estCumSec: pt2.estSec, auto: true
+          });
+          nextMark += splitStep;
+        }
+      }
+      autoList.push({
+        idx: flatPts.length - 1, name: isZH() ? "終點" : "Finish",
+        lat: lastP.lat, lon: lastP.lon, ele: lastP.ele !== null ? Math.round(lastP.ele) : null,
+        distKm: Math.round(lastP.distKm * 100) / 100, gainM: lastP.gainM, lossM: lastP.lossM,
+        cumSec: lastP.tOff, estCumSec: lastP.estSec, auto: true
+      });
+      // Merge any single user wpt into autoList
+      snappedWpts.forEach(function(uw){ autoList.push(uw); });
+      autoList.sort(function(a, b){ return a.idx - b.idx; });
+      snappedWpts = autoList;
+    } else if(snappedWpts.length >= 2){
+      if(snappedWpts[0].distKm > 0.2){
+        snappedWpts.unshift({
+          idx: 0, name: isZH() ? "起點 / 登山口" : "Start / Trailhead",
+          lat: firstP.lat, lon: firstP.lon, ele: firstP.ele !== null ? Math.round(firstP.ele) : null,
+          distKm: 0, gainM: 0, lossM: 0, cumSec: firstP.tOff, estCumSec: 0, auto: true
+        });
+      }
+      if((totalDistKm - snappedWpts[snappedWpts.length - 1].distKm) > 0.2){
+        snappedWpts.push({
+          idx: flatPts.length - 1, name: isZH() ? "終點" : "Finish",
+          lat: lastP.lat, lon: lastP.lon, ele: lastP.ele !== null ? Math.round(lastP.ele) : null,
+          distKm: Math.round(lastP.distKm * 100) / 100, gainM: lastP.gainM, lossM: lastP.lossM,
+          cumSec: lastP.tOff, estCumSec: lastP.estSec, auto: true
+        });
+      }
+    }
+
+    var cleanWpts = snappedWpts.slice(0, 60).map(function(w){
+      var out = { name: w.name, lat: w.lat, lon: w.lon, ele: w.ele, distKm: w.distKm, gainM: w.gainM, lossM: w.lossM, cumSec: w.cumSec, estCumSec: w.estCumSec };
+      if(w.auto) out.auto = true;
+      return out;
+    });
+
+    // Simplify track segments proportionally to max 240 points total
+    var totalRawCount = rawSegments.reduce(function(acc, s){ return acc + s.length; }, 0);
+    var simplifiedTracks = rawSegments.map(function(seg){
+      var quota = Math.max(8, Math.round((seg.length / Math.max(1, totalRawCount)) * 240));
+      var rawArr = seg.map(function(p){
+        var c = p._cum;
+        return [c.lat, c.lon, c.ele, c.distKm, c.tOff];
+      });
+      return simplifyTrackDP(rawArr, quota);
+    }).filter(function(a){ return a.length > 0; });
+
+    var recStart = hasTimestamps ? fmtEpochInTz(firstMs, tz) : "";
+    var recEnd = hasTimestamps ? fmtEpochInTz(lastMs, tz) : "";
+
+    return {
+      fileName: String(fileName || "").slice(0, 120),
+      trackName: trackName.slice(0, 120),
+      routeType: routeType,
+      hasTimestamps: hasTimestamps,
+      distanceKm: Math.round(totalDistKm * 100) / 100,
+      gainM: Math.round(gainM),
+      lossM: Math.round(lossM),
+      minEleM: Number.isFinite(minEle) ? Math.round(minEle) : null,
+      maxEleM: Number.isFinite(maxEle) ? Math.round(maxEle) : null,
+      startEleM: startEle !== null ? Math.round(startEle) : null,
+      endEleM: endEle !== null ? Math.round(endEle) : null,
+      recordedStart: recStart,
+      recordedEnd: recEnd,
+      totalSec: totalSec,
+      movingSec: Math.round(movingSec),
+      restSec: Math.round(restSec),
+      estSec: Math.round(estSec),
+      paceFactor: 1,
+      plannedStartTime: recStart ? recStart.slice(11, 16) : "06:00",
+      bounds: {
+        minLat: Math.round(minLat * 100000) / 100000,
+        maxLat: Math.round(maxLat * 100000) / 100000,
+        minLon: Math.round(minLon * 100000) / 100000,
+        maxLon: Math.round(maxLon * 100000) / 100000
+      },
+      tracks: simplifiedTracks,
+      wpts: cleanWpts
+    };
+  }
+  function buildGpxFileXml(g, title){
+    var name = (title || (g && g.trackName) || "888travel-route").replace(/[<>&]/g, "");
+    var lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<gpx version="1.1" creator="888travel" xmlns="http://www.topografix.com/GPX/1/1">', '<metadata><name>' + name + '</name></metadata>'];
+    ((g && g.wpts) || []).forEach(function(w){
+      if(w.auto) return;
+      lines.push('<wpt lat="' + w.lat + '" lon="' + w.lon + '">' + (w.ele != null ? '<ele>' + w.ele + '</ele>' : '') + '<name>' + String(w.name || "").replace(/[<>&]/g, "") + '</name></wpt>');
+    });
+    lines.push('<trk><name>' + name + '</name>');
+    ((g && g.tracks) || []).forEach(function(seg){
+      lines.push('<trkseg>');
+      seg.forEach(function(pt){
+        lines.push('<trkpt lat="' + pt[0] + '" lon="' + pt[1] + '">' + (pt[2] != null ? '<ele>' + pt[2] + '</ele>' : '') + '</trkpt>');
+      });
+      lines.push('</trkseg>');
+    });
+    lines.push('</trk></gpx>');
+    return lines.join('\n');
+  }
+  function gpxSummaryLine(g){
+    if(!g) return "";
+    var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+    return Number(g.distanceKm || 0).toFixed(1) + " km · +" + Math.round(g.gainM || 0) + "m / -" + Math.round(g.lossM || 0) + "m" +
+      (g.maxEleM != null ? (" · " + (isZH() ? "最高 " : "Max ") + Math.round(g.maxEleM) + "m") : "") +
+      (durSec ? (" · " + (g.hasTimestamps ? "" : "~") + fmtGpxDur(durSec)) : "");
   }
 
   
@@ -1894,8 +2409,8 @@
   }
   // No time known on either? Travel logic breaks the tie: you fly, then you
   // check in - flights first, transfers next, hotel after, the rest last.
-  var SEG_RANK={flight:0,rail:1,car:2,ride:3,hotel:4,restaurant:5};
-  function segRank(s){return SEG_RANK[s.type]!==undefined?SEG_RANK[s.type]:6;}
+  var SEG_RANK={flight:0,rail:1,car:2,ride:3,hike:4,hotel:5,restaurant:6};
+  function segRank(s){return SEG_RANK[s.type]!==undefined?SEG_RANK[s.type]:7;}
   function segCmp(a,b){var ka=segSortKey(a),kb=segSortKey(b);return ka<kb?-1:ka>kb?1:segRank(a)-segRank(b);}
   function dedupeSegs(segs){
     var seen={}, out=[];
@@ -1916,11 +2431,41 @@
     var hasFb = s.fallback && s.fallback.name;
     var fbBadge = hasFb ? '<span class="fb-badge" title="'+esc(s.fallback.name)+'">'+lucideIcon('shield-check',13)+' <span>'+(isZH()?"備案已就緒":"Backup ready")+'</span></span>' : '';
     var ratingBadge = s.rating ? '<span class="rating-badge">'+lucideIcon('star',13)+' <span>'+s.rating+(s.userRatingsTotal?' ('+s.userRatingsTotal+')':'')+'</span></span>' : '';
+    var gpxBar = "";
+    if(s.gpx && s.gpx.distanceKm){
+      var g = s.gpx;
+      var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+      gpxBar = '<div class="gpx-mini-bar">'+
+        '<span class="gpx-pill">'+lucideIcon('route',12)+' '+Number(g.distanceKm).toFixed(1)+' km</span>'+
+        '<span class="gpx-pill">'+lucideIcon('trending-up',12)+' +'+Math.round(g.gainM||0)+'m / -'+Math.round(g.lossM||0)+'m</span>'+
+        (g.maxEleM!=null?'<span class="gpx-pill">'+lucideIcon('mountain',12)+' '+Math.round(g.maxEleM)+'m</span>':'')+
+        (durSec?'<span class="gpx-pill">'+lucideIcon('timer',12)+' '+(g.hasTimestamps?'':'~')+fmtGpxDur(durSec)+'</span>':'')+
+      '</div>';
+    }
+    var metaPills = "";
+    var attCnt = (s.attachments && s.attachments.length) ? s.attachments.length : 0;
+    var lnkCnt = (s.links && s.links.length) ? s.links.length : 0;
+    var menuItems = (s.menu && Array.isArray(s.menu.items)) ? s.menu.items : [];
+    var preItems = menuItems.filter(function(it){ return (it.qty || 0) > 0; });
+    if(attCnt || lnkCnt || menuItems.length){
+      metaPills = '<div class="seg-meta-pills">';
+      if(attCnt) metaPills += '<span class="seg-mpill file">'+lucideIcon('paperclip',11)+' '+attCnt+(isZH()?' 份附件':' file'+(attCnt>1?'s':''))+'</span>';
+      if(lnkCnt) metaPills += '<span class="seg-mpill">'+lucideIcon('link',11)+' '+lnkCnt+(isZH()?' 個連結':' link'+(lnkCnt>1?'s':''))+'</span>';
+      if(preItems.length){
+        var cur = s.menu.currency ? (s.menu.currency + " ") : "";
+        var estSum = preItems.reduce(function(acc, it){ return acc + (Number(it.price)||0) * (it.qty||0); }, 0);
+        metaPills += '<span class="seg-mpill menu">'+lucideIcon('utensils',11)+' '+(isZH()?('已預選 '+preItems.length+' 道'+(estSum>0?' · '+cur+estSum:'')):(preItems.length+' pre-ordered'+(estSum>0?' · '+cur+estSum:'')))+'</span>';
+      } else if(menuItems.length){
+        metaPills += '<span class="seg-mpill menu">'+lucideIcon('utensils',11)+' '+(isZH()?('菜單 '+menuItems.length+' 道'):(menuItems.length+' menu items'))+'</span>';
+      }
+      metaPills += '</div>';
+    }
     return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
       '<div class="dotwrap"><span class="dot" style="background:'+cc.c+';box-shadow:0 0 0 4px var(--card),0 0 0 5px '+cc.c+'"></span></div>'+
       '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
         segTypeBadge(s.type)+
         ratingBadge+fbBadge+'</div>'+
+        gpxBar+metaPills+
         (s.note?'<div class="sub">'+esc(s.note)+'</div>':'')+
         (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
         (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
@@ -1934,7 +2479,10 @@
     var segs=(t.segments||[]).slice().sort(segCmp);
     var undecided=isUndecided(t);
     var addBtn='<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
+               '<button class="addplan" data-magic="'+t.id+'" style="border-color:rgba(255,90,53,.4);color:var(--coral)">'+lucideIcon('sparkles',14)+' '+(isZH()?"智慧匯入 (截圖/PDF/連結/菜單)":"Smart Import")+'</button>'+
+               '<button class="addplan gpx-btn" data-impgpx="'+t.id+'">'+lucideIcon('mountain',14)+' '+(isZH()?"匯入 GPX":"Import GPX")+'</button>'+
                (undecided?'':'<button class="addplan ical" data-ics="'+t.id+'">'+(isZH()?"📅 加入行事曆":"📅 Add to calendar")+'</button>')+
+               '<button class="addplan ical" data-exportmd="'+t.id+'">'+lucideIcon('file-text',14)+' '+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</button>'+
                '<button class="addplan ical" data-clone="'+t.id+'">'+(isZH()?"📋 複製新版本":"📋 Clone version")+'</button>'+
                '<button class="addplan" data-sharetrip="'+t.id+'">'+(isZH()?"🔗 分享旅程":"🔗 Share trip")+'</button>';
     if(undecided){
@@ -1960,6 +2508,45 @@
     var rows=segs.map(function(s){return renderPlanRow(t, s);}).join("");
     return '<div class="itin">'+rows+addBtn+'</div>';
   }
+  var openHubSet = {};
+  function renderTripHubStrip(t){
+    var atts = Array.isArray(t.attachments) ? t.attachments : [];
+    var lnks = Array.isArray(t.links) ? t.links : [];
+    var hasAny = atts.length > 0 || lnks.length > 0;
+    var isOpen = Boolean(openHubSet[t.id] || hasAny);
+    var summary = (atts.length ? (atts.length + (isZH()?" 檔案":" files")) : "") +
+                  (atts.length && lnks.length ? " · " : "") +
+                  (lnks.length ? (lnks.length + (isZH()?" 連結":" links")) : "");
+    var bodyHtml = "";
+    if(isOpen && hasAny){
+      var attRow = atts.length ? ('<div class="hub-row">' + atts.map(function(a){
+        var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : "file-text");
+        return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(a.id)+'" title="'+esc(a.name)+'">'+
+          lucideIcon(iconNm, 13)+'<span class="nm">'+esc(a.name)+'</span>'+
+          '<button type="button" class="rm" data-delfile="'+t.id+'|'+esc(a.id)+'" title="'+(isZH()?"刪除檔案":"Delete file")+'">&times;</button></span>';
+      }).join("") + '</div>') : "";
+      var lnkRow = lnks.length ? ('<div class="hub-row">' + lnks.map(function(l){
+        return '<span class="lnk-chip" title="'+esc(l.summary||l.url)+'">'+
+          lucideIcon('link', 12)+'<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">'+esc(l.title||l.url)+'</a>'+
+          (l.recommendedBy ? '<span class="by">'+esc(l.recommendedBy)+'</span>' : '')+
+          '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px" title="'+(isZH()?"移除連結":"Remove link")+'">&times;</button></span>';
+      }).join("") + '</div>') : "";
+      bodyHtml = '<div class="hub-body">' + attRow + lnkRow + '</div>';
+    }
+    return '<div class="hub-strip">'+
+      '<div class="hub-head">'+
+        '<div class="hub-title">'+lucideIcon('paperclip',14)+' <span>'+(isZH()?"攻略檔案庫與網友連結":"Trip Vault &amp; Links")+'</span>'+
+          (summary ? '<span style="font-weight:500;color:var(--muted);font-size:12px">('+esc(summary)+')</span>' : '')+
+        '</div>'+
+        '<div class="hub-acts">'+
+          '<button type="button" class="hub-btn magic" data-magic="'+t.id+'">'+lucideIcon('sparkles',12)+' '+(isZH()?"智慧匯入":"Smart Import")+'</button>'+
+          '<button type="button" class="hub-btn" data-upfile="'+t.id+'">'+lucideIcon('upload',12)+' '+(isZH()?"上傳檔案":"Upload")+'</button>'+
+          '<button type="button" class="hub-btn" data-addlink="'+t.id+'">'+lucideIcon('link',12)+' '+(isZH()?"新增連結":"+ Link")+'</button>'+
+        '</div>'+
+      '</div>'+
+      bodyHtml+
+    '</div>';
+  }
   function tripCard(t){
     var undecided=isUndecided(t);
     var days=tripDays(t);
@@ -1973,6 +2560,13 @@
       ? '<span class="c-date">🗓️ '+(isZH()?"出發日期未定":"Dates undecided")+'</span>'
       : '<span class="c-date">'+fmtRange(t.start,t.end)+'</span>';
     var verChip=t.versionTag?'<span class="c-ver">'+esc(t.versionTag)+'</span>':'';
+    var gpxSegs=(t.segments||[]).filter(function(s){return s.gpx&&s.gpx.distanceKm;});
+    var gpxChip="";
+    if(gpxSegs.length){
+      var sumKm=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.distanceKm)||0);},0);
+      var sumGain=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.gainM)||0);},0);
+      gpxChip='<span class="gpx-trip-chip">🥾 '+gpxSegs.length+(isZH()?" 條GPX":" GPX")+' · '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m</span>';
+    }
     var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期並自動換算行程":"Pick departure date")+'">📅 '+(isZH()?"決定出發日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
     return '<article class="trip'+open+'" data-id="'+t.id+'">'+
@@ -1982,11 +2576,12 @@
         '<div class="trip-body"><div class="trip-top"><div>'+
           '<div class="trip-route"><span class="code">'+esc(codeify(t.from))+'</span>'+plane(16,"color:var(--cobalt)")+'<span class="code">'+esc(codeify(t.to))+'</span></div>'+
           (t.label?'<h3>'+esc(t.label)+'</h3>':'<h3 class="empty">'+(isZH()?"未命名旅程":"Untitled trip")+'</h3>')+
-          '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+badge+'</div>'+
+          '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+gpxChip+badge+'</div>'+
           '<div class="destinfo" data-dest="'+t.id+'"></div>'+
         '</div><div class="card-acts">'+setDateBtn+'<button class="mini" data-clone="'+t.id+'" title="'+(isZH()?"複製為另一天數版本":"Clone as another duration version")+'">📋 '+(isZH()?"複製版本":"Clone")+'</button><button class="mini ai" data-ai="'+t.id+'" title="'+(isZH()?"AI 智慧規劃此旅程":"AI Planning")+'">✨ '+(isZH()?"AI 規劃":"AI Plan")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button><button class="mini del" data-del="'+t.id+'">'+(isZH()?"刪除":"Delete")+'</button></div></div></div>'+
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
+      renderTripHubStrip(t)+
       '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl"><span class="sq" style="background:var(--cobalt)"></span><span class="sq" style="background:var(--green)"></span><span class="sq" style="background:var(--purple)"></span>'+(isZH()?"行程規劃":"ITINERARY")+'</span>'+
         '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合行程":"Hide plans"):(isZH()?"展開行程":"Show plans"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
       itinerary(t)+
@@ -2241,6 +2836,19 @@
       fbAddrPh: isZH() ? "例如：東京車站 15 號月台" : "e.g., Tokyo Station Platform 15",
       fbNotePh: isZH() ? "例如：若延誤可改搭 15 分鐘後班次" : "e.g., Valid on trains 15 min later if delayed"
     },
+    hike: {
+      nameLabel: isZH() ? "步道 / 山岳路線名稱" : "Trail / Mountain Route Name",
+      namePh: isZH() ? "例如：合歡山北峰 · 小溪營地 O 型路線" : "e.g., Mt. Hehuan North Peak Trail",
+      addrLabel: isZH() ? "登山口 / 起登座標" : "Trailhead / Coordinates",
+      addrPh: isZH() ? "例如：台14甲 37.1K 登山口 (24.181, 121.281)" : "e.g., Trailhead Parking (24.181, 121.281)",
+      noteLabel: isZH() ? "登山備註與裝備提醒" : "Hiking Notes & Gear Checklist",
+      notePh: isZH() ? "例如：入山證已備 · 攜帶頭燈與雨衣 · 預估 4.5 小時" : "e.g., Permit ready · Headlamp & rain shell · ~4.5h",
+      confPh: isZH() ? "入山/入園證或山屋床位編號" : "Permit / Mountain Hut Booking #",
+      placesBtn: isZH() ? "Google 查詢登山口與停車場位置" : "Search Trailhead on Google Places",
+      fbNamePh: isZH() ? "例如：合歡尖山 / 石門山短程替代步道" : "e.g., Shorter low-exposure backup trail",
+      fbAddrPh: isZH() ? "例如：合歡山遊客中心旁登山口" : "e.g., Visitor Center Trailhead",
+      fbNotePh: isZH() ? "例如：天候轉壞或風大時改走避風路線" : "e.g., Bad-weather or high-wind backup"
+    },
     other: {
       nameLabel: isZH() ? "景點名稱 / 規劃項目" : "Attraction / Activity Name",
       namePh: isZH() ? "例如：東京晴空塔展望台門票 (Tembo Deck)" : "e.g., Tokyo Skytree Observation Deck",
@@ -2285,6 +2893,17 @@
     if(placesBtnText) placesBtnText.textContent = p.placesBtn;
   }
 
+  function renderGpxFormPreview(g){
+    if(!g) return "";
+    return '<div class="gpx-parsed-card">'+
+      '<div style="min-width:0;flex:1">'+
+        '<div style="font-weight:700;font-size:13.5px;color:#0F766E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ '+esc(g.trackName||g.fileName||"GPX Route")+'</div>'+
+        '<div style="font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:2px">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div>'+
+      '</div>'+
+      '<button type="button" class="mini del" id="g_gpx_clear" style="min-height:32px;padding:4px 10px;font-size:12.5px">'+(isZH()?"移除 GPX":"Remove")+'</button>'+
+    '</div>';
+  }
+
   function segForm(s, tr, defaultDay){
     var curType = s.type || "flight";
     var p = SEG_PRESETS[curType] || SEG_PRESETS.other;
@@ -2295,6 +2914,7 @@
       ["car", isZH() ? "🚗 租車自駕" : "🚗 Rental car"],
       ["ride", isZH() ? "🚕 接駁 / 叫車" : "🚕 Ride / Transfer"],
       ["rail", isZH() ? "🚆 鐵路 / 高鐵" : "🚆 Train / Rail"],
+      ["hike", isZH() ? "🥾 登山健行 / GPX" : "🥾 Hike / GPX Trail"],
       ["other", isZH() ? "📌 景點 / 其他項目" : "📌 Attraction / Other"]
     ];
     var opts=types.map(function(item){return '<option value="'+item[0]+'"'+(curType===item[0]?' selected':'')+'>'+item[1]+'</option>';}).join("");
@@ -2369,6 +2989,30 @@
       '<div id="g_places_box" style="display:none;margin-bottom:12px"></div>';
     }
 
+    var gpxDropHtml = '<div class="gpx-drop" id="g_gpx_drop">'+
+      '<input type="file" id="g_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none">'+
+      '<div class="gpx-drop-head">'+
+        '<div class="gpx-drop-title">'+lucideIcon('mountain',16)+' <span>'+(isZH()?"匯入 GPX 登山軌跡 / 路線檔案":"Attach GPX Hiking Track / Route")+'</span></div>'+
+        '<button type="button" class="mini" id="g_gpx_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+lucideIcon('upload',13)+' <span>'+(isZH()?"選擇 .gpx 檔案":"Choose .gpx")+'</span></button>'+
+      '</div>'+
+      '<div class="gpx-drop-sub">'+(isZH()?"拖曳或點擊選擇 .gpx 檔，自動解析里程、爬升/下降、最高海拔、移動與預估路程時間、分段 ETA。":"Drop or select a .gpx file to parse distance, elevation gain/loss, moving & estimated duration, and split ETAs.")+'</div>'+
+      '<div id="g_gpx_preview">'+(s.gpx ? renderGpxFormPreview(s.gpx) : '')+'</div>'+
+    '</div>';
+
+    var segAttList = Array.isArray(s.attachments) ? s.attachments : [];
+    var segAttHtml = '<div style="margin:8px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.35)">'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
+        '<span style="font-size:13px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:5px">'+lucideIcon('paperclip',14)+' '+(isZH()?"票券截圖 / PDF / 菜單 / 文件附件":"Tickets, PDFs, Menus &amp; Docs")+'</span>'+
+        '<div style="display:flex;gap:6px;align-items:center">'+
+          '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx" style="display:none">'+
+          '<button type="button" class="mini" id="g_att_add" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('upload',12)+' '+(isZH()?"上傳並附加":"Upload &amp; Attach")+'</button>'+
+        '</div>'+
+      '</div>'+
+      '<div id="g_att_pills" class="hub-row" style="margin-top:6px">'+(segAttList.map(function(a, idx){
+        return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
+      }).join(""))+'</div>'+
+    '</div>';
+
     // Fallback Plan Accordion (Always available for travel safety)
     var hasFb = s.fallback && s.fallback.name;
     var fbHtml = '<div style="margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px;background:rgba(255,255,255,0.02)">'+
@@ -2389,6 +3033,8 @@
 
     return '<h3>'+(s.sid?(isZH()?"編輯細項規劃":"Edit plan"):(isZH()?"新增細項規劃":"Add plan"))+'</h3>'+
       '<div class="field"><label>'+(isZH()?"類別":"Type")+'</label><select id="g_type">'+opts+'</select></div>'+
+      gpxDropHtml+
+      segAttHtml+
       field(p.nameLabel,"g_name","text",s.name,p.namePh,"","g_name_lbl")+
       field(p.addrLabel,"g_addr","text",s.address,p.addrPh,optL,"g_addr_lbl")+
       placesSearchHtml+
@@ -2399,6 +3045,392 @@
       '<div class="err" id="gerr"></div>'+
       '<div class="modal-actions"><button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="saveSeg">'+(s.sid?(isZH()?"儲存細項":"Save plan"):(isZH()?"新增細項":"Add plan"))+'</button></div>';
   }
+  function renderGpxDashboardHtml(s, tr){
+    var g = s && s.gpx;
+    if(!g) return "";
+    var pace = Number(g.paceFactor) || 1;
+    var activeDur = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * pace);
+    var routeTag = g.routeType === "loop" ? (isZH() ? "環狀 O 型" : "Loop") : (isZH() ? "A ➔ B 路線" : "Point-to-Point");
+    var speedVal = (g.distanceKm && activeDur) ? (g.distanceKm / (activeDur / 3600)).toFixed(1) + " km/h" : "—";
+    var climbRate = (g.gainM && activeDur) ? Math.round(g.gainM / (activeDur / 3600)) + " m/h" : "—";
+    var defStart = normTime(s.startTime || getSegTime(s.start) || g.plannedStartTime || "06:00") || "06:00";
+
+    var durTitle = g.hasTimestamps ? (isZH() ? "移動時間 (實測)" : "Moving Time") : (isZH() ? "預估步行時間" : "Est. Hiking Time");
+    var durMain = (g.hasTimestamps ? "" : "~") + fmtGpxDur(activeDur);
+    var durSub = g.hasTimestamps
+      ? ((isZH() ? "總耗時 " : "Elapsed ") + fmtGpxDur(g.totalSec) + (g.restSec ? (" · " + (isZH() ? "休 " : "Rest ") + fmtGpxDur(g.restSec)) : ""))
+      : ((isZH() ? "標準參考 " : "Std 1.0x ") + fmtGpxDur(g.estSec) + (pace !== 1 ? (" · " + pace + "x") : ""));
+
+    var eleRangeSub = (g.maxEleM != null && g.minEleM != null)
+      ? ("🔺 " + Math.round(g.maxEleM) + "m · 🔻 " + Math.round(g.minEleM) + "m")
+      : (g.maxEleM != null ? ("🔺 " + Math.round(g.maxEleM) + "m") : "");
+
+    var paceOpts = [
+      { v: 0.75, l: isZH() ? "0.75x 健腳" : "0.75x Fast" },
+      { v: 1, l: isZH() ? "1.0x 標準" : "1.0x Std" },
+      { v: 1.25, l: isZH() ? "1.25x 重裝" : "1.25x Heavy" },
+      { v: 1.5, l: isZH() ? "1.5x 悠閒" : "1.5x Easy" }
+    ];
+    var paceBtns = paceOpts.map(function(o){
+      return '<button type="button" class="gpx-pace-btn'+(pace===o.v?' active':'')+'" data-gpxpace="'+o.v+'">'+o.l+'</button>';
+    }).join("");
+
+    return '<div class="gpx-dash" id="gpxDash">'+
+      '<div class="gpx-dash-head">'+
+        '<div class="gpx-dash-title">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"GPX 路線與路程時間解析":"GPX Route &amp; Time Analysis")+'</span> <span class="c-badge done" style="font-size:11.5px;padding:2px 8px">'+routeTag+'</span></div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+          '<button type="button" class="mini" id="gpxExportBtn" style="min-height:30px;padding:4px 11px;font-size:12.5px">'+lucideIcon('download',13)+' '+(isZH()?"匯出 GPX":"Export GPX")+'</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="gpx-stats-grid">'+
+        '<div class="gpx-stat"><div class="k">'+(isZH()?"總距離":"Distance")+'</div><div class="v">'+Number(g.distanceKm||0).toFixed(2)+' km</div><div class="s">'+(g.startEleM!=null&&g.endEleM!=null?(Math.round(g.startEleM)+'m → '+Math.round(g.endEleM)+'m'):routeTag)+'</div></div>'+
+        '<div class="gpx-stat"><div class="k">'+(isZH()?"累計爬升 / 下降":"Ascent / Descent")+'</div><div class="v">+'+Math.round(g.gainM||0)+' / -'+Math.round(g.lossM||0)+'m</div><div class="s">'+eleRangeSub+'</div></div>'+
+        '<div class="gpx-stat"><div class="k">'+durTitle+'</div><div class="v" id="gpxEstStatVal">'+durMain+'</div><div class="s" id="gpxEstStatSub">'+durSub+'</div></div>'+
+        '<div class="gpx-stat"><div class="k">'+(isZH()?"均速 / 爬升率":"Avg Speed / Climb")+'</div><div class="v" id="gpxSpeedVal">'+speedVal+'</div><div class="s" id="gpxClimbRateVal">'+climbRate+'</div></div>'+
+      '</div>'+
+      '<div class="gpx-map-box" id="gpxMapBox">'+
+        '<div class="gpx-map-tiles" id="gpxMapTiles"></div>'+
+        '<svg class="gpx-map-svg" id="gpxMapSvg"></svg>'+
+        '<div class="gpx-map-toolbar">'+
+          '<button type="button" class="gpx-map-btn" id="gpxMapLayerBtn">'+(isZH()?"底圖：OSM 街道":"Map: OSM")+'</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="gpx-ele-box" id="gpxEleBox">'+
+        '<div class="gpx-ele-head"><span>'+(isZH()?"海拔高度剖面圖（滑動/點擊軌跡查看數據）":"Elevation Profile (hover/tap along route)")+'</span><span class="gpx-ele-readout" id="gpxEleReadout">—</span></div>'+
+        '<svg class="gpx-ele-svg" id="gpxEleSvg"></svg>'+
+      '</div>'+
+      '<div class="gpx-sim-bar">'+
+        '<div style="display:flex;flex-direction:column;gap:5px">'+
+          '<div style="font-size:12px;font-weight:700;color:var(--muted)">'+(g.hasTimestamps?(isZH()?"若想改用配速模擬預估時間：":"Simulate pace (recorded track):"):(isZH()?"腳程配速調整 (DIN 33466 山岳公式)：":"Hiking Pace Multiplier (DIN 33466):"))+'</div>'+
+          '<div class="gpx-pace-pills" id="gpxPacePills">'+paceBtns+'</div>'+
+        '</div>'+
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
+          '<label class="gpx-start-ctrl"><span>'+(isZH()?"起登時間":"Start")+'</span><input type="time" id="gpxSimStart" value="'+esc(defStart)+'"></label>'+
+          '<button type="button" class="mini primary" id="gpxApplyTimeBtn" style="min-height:32px;padding:5px 12px;font-size:12.5px">'+(isZH()?"套用至行程時間":"Apply Time")+'</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="gpx-splits-wrap">'+
+        '<table class="gpx-splits"><thead><tr>'+
+          '<th>'+(isZH()?"節點 / 路標":"Checkpoint")+'</th>'+
+          '<th>'+(isZH()?"里程":"Dist")+'</th>'+
+          '<th>'+(isZH()?"海拔":"Ele")+'</th>'+
+          '<th>'+(isZH()?"分段爬升/降":"Leg + / -")+'</th>'+
+          '<th>'+(isZH()?"分段耗時":"Leg Time")+'</th>'+
+          '<th>'+(isZH()?"累計耗時":"Elapsed")+'</th>'+
+          '<th>'+(isZH()?"預計時刻":"ETA / Clock")+'</th>'+
+        '</tr></thead><tbody id="gpxSplitsBody"></tbody></table>'+
+      '</div>'+
+    '</div>';
+  }
+
+  function mountGpxDashboard(tr, s){
+    var g = s && s.gpx;
+    if(!g) return;
+    var mapBox = document.getElementById("gpxMapBox");
+    var mapTiles = document.getElementById("gpxMapTiles");
+    var mapSvg = document.getElementById("gpxMapSvg");
+    var layerBtn = document.getElementById("gpxMapLayerBtn");
+    var eleSvg = document.getElementById("gpxEleSvg");
+    var eleReadout = document.getElementById("gpxEleReadout");
+    var splitsBody = document.getElementById("gpxSplitsBody");
+    var simStartInp = document.getElementById("gpxSimStart");
+    var pacePills = document.getElementById("gpxPacePills");
+    var applyTimeBtn = document.getElementById("gpxApplyTimeBtn");
+    var exportBtn = document.getElementById("gpxExportBtn");
+
+    var flatPts = [];
+    (g.tracks || []).forEach(function(seg){
+      seg.forEach(function(pt){ flatPts.push(pt); });
+    });
+    if(!flatPts.length) return;
+
+    // 1. Web Mercator projection & OSM/Topo tiles + Route SVG
+    var layerMode = "osm"; // "osm" | "topo" | "vector"
+    var mapProj = null;
+    function lonToX(lon, z){ return ((lon + 180) / 360) * 256 * Math.pow(2, z); }
+    function latToY(lat, z){
+      var rad = Math.max(-85, Math.min(85, lat)) * Math.PI / 180;
+      var sLat = Math.sin(rad);
+      return (0.5 - Math.log((1 + sLat) / (1 - sLat)) / (4 * Math.PI)) * 256 * Math.pow(2, z);
+    }
+    function drawMap(){
+      if(!mapBox || !mapSvg) return;
+      var W = mapBox.clientWidth || 540, H = mapBox.clientHeight || 230;
+      var b = g.bounds || { minLat: flatPts[0][0], maxLat: flatPts[0][0], minLon: flatPts[0][1], maxLon: flatPts[0][1] };
+      var zoom = 15;
+      for(var z = 16; z >= 5; z--){
+        var x1 = lonToX(b.minLon, z), x2 = lonToX(b.maxLon, z);
+        var y1 = latToY(b.maxLat, z), y2 = latToY(b.minLat, z);
+        if((x2 - x1) <= W * 0.76 && (y2 - y1) <= H * 0.76){ zoom = z; break; }
+        zoom = z;
+      }
+      var minPxX = lonToX(b.minLon, zoom), maxPxX = lonToX(b.maxLon, zoom);
+      var minPxY = latToY(b.maxLat, zoom), maxPxY = latToY(b.minLat, zoom);
+      var ox = (minPxX + maxPxX) / 2 - W / 2;
+      var oy = (minPxY + maxPxY) / 2 - H / 2;
+      mapProj = { zoom: zoom, ox: ox, oy: oy, W: W, H: H };
+
+      if(mapTiles){
+        if(layerMode === "vector"){
+          mapTiles.innerHTML = "";
+        } else {
+          var nTiles = Math.pow(2, zoom);
+          var txMin = Math.floor(ox / 256), txMax = Math.floor((ox + W) / 256);
+          var tyMin = Math.floor(oy / 256), tyMax = Math.floor((oy + H) / 256);
+          var tilesHtml = "";
+          for(var tx = txMin; tx <= txMax; tx++){
+            var wtx = ((tx % nTiles) + nTiles) % nTiles;
+            for(var ty = tyMin; ty <= tyMax; ty++){
+              if(ty < 0 || ty >= nTiles) continue;
+              var src = layerMode === "topo"
+                ? ("https://tile.opentopomap.org/" + zoom + "/" + wtx + "/" + ty + ".png")
+                : ("https://tile.openstreetmap.org/" + zoom + "/" + wtx + "/" + ty + ".png");
+              tilesHtml += '<img src="'+src+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" style="left:'+(tx*256 - ox)+'px;top:'+(ty*256 - oy)+'px">';
+            }
+          }
+          mapTiles.innerHTML = tilesHtml;
+        }
+      }
+
+      mapSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+      var pathsHtml = "";
+      (g.tracks || []).forEach(function(seg){
+        if(seg.length < 2) return;
+        var ptsStr = seg.map(function(p){
+          return (lonToX(p[1], zoom) - ox).toFixed(1) + "," + (latToY(p[0], zoom) - oy).toFixed(1);
+        }).join(" ");
+        pathsHtml += '<polyline fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" points="'+ptsStr+'"/>';
+        pathsHtml += '<polyline fill="none" stroke="#0D9488" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" points="'+ptsStr+'"/>';
+      });
+      // Waypoints
+      var wptSvg = "";
+      ((g.wpts || []).filter(function(w){ return !w.auto; })).forEach(function(w){
+        var wx = lonToX(w.lon, zoom) - ox, wy = latToY(w.lat, zoom) - oy;
+        wptSvg += '<g><circle cx="'+wx.toFixed(1)+'" cy="'+wy.toFixed(1)+'" r="4.5" fill="#E89A2B" stroke="#fff" stroke-width="1.5"><title>'+esc(w.name)+'</title></circle></g>';
+      });
+      var pStart = flatPts[0], pEnd = flatPts[flatPts.length - 1];
+      var sx = lonToX(pStart[1], zoom) - ox, sy = latToY(pStart[0], zoom) - oy;
+      var ex = lonToX(pEnd[1], zoom) - ox, ey = latToY(pEnd[0], zoom) - oy;
+      var startEndSvg = '<circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="6" fill="#FF5A35" stroke="#fff" stroke-width="2"><title>'+(isZH()?"終點":"Finish")+'</title></circle>'+
+                        '<circle cx="'+sx.toFixed(1)+'" cy="'+sy.toFixed(1)+'" r="6" fill="#1B8A57" stroke="#fff" stroke-width="2"><title>'+(isZH()?"起點":"Start")+'</title></circle>';
+      var cursorSvg = '<circle id="gpxMapCursor" cx="-50" cy="-50" r="6.5" fill="#1E40FF" stroke="#fff" stroke-width="2.2" style="display:none"/>';
+      mapSvg.innerHTML = pathsHtml + wptSvg + startEndSvg + cursorSvg;
+    }
+    drawMap();
+    if(layerBtn){
+      layerBtn.onclick = function(){
+        layerMode = layerMode === "osm" ? "topo" : (layerMode === "topo" ? "vector" : "osm");
+        layerBtn.textContent = layerMode === "osm"
+          ? (isZH() ? "底圖：OSM 街道" : "Map: OSM")
+          : (layerMode === "topo" ? (isZH() ? "底圖：等高線 Topo" : "Map: Topo") : (isZH() ? "底圖：純淨向量" : "Map: Vector"));
+        drawMap();
+      };
+    }
+
+    // 2. Interactive Elevation Profile SVG
+    var elePts = flatPts.filter(function(p){ return p[2] !== null && p[2] !== undefined; });
+    if(eleSvg && elePts.length >= 2){
+      var EW = 540, EH = 132, padL = 36, padR = 10, padT = 12, padB = 20;
+      var plotW = EW - padL - padR, plotH = EH - padT - padB;
+      var maxD = Math.max(0.05, g.distanceKm || elePts[elePts.length - 1][3] || 1);
+      var eles = elePts.map(function(p){ return Number(p[2]); });
+      var minE = Math.min.apply(null, eles), maxE = Math.max.apply(null, eles);
+      var spanE = Math.max(20, maxE - minE);
+      var yMin = Math.floor((minE - spanE * 0.08) / 10) * 10;
+      var yMax = Math.ceil((maxE + spanE * 0.08) / 10) * 10;
+      var ySpan = Math.max(20, yMax - yMin);
+
+      var mapX = function(dist){ return padL + (dist / maxD) * plotW; };
+      var mapY = function(ele){ return padT + plotH - ((ele - yMin) / ySpan) * plotH; };
+
+      var linePts = elePts.map(function(p){ return mapX(p[3] || 0).toFixed(1) + "," + mapY(p[2]).toFixed(1); });
+      var areaPath = "M" + mapX(elePts[0][3] || 0).toFixed(1) + "," + (padT + plotH) + " L" + linePts.join(" L") + " L" + mapX(elePts[elePts.length - 1][3] || maxD).toFixed(1) + "," + (padT + plotH) + " Z";
+      var yMid = Math.round((yMin + yMax) / 2);
+
+      var gridHtml =
+        '<line x1="'+padL+'" y1="'+padT+'" x2="'+(EW-padR)+'" y2="'+padT+'" stroke="rgba(22,19,12,.08)" stroke-dasharray="3,3"/>'+
+        '<line x1="'+padL+'" y1="'+(padT+plotH/2)+'" x2="'+(EW-padR)+'" y2="'+(padT+plotH/2)+'" stroke="rgba(22,19,12,.08)" stroke-dasharray="3,3"/>'+
+        '<line x1="'+padL+'" y1="'+(padT+plotH)+'" x2="'+(EW-padR)+'" y2="'+(padT+plotH)+'" stroke="rgba(22,19,12,.14)"/>'+
+        '<text x="'+(padL-4)+'" y="'+(padT+4)+'" text-anchor="end" font-size="10" fill="#635B4E" font-family="var(--mono)">'+Math.round(yMax)+'m</text>'+
+        '<text x="'+(padL-4)+'" y="'+(padT+plotH/2+3)+'" text-anchor="end" font-size="10" fill="#635B4E" font-family="var(--mono)">'+yMid+'m</text>'+
+        '<text x="'+(padL-4)+'" y="'+(padT+plotH+3)+'" text-anchor="end" font-size="10" fill="#635B4E" font-family="var(--mono)">'+Math.round(yMin)+'m</text>'+
+        '<text x="'+padL+'" y="'+(EH-4)+'" text-anchor="start" font-size="10" fill="#635B4E" font-family="var(--mono)">0 km</text>'+
+        '<text x="'+(EW/2)+'" y="'+(EH-4)+'" text-anchor="middle" font-size="10" fill="#635B4E" font-family="var(--mono)">'+(maxD/2).toFixed(1)+' km</text>'+
+        '<text x="'+(EW-padR)+'" y="'+(EH-4)+'" text-anchor="end" font-size="10" fill="#635B4E" font-family="var(--mono)">'+maxD.toFixed(1)+' km</text>';
+
+      var wptLines = ((g.wpts || []).filter(function(w){ return !w.auto && w.ele != null; })).map(function(w){
+        var wx = mapX(w.distKm || 0), wy = mapY(w.ele);
+        return '<line x1="'+wx.toFixed(1)+'" y1="'+padT+'" x2="'+wx.toFixed(1)+'" y2="'+(padT+plotH)+'" stroke="rgba(232,154,43,.45)" stroke-dasharray="2,2"/>'+
+               '<circle cx="'+wx.toFixed(1)+'" cy="'+wy.toFixed(1)+'" r="3" fill="#E89A2B"/>';
+      }).join("");
+
+      eleSvg.setAttribute("viewBox", "0 0 " + EW + " " + EH);
+      eleSvg.innerHTML =
+        '<defs><linearGradient id="gpxEleGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0D9488" stop-opacity="0.32"/><stop offset="100%" stop-color="#0D9488" stop-opacity="0.02"/></linearGradient></defs>'+
+        gridHtml +
+        '<path d="'+areaPath+'" fill="url(#gpxEleGrad)"/>'+
+        '<polyline fill="none" stroke="#0D9488" stroke-width="2.2" stroke-linejoin="round" points="'+linePts.join(" ")+'"/>'+
+        wptLines +
+        '<line id="gpxEleVLine" x1="0" y1="'+padT+'" x2="0" y2="'+(padT+plotH)+'" stroke="#1E40FF" stroke-width="1.2" stroke-dasharray="3,2" style="display:none"/>'+
+        '<circle id="gpxEleDot" cx="0" cy="0" r="4.5" fill="#1E40FF" stroke="#fff" stroke-width="1.8" style="display:none"/>';
+
+      var vLine = document.getElementById("gpxEleVLine");
+      var eDot = document.getElementById("gpxEleDot");
+      function handleElePointer(clientX){
+        var rect = eleSvg.getBoundingClientRect();
+        if(!rect.width) return;
+        var svgX = ((clientX - rect.left) / rect.width) * EW;
+        var ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+        var targetD = ratio * maxD;
+        var best = elePts[0], bestI = 0, bestDiff = Infinity;
+        for(var i = 0; i < elePts.length; i++){
+          var df = Math.abs((elePts[i][3] || 0) - targetD);
+          if(df < bestDiff){ bestDiff = df; best = elePts[i]; bestI = i; }
+        }
+        var cx = mapX(best[3] || 0), cy = mapY(best[2]);
+        if(vLine){ vLine.setAttribute("x1", cx.toFixed(1)); vLine.setAttribute("x2", cx.toFixed(1)); vLine.style.display = ""; }
+        if(eDot){ eDot.setAttribute("cx", cx.toFixed(1)); eDot.setAttribute("cy", cy.toFixed(1)); eDot.style.display = ""; }
+        var mapCursor = document.getElementById("gpxMapCursor");
+        if(mapCursor && mapProj){
+          mapCursor.setAttribute("cx", (lonToX(best[1], mapProj.zoom) - mapProj.ox).toFixed(1));
+          mapCursor.setAttribute("cy", (latToY(best[0], mapProj.zoom) - mapProj.oy).toFixed(1));
+          mapCursor.style.display = "";
+        }
+        var gradeStr = "";
+        if(bestI > 0){
+          var prev = elePts[bestI - 1];
+          var dDistM = ((best[3] || 0) - (prev[3] || 0)) * 1000;
+          if(dDistM > 5){
+            var gr = Math.round(((best[2] - prev[2]) / dDistM) * 100);
+            gradeStr = " · " + (gr >= 0 ? "+" : "") + gr + "%";
+          }
+        }
+        var tStr = best[4] != null ? (" · " + fmtGpxDur(best[4])) : "";
+        if(eleReadout){
+          eleReadout.textContent = (best[3] || 0).toFixed(2) + " km · " + Math.round(best[2]) + "m" + gradeStr + tStr;
+        }
+      }
+      eleSvg.addEventListener("mousemove", function(e){ handleElePointer(e.clientX); });
+      eleSvg.addEventListener("touchmove", function(e){ if(e.touches && e.touches[0]) handleElePointer(e.touches[0].clientX); }, { passive: true });
+      eleSvg.addEventListener("mouseleave", function(){
+        if(vLine) vLine.style.display = "none";
+        if(eDot) eDot.style.display = "none";
+        var mc = document.getElementById("gpxMapCursor");
+        if(mc) mc.style.display = "none";
+        if(eleReadout) eleReadout.textContent = "—";
+      });
+    } else if(eleSvg){
+      eleSvg.parentNode.style.display = "none";
+    }
+
+    // 3. Pace / Start Time Simulator & Split Table
+    var curPace = Number(g.paceFactor) || 1;
+    var useEstMode = !g.hasTimestamps;
+    function renderSplitsTable(){
+      if(!splitsBody) return;
+      var startClock = simStartInp ? simStartInp.value : (g.plannedStartTime || "06:00");
+      var wpts = g.wpts || [];
+      var prevDist = 0, prevGain = 0, prevLoss = 0, prevCum = 0;
+      var rowsHtml = wpts.map(function(w, idx){
+        var cumSec = (!useEstMode && w.cumSec != null) ? w.cumSec : Math.round((w.estCumSec || 0) * curPace);
+        var legDist = Math.max(0, (w.distKm || 0) - prevDist);
+        var legGain = Math.max(0, (w.gainM || 0) - prevGain);
+        var legLoss = Math.max(0, (w.lossM || 0) - prevLoss);
+        var legSec = Math.max(0, cumSec - prevCum);
+        prevDist = w.distKm || 0;
+        prevGain = w.gainM || 0;
+        prevLoss = w.lossM || 0;
+        prevCum = cumSec;
+        var eta = fmtGpxClockFromBase(startClock, cumSec);
+        return '<tr class="'+(w.auto?'cp-auto':'')+'">'+
+          '<td class="cp-name">'+esc(w.name)+'</td>'+
+          '<td>'+Number(w.distKm||0).toFixed(1)+' km</td>'+
+          '<td>'+(w.ele!=null?(Math.round(w.ele)+'m'):'—')+'</td>'+
+          '<td>'+(idx===0?'—':('+'+legGain+' / -'+legLoss+'m <span style="color:var(--muted)">('+legDist.toFixed(1)+'k)</span>'))+'</td>'+
+          '<td>'+(idx===0?'—':fmtGpxDur(legSec))+'</td>'+
+          '<td><b>'+fmtGpxDur(cumSec)+'</b></td>'+
+          '<td>'+esc(eta||'—')+'</td>'+
+        '</tr>';
+      }).join("");
+      splitsBody.innerHTML = rowsHtml || ('<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:14px">'+(isZH()?"無分段節點資料":"No checkpoints")+'</td></tr>');
+
+      var simTotal = useEstMode ? Math.round((g.estSec || 0) * curPace) : (g.movingSec || g.totalSec);
+      var statVal = document.getElementById("gpxEstStatVal");
+      var statSub = document.getElementById("gpxEstStatSub");
+      var speedEl = document.getElementById("gpxSpeedVal");
+      var climbEl = document.getElementById("gpxClimbRateVal");
+      if(useEstMode && statVal && statSub){
+        statVal.textContent = "~" + fmtGpxDur(simTotal);
+        statSub.textContent = (isZH() ? "標準參考 " : "Std 1.0x ") + fmtGpxDur(g.estSec) + " · " + curPace + "x";
+        if(speedEl && g.distanceKm && simTotal) speedEl.textContent = (g.distanceKm / (simTotal / 3600)).toFixed(1) + " km/h";
+        if(climbEl && g.gainM && simTotal) climbEl.textContent = Math.round(g.gainM / (simTotal / 3600)) + " m/h";
+      }
+    }
+    renderSplitsTable();
+
+    if(pacePills){
+      pacePills.querySelectorAll(".gpx-pace-btn").forEach(function(btn){
+        btn.onclick = function(){
+          curPace = parseFloat(btn.dataset.gpxpace) || 1;
+          useEstMode = true;
+          pacePills.querySelectorAll(".gpx-pace-btn").forEach(function(b){ b.classList.toggle("active", b === btn); });
+          renderSplitsTable();
+        };
+      });
+    }
+    if(simStartInp){
+      simStartInp.oninput = renderSplitsTable;
+    }
+    if(applyTimeBtn){
+      applyTimeBtn.onclick = async function(){
+        var startClock = normTime(simStartInp ? simStartInp.value : "") || "06:00";
+        var durSec = useEstMode ? Math.round((g.estSec || 0) * curPace) : (g.totalSec || g.movingSec || g.estSec || 0);
+        g.paceFactor = curPace;
+        g.plannedStartTime = startClock;
+        var endClockRaw = fmtGpxClockFromBase(startClock, durSec);
+        var endHHMM = endClockRaw.slice(0, 5);
+        var dayPlusM = /\(\+(\d+)d\)/.exec(endClockRaw);
+        var dayPlus = dayPlusM ? parseInt(dayPlusM[1], 10) : 0;
+
+        if(isUndecided(tr)){
+          s.day = Math.max(1, parseInt(s.day, 10) || 1);
+          s.startTime = startClock;
+          s.endTime = endHHMM;
+          if(dayPlus > 0){
+            s.endDay = s.day + dayPlus;
+            tr.days = Math.max(tripDays(tr), s.endDay);
+          } else {
+            delete s.endDay;
+          }
+        } else {
+          var baseDate = (s.start && isDateISO(s.start.slice(0, 10))) ? s.start.slice(0, 10) : (isDateISO(tr.start) ? tr.start : todayISO());
+          s.start = baseDate + "T" + startClock;
+          s.startTime = startClock;
+          var endDate = dayPlus > 0 ? addDaysISO(baseDate, dayPlus) : baseDate;
+          s.end = endDate + "T" + endHHMM;
+          s.endTime = endHHMM;
+        }
+        await persistTrip(tr, "update");
+        render();
+        toast(isZH() ? "✓ 已將預估起登與結束時間套用至細項！" : "✓ Hiking start & end times applied!");
+        openPlan(tr.id, s.sid);
+      };
+    }
+    if(exportBtn){
+      exportBtn.onclick = function(){
+        var xml = buildGpxFileXml(g, s.name);
+        var blob = new Blob([xml], { type: "application/gpx+xml" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = ((s.name || g.trackName || "route").replace(/[^\w\u4e00-\u9fff-]+/g, "_")) + ".gpx";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast(isZH() ? "GPX 檔案已下載" : "GPX downloaded");
+      };
+    }
+  }
+
   /* Plan detail: tap a row, get the traveller view - details, address, maps link. */
   function openPlan(tripId,sid){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
@@ -2408,7 +3440,8 @@
     var raw=s.address||"";
     var urlM=raw.match(/https?:\/\/\S+/);
     var addrText=raw.replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
-    var mapsUrl=s.mapsUrl||(urlM?urlM[0]:(addrText?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addrText):""));
+    var gpxTrailhead = (s.gpx && s.gpx.tracks && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
+    var mapsUrl=s.mapsUrl||(urlM?urlM[0]:(addrText?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addrText):(gpxTrailhead?"https://www.google.com/maps/search/?api=1&query="+gpxTrailhead[0]+","+gpxTrailhead[1]:"")));
     var showConf=s.conf&&!/^(man:|seed|gcal:)/.test(String(s.conf))?s.conf:"";
     var rSuffix = isZH() ? " 則" : "";
     var openLabel = s.openNow === true ? (isZH() ? " · 🟢 營業中" : " · 🟢 Open") : (s.openNow === false ? (isZH() ? " · 🔴 休息中" : " · 🔴 Closed") : "");
@@ -2432,17 +3465,44 @@
       '</div>';
     }
 
+    var gpxDashHtml = renderGpxDashboardHtml(s, tr);
+    var menuDashHtml = renderMenuDashboardHtml(s, tr);
+    var segAtts = Array.isArray(s.attachments) ? s.attachments : [];
+    var segAttHtml = '<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(244,239,228,.45)">'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
+        '<span style="font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件檔案與憑證":"Attachments &amp; Tickets")+'</span>'+
+        '<button type="button" class="mini" id="pd_magic_attach" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"智慧匯入截圖/PDF/菜單":"Smart Import")+'</button>'+
+      '</div>'+
+      (segAtts.length
+        ? ('<div class="hub-row" style="margin-top:8px">' + segAtts.map(function(a){
+            return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon('file-text',13)+'<span class="nm">'+esc(a.name)+'</span></span>';
+          }).join("") + '</div>')
+        : '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(isZH()?"尚無附件，可點擊編輯或智慧匯入附加機票截圖、PDF 憑證或菜單。":"No attachments yet.")+'</div>')+
+    '</div>';
+
     openModal('<h3 style="margin-bottom:6px">'+esc(s.name||(isZH()?"規劃項目":"Plan"))+'</h3>'+
       '<div class="chips" style="margin-bottom:10px">'+segTypeBadge(s.type)+(when?'<span class="c-date">'+esc(when)+'</span>':'')+ratingHtml+'</div>'+
       (s.note?'<div class="pd-row"><div class="pd-k">'+(isZH()?"詳細內容":"Details")+'</div><div class="pd-v">'+esc(s.note)+'</div></div>':'')+
       (addrText?'<div class="pd-row"><div class="pd-k">'+(isZH()?"地址地點":"Address")+'</div><div class="pd-v">'+esc(addrText)+'</div></div>':'')+
       (showConf?'<div class="pd-row"><div class="pd-k">'+(isZH()?"確認代碼":"Confirmation")+'</div><div class="pd-v mono">'+esc(showConf)+'</div></div>':'')+
+      gpxDashHtml+
+      menuDashHtml+
+      segAttHtml+
       fbHtml+
       '<div class="modal-actions">'+
-        (mapsUrl?'<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" href="'+esc(mapsUrl)+'" target="_blank" rel="noopener">'+lucideIcon('map-pin',14)+' <span>'+(isZH()?"地圖導航":"Maps")+'</span></a>':'')+
+        (mapsUrl?'<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" href="'+esc(mapsUrl)+'" target="_blank" rel="noopener">'+lucideIcon('map-pin',14)+' <span>'+(isZH()?(gpxTrailhead?"導航至登山口":"地圖導航"):(gpxTrailhead?"Trailhead Maps":"Maps"))+'</span></a>':'')+
         '<button class="btn" id="pd_edit" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('pencil',14)+' <span>'+(isZH()?"編輯":"Edit")+'</span></button><button class="btn solid" id="pd_close" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check',14)+' <span>'+(isZH()?"關閉":"Close")+'</span></button></div>');
     document.getElementById("pd_close").onclick=closeModal;
     document.getElementById("pd_edit").onclick=function(){openSeg(tripId,sid);};
+    if(s.gpx) mountGpxDashboard(tr, s);
+    mountMenuDashboard(tr, s);
+    var pdMagicBtn = document.getElementById("pd_magic_attach");
+    if(pdMagicBtn){
+      pdMagicBtn.onclick = function(){ openMagicIngestModal(tr.id, s.type === "restaurant" ? "menu" : "file", s.sid); };
+    }
+    modal.querySelectorAll("[data-pdprev]").forEach(function(el){
+      el.onclick = function(){ openFilePreviewModal(tr.id, el.dataset.pdprev); };
+    });
     var swapBtn = document.getElementById("pd_swap_fb");
     if(swapBtn){
       swapBtn.onclick = async function(){
@@ -2479,21 +3539,339 @@
       };
     }
   }
+
+  function renderMenuDashboardHtml(s, tr){
+    var m = s && s.menu;
+    var hasMenu = Boolean(m && Array.isArray(m.items) && m.items.length);
+    if(s.type !== "restaurant" && !hasMenu) return "";
+    var items = hasMenu ? m.items : [];
+    var cur = (m && m.currency) || "";
+    var preItems = items.filter(function(it){ return (it.qty || 0) > 0; });
+    var estTotal = preItems.reduce(function(acc, it){ return acc + (Number(it.price)||0) * (it.qty||0); }, 0);
+    return '<div class="menu-dash" id="menuDash">'+
+      '<div class="menu-dash-head">'+
+        '<div class="menu-dash-title">'+lucideIcon('utensils',15)+' <span>'+(isZH()?"餐廳菜單與點餐預選":"Restaurant Menu &amp; Pre-Order")+'</span></div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+          '<button type="button" class="mini" id="menuParseBtn" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"拍菜單/貼連結解析":"AI Parse Menu")+'</button>'+
+          '<button type="button" class="mini" id="menuAddItemBtn" style="min-height:28px;padding:3px 10px;font-size:12px">+ '+(isZH()?"新增菜色":"Add Dish")+'</button>'+
+          (preItems.length ? '<button type="button" class="mini primary" id="menuWaiterBtn" style="min-height:28px;padding:3px 10px;font-size:12px">🗣️ '+(isZH()?"給店員看":"Show Waiter")+'</button>' : '')+
+        '</div>'+
+      '</div>'+
+      (hasMenu ? (
+        '<div class="menu-summary-bar">'+
+          '<span id="menuSumText">'+
+            (preItems.length
+              ? (isZH()?('已預選 <b>'+preItems.length+'</b> 項 · 共 '+preItems.reduce(function(a,x){return a+(x.qty||0);},0)+' 份'+(estTotal>0?(' · 預估 <b>'+esc(cur)+' '+estTotal+'</b>'):'')):('<b>'+preItems.length+'</b> selected'+(estTotal>0?(' · Est. <b>'+esc(cur)+' '+estTotal+'</b>'):'')))
+              : (isZH()?"點擊右側 + 預選想點的餐點與同行者姓名":"Tap + to pre-select dishes before arriving"))+
+          '</span>'+
+          '<button type="button" class="mini primary" id="menuSaveBtn" style="min-height:28px;padding:3px 12px;font-size:12px">'+(isZH()?"儲存預選清單":"Save Pre-order")+'</button>'+
+        '</div>'+
+        '<div class="menu-items-list" id="menuItemsList">'+
+          items.map(function(it, idx){
+            var q = it.qty || 0;
+            var priceStr = it.price != null ? ((cur ? cur + " " : "") + it.price) : (it.priceText || "");
+            return '<div class="menu-item-row'+(q>0?' selected':'')+'" data-mi="'+idx+'">'+
+              '<div>'+
+                '<div class="menu-item-name">'+(it.recommended?'<span>⭐</span>':'')+esc(it.name)+(priceStr?' <span style="color:#9A5B06;font-family:var(--mono);font-size:12px">'+esc(priceStr)+'</span>':'')+'</div>'+
+                (it.originalName?'<div class="menu-item-orig">'+esc(it.originalName)+'</div>':'')+
+                (it.note?'<div class="menu-item-note">'+esc(it.note)+'</div>':'')+
+              '</div>'+
+              '<div class="menu-qty-ctrl">'+
+                '<input type="text" class="menu-who-inp" data-mwho="'+idx+'" value="'+esc(it.forWhom||"")+'" placeholder="'+(isZH()?"誰點/備註":"Who")+'">'+
+                '<button type="button" class="menu-qbtn" data-mdec="'+idx+'">−</button>'+
+                '<span class="menu-qnum" id="mq_'+idx+'">'+q+'</span>'+
+                '<button type="button" class="menu-qbtn" data-minc="'+idx+'">+</button>'+
+              '</div>'+
+            '</div>';
+          }).join("")+
+        '</div>'
+      ) : ('<div style="font-size:13px;color:var(--muted)">'+(isZH()?"尚未建立菜單。可點擊上方「AI Parse Menu」上傳菜單截圖／連結自動整理，或手動新增菜色進行行前點餐預選。":"No menu items yet. Parse a menu photo/link with AI or add dishes manually.")+'</div>'))+
+      '<div id="menuInlineAdd" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">'+
+        '<div class="two" style="gap:8px;margin-bottom:6px">'+
+          '<input id="mi_name" placeholder="'+(isZH()?"菜名（例：厚切牛舌定食）":"Dish name")+'">'+
+          '<input id="mi_orig" placeholder="'+(isZH()?"原文名稱（給店員看）":"Original name (optional)")+'">'+
+        '</div>'+
+        '<div class="three" style="gap:8px">'+
+          '<input id="mi_cur" placeholder="'+(isZH()?"幣別 (JPY/TWD)":"Currency")+'" value="'+esc(cur||"JPY")+'">'+
+          '<input id="mi_price" type="number" step="any" placeholder="'+(isZH()?"單價":"Price")+'">'+
+          '<button type="button" class="mini primary" id="mi_add_confirm" style="width:100%">'+(isZH()?"加入菜單":"Add")+'</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  }
+
+  function mountMenuDashboard(tr, s){
+    var dash = document.getElementById("menuDash");
+    if(!dash) return;
+    var parseBtn = document.getElementById("menuParseBtn");
+    var addBtn = document.getElementById("menuAddItemBtn");
+    var waiterBtn = document.getElementById("menuWaiterBtn");
+    var saveBtn = document.getElementById("menuSaveBtn");
+    var inlineAdd = document.getElementById("menuInlineAdd");
+    var addConfirm = document.getElementById("mi_add_confirm");
+
+    if(parseBtn){
+      parseBtn.onclick = function(){ openMagicIngestModal(tr.id, "menu", s.sid); };
+    }
+    if(addBtn && inlineAdd){
+      addBtn.onclick = function(){
+        inlineAdd.style.display = inlineAdd.style.display === "none" ? "" : "none";
+        var nm = document.getElementById("mi_name");
+        if(nm && inlineAdd.style.display === "") nm.focus();
+      };
+    }
+    if(addConfirm){
+      addConfirm.onclick = async function(){
+        var nm = (document.getElementById("mi_name").value || "").trim();
+        if(!nm){ toast(isZH()?"請輸入菜名":"Enter dish name"); return; }
+        var orig = (document.getElementById("mi_orig").value || "").trim();
+        var cur = (document.getElementById("mi_cur").value || "").trim().toUpperCase();
+        var prRaw = document.getElementById("mi_price").value;
+        var pr = prRaw !== "" && Number.isFinite(Number(prRaw)) ? Number(prRaw) : null;
+        if(!s.menu) s.menu = { currency: cur, items: [] };
+        if(cur && !s.menu.currency) s.menu.currency = cur;
+        s.menu.items = s.menu.items || [];
+        s.menu.items.push({
+          id: "mi_" + Date.now().toString(36),
+          name: nm,
+          originalName: orig,
+          price: pr,
+          qty: 1,
+          forWhom: ""
+        });
+        s.menu.updatedAt = Date.now();
+        s.source = "manual";
+        await persistTrip(tr, "update");
+        render();
+        openPlan(tr.id, s.sid);
+      };
+    }
+    function syncSummary(){
+      if(!s.menu || !s.menu.items) return;
+      var cur = s.menu.currency || "";
+      var pre = s.menu.items.filter(function(it){ return (it.qty || 0) > 0; });
+      var est = pre.reduce(function(a, it){ return a + (Number(it.price)||0) * (it.qty||0); }, 0);
+      var sumEl = document.getElementById("menuSumText");
+      if(sumEl){
+        sumEl.innerHTML = pre.length
+          ? (isZH()?('已預選 <b>'+pre.length+'</b> 項 · 共 '+pre.reduce(function(a,x){return a+(x.qty||0);},0)+' 份'+(est>0?(' · 預估 <b>'+esc(cur)+' '+est+'</b>'):'')):('<b>'+pre.length+'</b> selected'+(est>0?(' · Est. <b>'+esc(cur)+' '+est+'</b>'):'')))
+          : (isZH()?"點擊右側 + 預選想點的餐點與同行者姓名":"Tap + to pre-select dishes");
+      }
+    }
+    dash.querySelectorAll("[data-minc],[data-mdec]").forEach(function(btn){
+      btn.onclick = function(){
+        var isInc = btn.dataset.minc !== undefined;
+        var idx = parseInt(isInc ? btn.dataset.minc : btn.dataset.mdec, 10);
+        var it = s.menu && s.menu.items && s.menu.items[idx];
+        if(!it) return;
+        it.qty = Math.max(0, Math.min(99, (it.qty || 0) + (isInc ? 1 : -1)));
+        var qEl = document.getElementById("mq_" + idx);
+        if(qEl) qEl.textContent = it.qty;
+        var row = dash.querySelector('.menu-item-row[data-mi="'+idx+'"]');
+        if(row) row.classList.toggle("selected", it.qty > 0);
+        syncSummary();
+      };
+    });
+    dash.querySelectorAll("[data-mwho]").forEach(function(inp){
+      inp.oninput = function(){
+        var idx = parseInt(inp.dataset.mwho, 10);
+        var it = s.menu && s.menu.items && s.menu.items[idx];
+        if(it) it.forWhom = inp.value.trim();
+      };
+    });
+    if(saveBtn){
+      saveBtn.onclick = async function(){
+        s.menu.updatedAt = Date.now();
+        s.source = "manual";
+        await persistTrip(tr, "update");
+        render();
+        toast(isZH() ? "✓ 點餐預選清單已儲存！" : "✓ Pre-order saved!");
+        openPlan(tr.id, s.sid);
+      };
+    }
+    if(waiterBtn){
+      waiterBtn.onclick = function(){ openWaiterModeModal(s, tr); };
+    }
+  }
+
+  function openWaiterModeModal(s, tr){
+    var pre = ((s && s.menu && s.menu.items) || []).filter(function(it){ return (it.qty || 0) > 0; });
+    if(!pre.length){ toast(isZH()?"請先預選餐點":"Select at least one dish first"); return; }
+    var rows = pre.map(function(it){
+      var mainTitle = it.originalName || it.name;
+      var subTitle = (it.originalName && it.name !== it.originalName) ? it.name : "";
+      return '<div class="waiter-row">'+
+        '<div><div class="waiter-dish">'+esc(mainTitle)+'</div>'+
+          (subTitle || it.forWhom ? '<div class="waiter-sub">'+esc(subTitle)+(it.forWhom?' · '+esc(it.forWhom):'')+'</div>' : '')+
+        '</div>'+
+        '<div class="waiter-qty">&times; '+it.qty+'</div>'+
+      '</div>';
+    }).join("");
+    openModal('<h3>🗣️ '+(isZH()?"給店員點餐提示卡":"Order Card for Staff")+'</h3>'+
+      '<div class="hint" style="margin:0 0 10px">'+esc(s.name)+' · '+(isZH()?"直接出示此畫面給餐廳服務人員確認餐點與份數":"Show this screen to restaurant staff")+'</div>'+
+      '<div class="waiter-board">'+rows+'</div>'+
+      '<div class="modal-actions"><button class="btn solid" id="wt_back">'+(isZH()?"返回餐廳詳情":"Back")+'</button></div>');
+    document.getElementById("wt_back").onclick = function(){ openPlan(tr.id, s.sid); };
+  }
+
   var currentFallbackPlace = null;
+  var currentGpx = null;
+  var currentSegAttachments = [];
+  var currentSegLinks = [];
+  var currentSegMenu = null;
   function openSeg(tripId,sid,defaultDay){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=sid?(tr.segments||[]).find(function(x){return x.sid===sid;}):{};
     currentPlace = s ? { rating: s.rating, userRatingsTotal: s.userRatingsTotal, openNow: s.openNow, mapsUrl: s.mapsUrl, placeId: s.placeId } : null;
     currentFallbackPlace = (s && s.fallback) ? { rating: s.fallback.rating, userRatingsTotal: s.fallback.userRatingsTotal, openNow: s.fallback.openNow, mapsUrl: s.fallback.mapsUrl, placeId: s.fallback.placeId } : null;
+    currentGpx = (s && s.gpx) ? JSON.parse(JSON.stringify(s.gpx)) : null;
+    currentSegAttachments = (s && Array.isArray(s.attachments)) ? JSON.parse(JSON.stringify(s.attachments)) : [];
+    currentSegLinks = (s && Array.isArray(s.links)) ? JSON.parse(JSON.stringify(s.links)) : [];
+    currentSegMenu = (s && s.menu) ? JSON.parse(JSON.stringify(s.menu)) : null;
     modal.dataset.segTrip=tripId;modal.dataset.segSid=sid||"";
     openModal(segForm(s||{}, tr, defaultDay));
     document.getElementById("cancelBtn").onclick=closeModal;
     document.getElementById("saveSeg").onclick=saveSeg;
 
+    // Wire Segment Attachment Upload
+    var attAddBtn = document.getElementById("g_att_add");
+    var attFileInp = document.getElementById("g_att_file");
+    var attPills = document.getElementById("g_att_pills");
+    function renderSegAttPills(){
+      if(!attPills) return;
+      attPills.innerHTML = currentSegAttachments.map(function(a, idx){
+        return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
+      }).join("");
+      attPills.querySelectorAll("[data-segattrm]").forEach(function(b){
+        b.onclick = function(){ currentSegAttachments.splice(parseInt(b.dataset.segattrm,10), 1); renderSegAttPills(); };
+      });
+    }
+    renderSegAttPills();
+    if(attAddBtn && attFileInp){
+      attAddBtn.onclick = function(){ attFileInp.click(); };
+      attFileInp.onchange = async function(){
+        var file = attFileInp.files && attFileInp.files[0];
+        if(!file) return;
+        if(!settings.workerUrl){
+          toast(isZH()?"檔案上傳需要連線至雲端 Worker":"Connect Worker to upload files");
+          return;
+        }
+        var origTxt = attAddBtn.textContent;
+        attAddBtn.disabled = true;
+        attAddBtn.textContent = isZH()?"上傳中…":"Uploading…";
+        try{
+          var fd = new FormData();
+          fd.append("file", file);
+          fd.append("tripId", tr.id);
+          if(sid) fd.append("sid", sid);
+          var curT = document.getElementById("g_type") ? document.getElementById("g_type").value : "other";
+          fd.append("kind", curT === "restaurant" ? "menu" : ((curT === "flight" || curT === "rail" || curT === "hotel") ? "ticket" : "doc"));
+          var res = await fetch((settings.workerUrl || "") + "/files", { method: "POST", headers: authHeaders(), body: fd });
+          var d = await res.json();
+          if(!res.ok || !d.ok) throw new Error(d.error || "Upload failed");
+          currentSegAttachments.push(d.file);
+          renderSegAttPills();
+          toast(isZH()?("✓ 已附加檔案："+d.file.name):("✓ Attached: "+d.file.name));
+        }catch(err){
+          toast(err && err.message ? err.message : "Upload failed");
+        }finally{
+          attAddBtn.disabled = false;
+          attAddBtn.textContent = origTxt;
+          attFileInp.value = "";
+        }
+      };
+    }
+
     var typeSel = document.getElementById("g_type");
     if(typeSel){
       typeSel.onchange = function(){
         updateSegFormPlaceholders(this.value);
+      };
+    }
+
+    // Wire GPX Upload Dropzone
+    var gpxDrop = document.getElementById("g_gpx_drop");
+    var gpxFile = document.getElementById("g_gpx_file");
+    var gpxPick = document.getElementById("g_gpx_pick");
+    var gpxPreview = document.getElementById("g_gpx_preview");
+    function wireClearGpx(){
+      var clr = document.getElementById("g_gpx_clear");
+      if(clr){
+        clr.onclick = function(ev){
+          ev.stopPropagation();
+          currentGpx = null;
+          if(gpxPreview) gpxPreview.innerHTML = "";
+          if(gpxFile) gpxFile.value = "";
+          toast(isZH() ? "已移除 GPX 路線" : "GPX removed");
+        };
+      }
+    }
+    wireClearGpx();
+    function handleGpxFileObj(file){
+      if(!file) return;
+      var reader = new FileReader();
+      reader.onload = function(){
+        try{
+          var parsed = parseGpxXml(String(reader.result || ""), file.name, tr.timezone || getHomeTz());
+          currentGpx = parsed;
+          if(gpxPreview) gpxPreview.innerHTML = renderGpxFormPreview(parsed);
+          wireClearGpx();
+          if(typeSel){
+            typeSel.value = "hike";
+            updateSegFormPlaceholders("hike");
+          }
+          var nameInp = document.getElementById("g_name");
+          if(nameInp && !nameInp.value.trim()) nameInp.value = parsed.trackName;
+          var addrInp = document.getElementById("g_addr");
+          if(addrInp && !addrInp.value.trim() && parsed.tracks && parsed.tracks[0] && parsed.tracks[0][0]){
+            var sp = parsed.tracks[0][0];
+            addrInp.value = sp[0].toFixed(5) + ", " + sp[1].toFixed(5);
+          }
+          var noteInp = document.getElementById("g_note");
+          if(noteInp && !noteInp.value.trim()){
+            noteInp.value = gpxSummaryLine(parsed);
+          }
+          // Auto-fill times
+          var sdInp = document.getElementById("g_start_date"), stInp = document.getElementById("g_start_time");
+          var edInp = document.getElementById("g_end_date"), etInp = document.getElementById("g_end_time");
+          if(parsed.hasTimestamps && parsed.recordedStart){
+            if(sdInp) sdInp.value = parsed.recordedStart.slice(0, 10);
+            if(stInp) stInp.value = parsed.recordedStart.slice(11, 16);
+            if(parsed.recordedEnd){
+              if(edInp) edInp.value = parsed.recordedEnd.slice(0, 10);
+              if(etInp) etInp.value = parsed.recordedEnd.slice(11, 16);
+            }
+          } else {
+            var baseSt = (stInp && stInp.value) || "06:00";
+            if(stInp && !stInp.value) stInp.value = baseSt;
+            var etaEnd = fmtGpxClockFromBase(baseSt, parsed.estSec || 0);
+            if(etInp && !etInp.value && etaEnd) etInp.value = etaEnd.slice(0, 5);
+            if(edInp && sdInp && sdInp.value && !edInp.value){
+              var dpM = /\(\+(\d+)d\)/.exec(etaEnd);
+              edInp.value = dpM ? addDaysISO(sdInp.value, parseInt(dpM[1], 10)) : sdInp.value;
+            }
+          }
+          toast(isZH() ? ("✓ GPX 解析完成：" + parsed.distanceKm + " km") : ("✓ GPX parsed: " + parsed.distanceKm + " km"));
+        }catch(err){
+          toast(err && err.message ? err.message : (isZH() ? "GPX 解析失敗" : "Failed to parse GPX"));
+        }
+      };
+      reader.readAsText(file);
+    }
+    if(gpxPick && gpxFile){
+      gpxPick.onclick = function(ev){ ev.stopPropagation(); gpxFile.click(); };
+    }
+    if(gpxDrop && gpxFile){
+      gpxDrop.onclick = function(ev){ if(ev.target.closest("#g_gpx_clear")) return; gpxFile.click(); };
+      gpxDrop.ondragover = function(ev){ ev.preventDefault(); gpxDrop.classList.add("drag"); };
+      gpxDrop.ondragleave = function(){ gpxDrop.classList.remove("drag"); };
+      gpxDrop.ondrop = function(ev){
+        ev.preventDefault();
+        gpxDrop.classList.remove("drag");
+        if(ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) handleGpxFileObj(ev.dataTransfer.files[0]);
+      };
+      gpxFile.onchange = function(){
+        if(gpxFile.files && gpxFile.files[0]) handleGpxFileObj(gpxFile.files[0]);
       };
     }
 
@@ -2680,6 +4058,19 @@
     if(segEndDay) segData.endDay = segEndDay;
     if(startTime) segData.startTime = startTime;
     if(endTime) segData.endTime = endTime;
+    if(currentGpx){
+      if(startTime) currentGpx.plannedStartTime = startTime;
+      segData.gpx = currentGpx;
+    }
+    if(currentSegAttachments && currentSegAttachments.length){
+      segData.attachments = currentSegAttachments;
+    }
+    if(currentSegLinks && currentSegLinks.length){
+      segData.links = currentSegLinks;
+    }
+    if(currentSegMenu){
+      segData.menu = currentSegMenu;
+    }
     if(fbName){
       segData.fallback = {
         name: fbName,
@@ -2710,6 +4101,10 @@
         segData.source = "manual";
         segData.conf = conf || s.conf;
         Object.assign(s, segData);
+        if(!currentGpx) delete s.gpx;
+        if(!currentSegAttachments || !currentSegAttachments.length) delete s.attachments;
+        if(!currentSegLinks || !currentSegLinks.length) delete s.links;
+        if(!currentSegMenu) delete s.menu;
         if(!fbName) delete s.fallback;
         if(!segEndDay) delete s.endDay;
         if(!startTime) delete s.startTime;
@@ -2726,6 +4121,127 @@
     }
     tr.segments.sort(segCmp);
     await persistTrip(tr,"update");closeModal();render();toast(sid?(isZH()?"細項已更新":"Plan updated"):(isZH()?"細項已新增":"Plan added"));
+  }
+
+  function openQuickGpxModal(tripId){
+    var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
+    var undecided=isUndecided(tr);
+    var totalD=tripDays(tr);
+    var dayOpts="";
+    for(var di=1;di<=totalD;di++){
+      dayOpts+='<option value="'+di+'">'+(isZH()?("第 "+di+" 天 (Day "+di+")"):("Day "+di))+'</option>';
+    }
+    var pendingGpx=[];
+    openModal('<h3>🥾 '+(isZH()?"批次匯入 GPX 登山路線":"Import GPX Trail(s)")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:12px;font-size:13.5px">'+(isZH()?"選擇或拖曳一個或多個 .gpx 檔案，自動解析距離、累計爬升/下降與路程時間後加入「"+esc(tr.label||tr.to)+"」。":"Drop or choose one or more .gpx files to parse distance, elevation, and route duration into \""+esc(tr.label||tr.to)+"\".")+'</div>'+
+      '<div class="gpx-drop" id="qg_drop">'+
+        '<input type="file" id="qg_files" accept=".gpx,application/gpx+xml,text/xml" multiple style="display:none">'+
+        '<div class="gpx-drop-head">'+
+          '<div class="gpx-drop-title">'+lucideIcon('upload',16)+' <span>'+(isZH()?"點擊選擇或拖曳多個 .gpx 檔":"Select or drop .gpx files")+'</span></div>'+
+          '<button type="button" class="mini" id="qg_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"瀏覽檔案":"Browse")+'</button>'+
+        '</div>'+
+      '</div>'+
+      (undecided
+        ? '<div class="field"><label>'+(isZH()?"預設加入天數":"Default Day")+'</label><select id="qg_day">'+dayOpts+'</select></div>'
+        : '<div class="two"><div class="field"><label>'+(isZH()?"若 GPX 無時間戳記，預設日期":"Fallback Date (if no GPX timestamps)")+'</label><input id="qg_date" type="date" value="'+esc(tr.start||todayISO())+'"></div><div class="field"><label>'+(isZH()?"預設起登時間":"Default Start Time")+'</label><input id="qg_time" type="time" value="06:00"></div></div>')+
+      '<div id="qg_list" style="max-height:220px;overflow-y:auto;margin-bottom:10px"></div>'+
+      '<div class="err" id="qg_err"></div>'+
+      '<div class="modal-actions"><button class="btn" id="qg_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="qg_save" disabled>'+(isZH()?"匯入至行程":"Add to Itinerary")+'</button></div>');
+    var drop=document.getElementById("qg_drop"), inp=document.getElementById("qg_files"), pick=document.getElementById("qg_pick");
+    var listEl=document.getElementById("qg_list"), saveBtn=document.getElementById("qg_save"), errEl=document.getElementById("qg_err");
+    function renderPending(){
+      if(!pendingGpx.length){ listEl.innerHTML=""; saveBtn.disabled=true; return; }
+      saveBtn.disabled=false;
+      saveBtn.textContent=(isZH()?("加入 "+pendingGpx.length+" 條路線至行程"):("Add "+pendingGpx.length+" Route(s)"));
+      listEl.innerHTML=pendingGpx.map(function(g,idx){
+        return '<div class="gpx-parsed-card" style="margin-top:6px">'+
+          '<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13.5px;color:#0F766E">'+esc(g.trackName||g.fileName)+'</div>'+
+          '<div style="font-family:var(--mono);font-size:12px;color:var(--muted)">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div></div>'+
+          '<button type="button" class="x" data-qgrm="'+idx+'" title="Remove">&times;</button></div>';
+      }).join("");
+      listEl.querySelectorAll("[data-qgrm]").forEach(function(b){
+        b.onclick=function(){ pendingGpx.splice(parseInt(b.dataset.qgrm,10),1); renderPending(); };
+      });
+    }
+    function readFiles(files){
+      errEl.textContent="";
+      Array.from(files||[]).forEach(function(f){
+        var r=new FileReader();
+        r.onload=function(){
+          try{
+            pendingGpx.push(parseGpxXml(String(r.result||""), f.name, tr.timezone||getHomeTz()));
+            renderPending();
+          }catch(e){
+            errEl.textContent=f.name+": "+(e&&e.message?e.message:"Parse error");
+          }
+        };
+        r.readAsText(f);
+      });
+    }
+    if(pick) pick.onclick=function(ev){ev.stopPropagation();inp.click();};
+    if(drop){
+      drop.onclick=function(){inp.click();};
+      drop.ondragover=function(ev){ev.preventDefault();drop.classList.add("drag");};
+      drop.ondragleave=function(){drop.classList.remove("drag");};
+      drop.ondrop=function(ev){ev.preventDefault();drop.classList.remove("drag");readFiles(ev.dataTransfer&&ev.dataTransfer.files);};
+    }
+    inp.onchange=function(){readFiles(inp.files);};
+    document.getElementById("qg_cancel").onclick=closeModal;
+    saveBtn.onclick=async function(){
+      if(!pendingGpx.length)return;
+      tr.segments=tr.segments||[];
+      pendingGpx.forEach(function(g){
+        var sp=(g.tracks&&g.tracks[0]&&g.tracks[0][0])?g.tracks[0][0]:null;
+        var seg={
+          sid:uid(),
+          source:"manual",
+          type:"hike",
+          name:g.trackName||g.fileName||"Hike",
+          address:sp?(sp[0].toFixed(5)+", "+sp[1].toFixed(5)):"",
+          note:gpxSummaryLine(g),
+          start:"",
+          end:"",
+          conf:"man:"+uid(),
+          gpx:g
+        };
+        if(undecided){
+          seg.day=Math.max(1, parseInt(val("qg_day"),10)||1);
+          var st=g.hasTimestamps&&g.recordedStart?g.recordedStart.slice(11,16):"06:00";
+          seg.startTime=st;
+          var etRaw=fmtGpxClockFromBase(st, g.hasTimestamps?(g.totalSec||g.movingSec):g.estSec);
+          if(etRaw) seg.endTime=etRaw.slice(0,5);
+          g.plannedStartTime=st;
+        }else{
+          if(g.hasTimestamps&&g.recordedStart){
+            seg.start=g.recordedStart;
+            seg.end=g.recordedEnd||"";
+            seg.startTime=g.recordedStart.slice(11,16);
+            if(g.recordedEnd) seg.endTime=g.recordedEnd.slice(11,16);
+            if(isDateISO(tr.start)) seg.day=Math.max(1, dayDiff(tr.start, seg.start.slice(0,10))+1);
+          }else{
+            var dStr=val("qg_date")||tr.start||todayISO();
+            var tStr=normTime(val("qg_time"))||"06:00";
+            seg.start=dStr+"T"+tStr;
+            seg.startTime=tStr;
+            var eta=fmtGpxClockFromBase(tStr, g.estSec||0);
+            if(eta){
+              var dpM=/\(\+(\d+)d\)/.exec(eta);
+              var eDate=dpM?addDaysISO(dStr,parseInt(dpM[1],10)):dStr;
+              seg.end=eDate+"T"+eta.slice(0,5);
+              seg.endTime=eta.slice(0,5);
+            }
+            g.plannedStartTime=tStr;
+            if(isDateISO(tr.start)) seg.day=Math.max(1, dayDiff(tr.start, dStr)+1);
+          }
+        }
+        tr.segments.push(seg);
+      });
+      tr.segments.sort(segCmp);
+      openSet[tr.id]=true;
+      await persistTrip(tr,"update");
+      closeModal();render();
+      toast(isZH()?("✓ 已匯入 "+pendingGpx.length+" 條 GPX 路線！"):("✓ Imported "+pendingGpx.length+" GPX trail(s)!"));
+    };
   }
   async function delSeg(tripId,sid){
     if(!confirm(isZH()?"確定要刪除此細項嗎？下次同步時不會再次復原。":"Delete this plan? It will not come back on the next sync."))return;
@@ -2776,6 +4292,7 @@
     field(isZH()?"目的地時區 (Destination Timezone)":"Destination Timezone","f_tz","text",t.timezone||"",isZH()?"例如：Asia/Tokyo（留空則自動解析）":"e.g. Asia/Tokyo (blank = auto-detect)",optL)+
     '<div class="field"><label>'+(isZH()?"備註說明":"Notes")+' <span class="opt">'+optL+'</span></label><textarea id="f_notes" placeholder="'+(isZH()?"落地簽、飯店已預付、攜帶轉接頭...":"Visa on arrival, hotel prepaid, bring adapter...")+'">'+esc(t.notes||"")+'</textarea></div>'+
     '<div class="err" id="ferr"></div>'+
+    (!t.id ? '<div class="gpx-drop" id="f_gpx_drop" style="margin:6px 0 14px;padding:11px 14px"><input type="file" id="f_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none"><div class="gpx-drop-head"><div class="gpx-drop-title" style="font-size:13.5px">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"從 GPX 檔案快速建立登山旅程 (選填)":"Quick-fill from .gpx file (optional)")+'</span></div><button type="button" class="mini" id="f_gpx_pick" style="min-height:30px;padding:3px 10px;font-size:12.5px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"選擇 GPX":"Choose GPX")+'</button></div><div id="f_gpx_prev"></div></div>' : '')+
     '<div class="modal-actions"><button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="saveTrip">'+(t.id?(isZH()?"儲存旅程":"Save trip"):(isZH()?"新增旅程":"Add trip"))+'</button></div>';}
 
   /* ---- watch form ---- */
@@ -2791,6 +4308,7 @@
 
   function bindModal(){
     var c=document.getElementById("cancelBtn");if(c)c.onclick=closeModal;
+    var tripPendingGpx = null;
     var modeTabs=document.getElementById("tripDateModeTabs");
     var undInput=document.getElementById("f_undecided");
     var datedBox=document.getElementById("f_dated_box");
@@ -2808,6 +4326,39 @@
     }
     if(dSlider)dSlider.oninput=function(){syncDaysUI(this.value);};
     if(dNum)dNum.oninput=function(){syncDaysUI(this.value);};
+    var fGpxDrop=document.getElementById("f_gpx_drop"), fGpxFile=document.getElementById("f_gpx_file"), fGpxPick=document.getElementById("f_gpx_pick"), fGpxPrev=document.getElementById("f_gpx_prev");
+    if(fGpxPick && fGpxFile) fGpxPick.onclick=function(ev){ev.stopPropagation();fGpxFile.click();};
+    if(fGpxDrop && fGpxFile){
+      fGpxDrop.onclick=function(){fGpxFile.click();};
+      fGpxFile.onchange=function(){
+        var file=fGpxFile.files&&fGpxFile.files[0]; if(!file) return;
+        var rd=new FileReader();
+        rd.onload=function(){
+          try{
+            var g=parseGpxXml(String(rd.result||""), file.name, val("f_tz")||getHomeTz());
+            tripPendingGpx=g;
+            if(fGpxPrev) fGpxPrev.innerHTML='<div style="font-family:var(--mono);font-size:12px;color:#0F766E;margin-top:6px">✓ '+esc(g.trackName)+' ('+esc(gpxSummaryLine(g))+')</div>';
+            var toEl=document.getElementById("f_to"), lblEl=document.getElementById("f_label");
+            if(toEl && !toEl.value.trim()) toEl.value=g.trackName;
+            if(lblEl && !lblEl.value.trim()) lblEl.value=g.trackName;
+            if(g.hasTimestamps && g.recordedStart && startInp && endInp){
+              if(undInput) undInput.value="0";
+              if(datedBox) datedBox.style.display="";
+              if(draftBox) draftBox.style.display="none";
+              if(modeTabs) modeTabs.querySelectorAll(".auth-tab").forEach(function(x){x.classList.toggle("active",x.dataset.dmode==="dated");});
+              startInp.value=g.recordedStart.slice(0,10);
+              endInp.value=(g.recordedEnd?g.recordedEnd.slice(0,10):g.recordedStart.slice(0,10));
+            } else {
+              syncDaysUI(1);
+            }
+            toast(isZH()?"✓ 已載入 GPX，儲存旅程後將自動加入登山路線！":"✓ GPX loaded — will attach trail on save!");
+          }catch(e){
+            toast(e&&e.message?e.message:"GPX parse error");
+          }
+        };
+        rd.readAsText(file);
+      };
+    }
     if(modeTabs&&undInput&&datedBox&&draftBox){
       modeTabs.onclick=function(e){
         var b=e.target.closest("[data-dmode]");
@@ -2859,7 +4410,34 @@
         savedTrip=t;
         await persistTrip(t,"update");
       }else{
-        var nt={id:uid(),from:from,to:to,start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?daysVal:duration(s,e),versionTag:verTag,label:label,timezone:tz,notes:notes,segments:[],updatedAt:Date.now()};
+        var initSegs=[];
+        if(tripPendingGpx){
+          var pg=tripPendingGpx;
+          var sp=(pg.tracks&&pg.tracks[0]&&pg.tracks[0][0])?pg.tracks[0][0]:null;
+          var pSeg={
+            sid:uid(),source:"manual",type:"hike",name:pg.trackName||label||to,
+            address:sp?(sp[0].toFixed(5)+", "+sp[1].toFixed(5)):"",
+            note:gpxSummaryLine(pg),start:"",end:"",conf:"man:"+uid(),gpx:pg
+          };
+          if(undecided){
+            pSeg.day=1;
+            var pst=pg.hasTimestamps&&pg.recordedStart?pg.recordedStart.slice(11,16):"06:00";
+            pSeg.startTime=pst;
+            var pet=fmtGpxClockFromBase(pst, pg.hasTimestamps?(pg.totalSec||pg.movingSec):pg.estSec);
+            if(pet) pSeg.endTime=pet.slice(0,5);
+          }else{
+            if(pg.hasTimestamps&&pg.recordedStart){
+              pSeg.start=pg.recordedStart; pSeg.end=pg.recordedEnd||""; pSeg.startTime=pg.recordedStart.slice(11,16);
+              if(pg.recordedEnd) pSeg.endTime=pg.recordedEnd.slice(11,16);
+            }else{
+              pSeg.start=s+"T06:00"; pSeg.startTime="06:00";
+              var peta=fmtGpxClockFromBase("06:00", pg.estSec||0);
+              if(peta){ pSeg.end=s+"T"+peta.slice(0,5); pSeg.endTime=peta.slice(0,5); }
+            }
+          }
+          initSegs.push(pSeg);
+        }
+        var nt={id:uid(),from:from,to:to,start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?daysVal:duration(s,e),versionTag:verTag,label:label,timezone:tz,notes:notes,segments:initSegs,updatedAt:Date.now()};
         trips.push(nt);
         savedTrip=nt;
         await persistTrip(nt,"create");
@@ -3022,10 +4600,392 @@
     document.getElementById("p_reset").onclick=function(){inp.value="";pv.src=destPhoto(t.to,600);};
     document.getElementById("p_save").onclick=async function(){t.photo=inp.value.trim();t.updatedAt=Date.now();await persistTrip(t);closeModal();render();toast(t.photo?(isZH()?"相片已更新":"Photo updated"):(isZH()?"已套用預設相片":"Using automatic photo"));};
   }
+  function findAttachmentMeta(tr, fid){
+    var all = (tr && tr.attachments ? tr.attachments : []).slice();
+    ((tr && tr.segments) || []).forEach(function(s){
+      (s.attachments || []).forEach(function(a){ all.push(a); });
+    });
+    return all.find(function(a){ return a && a.id === fid; }) || { id: fid, name: "file", mime: "" };
+  }
+
+  async function openFilePreviewModal(tripId, fid){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    var att = findAttachmentMeta(tr, fid);
+    if(!settings.workerUrl){
+      toast(isZH() ? "預覽檔案需要連線至 Worker" : "Connect Worker to preview files");
+      return;
+    }
+    openModal('<h3>📎 ' + esc(att.name) + '</h3>'+
+      '<div id="fp_body" style="padding:20px;text-align:center;color:var(--muted)">'+(isZH()?"正在載入檔案…":"Loading file…")+'</div>'+
+      '<div class="modal-actions"><button class="btn" id="fp_dl">'+lucideIcon('download',14)+' <span>'+(isZH()?"下載檔案":"Download")+'</span></button><button class="btn solid" id="fp_close">'+(isZH()?"關閉":"Close")+'</button></div>');
+    document.getElementById("fp_close").onclick = closeModal;
+    var bodyEl = document.getElementById("fp_body");
+    try{
+      var res = await fetch((settings.workerUrl || "") + "/files/" + encodeURIComponent(fid), { headers: authHeaders() });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      var ct = (res.headers.get("Content-Type") || att.mime || "").toLowerCase();
+      var blob = await res.blob();
+      var blobUrl = URL.createObjectURL(blob);
+      document.getElementById("fp_dl").onclick = function(){
+        var a = document.createElement("a"); a.href = blobUrl; a.download = att.name || "file"; a.click();
+      };
+      if(ct.indexOf("image/") === 0){
+        bodyEl.innerHTML = '<img class="preview-img" src="'+blobUrl+'" alt="'+esc(att.name)+'">';
+      } else if(ct.indexOf("application/pdf") === 0){
+        bodyEl.innerHTML = '<iframe class="preview-frame" src="'+blobUrl+'"></iframe>';
+      } else if(ct.indexOf("text/markdown") === 0 || /\.md$/i.test(att.name)){
+        var mdTxt = await blob.text();
+        bodyEl.innerHTML = '<div class="preview-md">' + renderMarkdown(mdTxt) + '</div>';
+      } else if(ct.indexOf("text/") === 0 || /\.(txt|json|csv|gpx)$/i.test(att.name)){
+        var txt = await blob.text();
+        bodyEl.innerHTML = '<pre class="preview-md" style="white-space:pre-wrap;font-family:var(--mono);font-size:12.5px">' + esc(txt.slice(0, 40000)) + '</pre>';
+      } else {
+        bodyEl.innerHTML = '<div class="hint" style="margin:0">'+(isZH()?"此檔案格式請點擊下方「下載檔案」開啟（"+esc(ct||"binary")+"）。":"Click Download below to open this file.")+'</div>';
+      }
+    }catch(err){
+      bodyEl.innerHTML = '<div style="color:var(--coral)">⚠️ ' + esc(err && err.message ? err.message : "Load failed") + '</div>';
+    }
+  }
+
+  function openQuickUploadModal(tripId){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    openModal('<h3>📂 '+(isZH()?"上傳旅遊檔案至雲端檔案庫":"Upload Files to Trip Vault")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:12px">'+(isZH()?"支援 PDF 電子機票、訂房憑證、機票截圖、Markdown 攻略、DOCX 文件或 GPX 檔（單檔上限 10 MB）。":"Supports PDFs, ticket screenshots, Markdown, DOCX, or GPX (max 10 MB each).")+'</div>'+
+      '<div class="field"><label>'+(isZH()?"檔案分類":"Category")+'</label><select id="up_kind">'+
+        '<option value="ticket">'+(isZH()?"🎫 機票 / 車票 / 訂房憑證":"🎫 Ticket / Booking")+'</option>'+
+        '<option value="screenshot">'+(isZH()?"🖼️ 截圖 / 圖片":"🖼️ Screenshot / Image")+'</option>'+
+        '<option value="doc">'+(isZH()?"📝 Markdown / PDF / 攻略文件":"📝 Markdown / PDF / Docs")+'</option>'+
+        '<option value="menu">'+(isZH()?"🍽️ 餐廳菜單":"🍽️ Restaurant Menu")+'</option>'+
+        '<option value="other">'+(isZH()?"📎 其他檔案":"📎 Other")+'</option>'+
+      '</select></div>'+
+      '<div class="field"><label>'+(isZH()?"選擇檔案（可多選）":"Select File(s)")+'</label><input id="up_files" type="file" multiple accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx"></div>'+
+      '<div class="field"><label>'+(isZH()?"備註說明 (選填)":"Note (optional)")+'</label><input id="up_note" placeholder="'+(isZH()?"例：長榮去程電子機票、高山路線攻略":"e.g. Outbound e-ticket or guide")+'"></div>'+
+      '<div class="err" id="up_err"></div>'+
+      '<div class="modal-actions"><button class="btn" id="up_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="up_save">'+(isZH()?"開始上傳":"Upload")+'</button></div>');
+    document.getElementById("up_cancel").onclick = closeModal;
+    document.getElementById("up_save").onclick = async function(){
+      var errEl = document.getElementById("up_err"); errEl.textContent = "";
+      var files = document.getElementById("up_files").files;
+      if(!files || !files.length){ errEl.textContent = isZH()?"請先選擇檔案":"Choose a file"; return; }
+      if(!settings.workerUrl){ errEl.textContent = isZH()?"檔案上傳需要連線至雲端 Worker":"Connect Worker to upload"; return; }
+      var btn = document.getElementById("up_save"); btn.disabled = true; btn.textContent = isZH()?"上傳中…":"Uploading…";
+      try{
+        tr.attachments = tr.attachments || [];
+        for(var i = 0; i < files.length; i++){
+          var fd = new FormData();
+          fd.append("file", files[i]);
+          fd.append("tripId", tr.id);
+          fd.append("kind", document.getElementById("up_kind").value || "other");
+          fd.append("note", document.getElementById("up_note").value || "");
+          var res = await fetch((settings.workerUrl || "") + "/files", { method: "POST", headers: authHeaders(), body: fd });
+          var d = await res.json();
+          if(!res.ok || !d.ok) throw new Error(d.error || "Upload failed");
+          tr.attachments.push(d.file);
+        }
+        await save("trips", trips);
+        closeModal(); render();
+        toast(isZH()?("✓ 已上傳 "+files.length+" 份檔案至行程檔案庫！"):("✓ Uploaded "+files.length+" file(s)!"));
+      }catch(err){
+        errEl.textContent = err && err.message ? err.message : "Upload failed";
+      }finally{
+        btn.disabled = false; btn.textContent = isZH()?"開始上傳":"Upload";
+      }
+    };
+  }
+
+  function openAddLinkModal(tripId){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    openModal('<h3>🔗 '+(isZH()?"新增網友連結 / 攻略書籤":"Add Reference Link")+'</h3>'+
+      '<div class="field"><label>URL</label><input id="lnk_url" type="url" placeholder="https://tabelog.com/... 或部落格 / Google 地圖 / Threads"></div>'+
+      '<div class="two">'+
+        '<div class="field"><label>'+(isZH()?"標題":"Title")+'</label><input id="lnk_title" placeholder="'+(isZH()?"例：必吃銀座拉麵整理":"e.g. Tokyo ramen guide")+'"></div>'+
+        '<div class="field"><label>'+(isZH()?"推薦來源 / 網友":"Source / Recommended by")+'</label><input id="lnk_by" placeholder="'+(isZH()?"例：PTT 日旅版 / 小明":"e.g. Friend / Blog")+'"></div>'+
+      '</div>'+
+      '<div class="two">'+
+        '<div class="field"><label>'+(isZH()?"分類":"Category")+'</label><select id="lnk_cat">'+
+          '<option value="food">🍽️ '+(isZH()?"餐廳美食":"Food")+'</option>'+
+          '<option value="hike">🥾 '+(isZH()?"登山健行":"Hiking")+'</option>'+
+          '<option value="guide">📖 '+(isZH()?"遊記攻略":"Guide")+'</option>'+
+          '<option value="stay">🏨 '+(isZH()?"住宿參考":"Stay")+'</option>'+
+          '<option value="transport">🚆 '+(isZH()?"交通票券":"Transport")+'</option>'+
+          '<option value="shopping">🛍️ '+(isZH()?"購物清單":"Shopping")+'</option>'+
+          '<option value="other">📌 '+(isZH()?"其他":"Other")+'</option>'+
+        '</select></div>'+
+        '<div class="field"><label>'+(isZH()?"摘要備註 (選填)":"Summary")+'</label><input id="lnk_sum" placeholder="'+(isZH()?"重點提示…":"Key takeaway…")+'"></div>'+
+      '</div>'+
+      '<div class="err" id="lnk_err"></div>'+
+      '<div class="modal-actions"><button class="btn" id="lnk_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="lnk_save">'+(isZH()?"儲存連結":"Save Link")+'</button></div>');
+    document.getElementById("lnk_cancel").onclick = closeModal;
+    document.getElementById("lnk_save").onclick = async function(){
+      var u = val("lnk_url");
+      var errEl = document.getElementById("lnk_err"); errEl.textContent = "";
+      if(!/^https?:\/\/\S+/i.test(u)){ errEl.textContent = isZH()?"請輸入有效的 http:// 或 https:// 網址":"Valid http(s) URL required"; return; }
+      tr.links = tr.links || [];
+      tr.links.push({
+        id: "lnk_" + uid(),
+        url: u,
+        title: val("lnk_title") || u,
+        category: document.getElementById("lnk_cat").value || "other",
+        recommendedBy: val("lnk_by"),
+        summary: val("lnk_sum"),
+        addedAt: Date.now()
+      });
+      await persistTrip(tr, "update");
+      closeModal(); render();
+      toast(isZH()?"✓ 已儲存參考連結！":"✓ Reference link saved!");
+    };
+  }
+
+  function openMagicIngestModal(tripId, defaultTab, targetSid){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    var activeTab = defaultTab || "file"; // "file" | "url" | "text" | "menu"
+    var lastResult = null;
+    openModal('<h3>✨ '+(isZH()?"AI 智慧解析匯入":"AI Magic Import")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:10px;font-size:13px">'+(isZH()?"上傳機票截圖、PDF 電子憑證、Markdown / DOCX 攻略、GPX 路線、貼上網友推薦連結，或拍餐廳菜單自動整理為結構化行程與點餐清單。":"Upload flight screenshots, PDFs, Markdown/DOCX guides, GPX, paste links, or parse restaurant menus automatically.")+'</div>'+
+      '<div class="ingest-tabs" id="ing_tabs">'+
+        '<button type="button" class="ingest-tab'+(activeTab==="file"?' active':'')+'" data-itab="file">📄 '+(isZH()?"截圖 / PDF / MD / Docs":"File / Image / PDF")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="url"?' active':'')+'" data-itab="url">🔗 '+(isZH()?"網友連結 Link":"Web Link")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="menu"?' active':'')+'" data-itab="menu">🍽️ '+(isZH()?"餐廳菜單 (圖/文字/連結)":"Restaurant Menu")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="text"?' active':'')+'" data-itab="text">📝 '+(isZH()?"貼上文字 / Markdown":"Paste Text / MD")+'</button>'+
+      '</div>'+
+      '<div id="ing_pane_file" style="'+(activeTab==="file"||activeTab==="menu"?'':'display:none')+'">'+
+        '<div class="field"><label>'+(isZH()?"選擇檔案（截圖 PNG/JPG、PDF、Markdown .md、Word .docx、.gpx）":"Choose File (Image, PDF, .md, .docx, .gpx)")+'</label><input id="ing_file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.docx,.gpx"></div>'+
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:-4px 0 10px"><input type="checkbox" id="ing_savefile" checked> '+(isZH()?"同時將原始檔案保存至雲端檔案庫":"Also save original file to Trip Vault")+'</label>'+
+      '</div>'+
+      '<div id="ing_pane_url" style="'+(activeTab==="url"||activeTab==="menu"?'':'display:none')+'">'+
+        '<div class="two" style="gap:8px">'+
+          '<div class="field"><label>'+(isZH()?"網頁 / 餐廳 / 遊記 URL":"URL")+'</label><input id="ing_url" type="url" placeholder="https://..."></div>'+
+          '<div class="field"><label>'+(isZH()?"推薦來源 / 備註 (選填)":"Source / Recommended by")+'</label><input id="ing_recby" placeholder="'+(isZH()?"例：網友推薦 / 部落客":"e.g. Blog / Friend")+'"></div>'+
+        '</div>'+
+      '</div>'+
+      '<div id="ing_pane_text" style="'+(activeTab==="text"||activeTab==="menu"?'':'display:none')+'">'+
+        '<div class="field"><label>'+(isZH()?"補充或貼上文字 / Markdown / 菜單內容":"Paste Text / Markdown / Menu List")+'</label><textarea id="ing_text" rows="4" placeholder="'+(isZH()?"貼上訂房文字、行程 Markdown，或餐廳菜色與價格列表…":"Paste confirmation text, Markdown itinerary, or menu text…")+'"></textarea></div>'+
+      '</div>'+
+      '<div class="err" id="ing_err"></div>'+
+      '<div id="ing_preview" style="margin-top:8px"></div>'+
+      '<div class="modal-actions">'+
+        '<button class="btn" id="ing_cancel">'+(isZH()?"關閉":"Close")+'</button>'+
+        '<button class="btn solid" id="ing_run">'+(isZH()?"開始 AI 解析":"Analyze Now")+'</button>'+
+        '<button class="btn solid" id="ing_apply" style="display:none;background:var(--green);border-color:var(--green)">'+(isZH()?"✓ 套用結果至行程":"✓ Apply to Trip")+'</button>'+
+      '</div>');
+
+    function refreshPanes(){
+      document.getElementById("ing_pane_file").style.display = (activeTab === "file" || activeTab === "menu") ? "" : "none";
+      document.getElementById("ing_pane_url").style.display = (activeTab === "url" || activeTab === "menu") ? "" : "none";
+      document.getElementById("ing_pane_text").style.display = (activeTab === "text" || activeTab === "menu") ? "" : "none";
+    }
+    document.querySelectorAll("#ing_tabs .ingest-tab").forEach(function(b){
+      b.onclick = function(){
+        activeTab = b.dataset.itab;
+        document.querySelectorAll("#ing_tabs .ingest-tab").forEach(function(x){ x.classList.toggle("active", x === b); });
+        refreshPanes();
+      };
+    });
+    document.getElementById("ing_cancel").onclick = closeModal;
+
+    var runBtn = document.getElementById("ing_run");
+    var applyBtn = document.getElementById("ing_apply");
+    var errEl = document.getElementById("ing_err");
+    var prevEl = document.getElementById("ing_preview");
+
+    runBtn.onclick = async function(){
+      errEl.textContent = "";
+      if(!settings.workerUrl){ errEl.textContent = isZH()?"智慧解析需要連線至 Worker":"Worker required"; return; }
+      var fileInp = document.getElementById("ing_file");
+      var f = fileInp && fileInp.files && fileInp.files[0];
+      var u = val("ing_url");
+      var tx = val("ing_text");
+      if(!f && !u && !tx){ errEl.textContent = isZH()?"請上傳檔案、輸入連結或貼上文字":"Provide a file, URL, or text"; return; }
+      runBtn.disabled = true; runBtn.textContent = isZH()?"AI 解析中…":"Analyzing…";
+      prevEl.innerHTML = ""; applyBtn.style.display = "none";
+      try{
+        var fd = new FormData();
+        fd.append("mode", activeTab === "menu" ? "menu" : (activeTab === "url" ? "link" : "auto"));
+        fd.append("tripId", tr.id);
+        if(targetSid) fd.append("sid", targetSid);
+        fd.append("saveFile", document.getElementById("ing_savefile").checked ? "true" : "false");
+        if(f) fd.append("file", f);
+        if(u) fd.append("url", u);
+        if(tx) fd.append("text", tx);
+        var recBy = val("ing_recby");
+        if(recBy) fd.append("recommendedBy", recBy);
+
+        var res = await fetch((settings.workerUrl || "") + "/ai/ingest", { method: "POST", headers: authHeaders(), body: fd });
+        var d = await res.json();
+        if(!res.ok || !d.ok) throw new Error(d.message || d.error || "Ingest failed");
+        lastResult = d;
+        var html = '<div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)">'+
+          '<div style="font-weight:700;font-size:13.5px;margin-bottom:6px">✨ ' + esc(d.summary || (isZH()?"解析完成":"Parsed")) + '</div>';
+        if(d.attachment){
+          html += '<div style="font-size:12px;color:var(--cobalt);margin-bottom:6px">📎 '+(isZH()?"已保存原始檔案：":"Saved file: ")+esc(d.attachment.name)+'</div>';
+          tr.attachments = tr.attachments || [];
+          if(!tr.attachments.some(function(x){return x.id===d.attachment.id;})) tr.attachments.push(d.attachment);
+        }
+        if(d.link){
+          html += '<div style="font-size:12.5px;margin-bottom:6px">🔗 <b>'+esc(d.link.title)+'</b>'+(d.link.summary?' — '+esc(d.link.summary):'')+'</div>';
+        }
+        if(d.segments && d.segments.length){
+          html += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px">'+(isZH()?("擷取行程項目 ("+d.segments.length+")："):("Extracted Segments ("+d.segments.length+"):"))+'</div>'+
+            d.segments.map(function(sg){
+              return '<div style="font-size:12.5px;padding:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:7px;margin-bottom:4px"><b>['+esc(sg.type)+'] '+esc(sg.name)+'</b>'+(sg.start?' · '+esc(sg.start):'')+(sg.conf&&!/^man:/.test(sg.conf)?' · <code>'+esc(sg.conf)+'</code>':'')+(sg.note?'<div style="color:var(--muted);font-size:11.5px">'+esc(sg.note)+'</div>':'')+'</div>';
+            }).join("");
+        }
+        if(d.menu && d.menu.items && d.menu.items.length){
+          html += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px">🍽️ '+(isZH()?("辨識菜單菜色 ("+d.menu.items.length+" 道)"):("Menu Dishes ("+d.menu.items.length+")"))+'</div>'+
+            '<div style="font-size:12px;color:var(--muted)">'+d.menu.items.slice(0, 6).map(function(it){ return esc(it.name)+(it.price!=null?(' ('+(d.menu.currency||'')+' '+it.price+')'):''); }).join(" · ")+(d.menu.items.length>6?' …':'')+'</div>';
+        }
+        html += '</div>';
+        prevEl.innerHTML = html;
+        if((d.segments && d.segments.length) || d.menu || d.link || d.attachment){
+          applyBtn.style.display = "";
+        }
+      }catch(err){
+        errEl.textContent = err && err.message ? err.message : "Failed";
+      }finally{
+        runBtn.disabled = false; runBtn.textContent = isZH()?"重新解析":"Re-analyze";
+      }
+    };
+
+    applyBtn.onclick = async function(){
+      if(!lastResult) return;
+      if(lastResult.link){
+        tr.links = tr.links || [];
+        if(!tr.links.some(function(l){ return l.url === lastResult.link.url; })) tr.links.push(lastResult.link);
+      }
+      if(targetSid){
+        var targetSeg = (tr.segments || []).find(function(x){ return x.sid === targetSid; });
+        if(targetSeg){
+          if(lastResult.menu) targetSeg.menu = lastResult.menu;
+          if(lastResult.attachment){
+            targetSeg.attachments = targetSeg.attachments || [];
+            if(!targetSeg.attachments.some(function(a){ return a.id === lastResult.attachment.id; })) targetSeg.attachments.push(lastResult.attachment);
+          }
+          targetSeg.source = "manual";
+        }
+      } else if(lastResult.segments && lastResult.segments.length){
+        tr.segments = tr.segments || [];
+        lastResult.segments.forEach(function(sg){
+          if(isUndecided(tr)){
+            sg.day = Math.max(1, parseInt(sg.day, 10) || 1);
+            tr.days = Math.max(tripDays(tr), sg.endDay || sg.day);
+          }
+          tr.segments.push(sg);
+        });
+        tr.segments.sort(segCmp);
+      } else if(lastResult.menu){
+        tr.segments = tr.segments || [];
+        tr.segments.push({
+          sid: uid(),
+          source: "manual",
+          type: "restaurant",
+          name: (lastResult.link && lastResult.link.title) || (isZH()?"餐廳點餐清單":"Restaurant Menu"),
+          start: isUndecided(tr) ? "" : (tr.start || ""),
+          day: isUndecided(tr) ? 1 : undefined,
+          conf: "man:" + uid(),
+          menu: lastResult.menu
+        });
+        tr.segments.sort(segCmp);
+      }
+      openSet[tr.id] = true;
+      await persistTrip(tr, "update");
+      closeModal(); render();
+      if(targetSid) openPlan(tr.id, targetSid);
+      toast(isZH() ? "✓ 已套用至旅程！" : "✓ Applied to trip!");
+    };
+  }
+
+  function tripToMarkdownLocal(t){
+    var lines = ["# " + (t.label || t.to || "Trip"), ""];
+    lines.push("- **Route**: " + (t.from || "?") + " → " + (t.to || "?"));
+    lines.push("- **Dates**: " + (isUndecided(t) ? ("Undecided (" + tripDays(t) + " days)") : (t.start + " ~ " + t.end)));
+    if(t.timezone) lines.push("- **Timezone**: `" + t.timezone + "`");
+    lines.push("");
+    if(t.notes) lines.push("## Notes", "", t.notes.trim(), "");
+    var segs = (t.segments || []).slice().sort(segCmp);
+    if(segs.length){
+      lines.push("## Itinerary", "");
+      segs.forEach(function(s){
+        var when = fmtSegWhen(s, t) || "TBD";
+        lines.push("### [" + (s.type || "other") + "] " + (s.name || "Plan") + " (" + when + ")");
+        if(s.address) lines.push("- **Address**: " + s.address);
+        if(s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push("- **Confirmation**: `" + s.conf + "`");
+        if(s.note) lines.push("- **Notes**: " + s.note);
+        if(s.gpx && s.gpx.distanceKm) lines.push("- **GPX**: " + gpxSummaryLine(s.gpx));
+        if(s.menu && Array.isArray(s.menu.items) && s.menu.items.length){
+          var pre = s.menu.items.filter(function(it){ return (it.qty || 0) > 0; });
+          lines.push("- **Menu & Pre-order**:");
+          (pre.length ? pre : s.menu.items.slice(0, 10)).forEach(function(it){
+            lines.push("  - " + (it.recommended ? "⭐ " : "") + it.name + (it.originalName ? " / " + it.originalName : "") + (it.qty ? " **x" + it.qty + "**" : ""));
+          });
+        }
+        if(s.fallback && s.fallback.name) lines.push("- **Fallback**: " + s.fallback.name);
+        lines.push("");
+      });
+    }
+    if(Array.isArray(t.links) && t.links.length){
+      lines.push("## Reference Links", "");
+      t.links.forEach(function(l){ lines.push("- [" + (l.title || l.url) + "](" + l.url + ")" + (l.summary ? ": " + l.summary : "")); });
+      lines.push("");
+    }
+    return lines.join("\n");
+  }
+
+  function openTripExportModal(tripId){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    var md = tripToMarkdownLocal(tr);
+    openModal('<h3>📄 '+(isZH()?"匯出行程文件 (Markdown / PDF)":"Export Trip Document")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:10px">'+(isZH()?"可下載完整 .md 檔（支援 Obsidian / Notion / AI Agent），或開啟列印模式另存為 PDF 手冊。":"Download .md for Obsidian/Notion/Agents or Print to PDF.")+'</div>'+
+      '<textarea id="exp_md_box" rows="11" style="font-family:var(--mono);font-size:12px" readonly>'+esc(md)+'</textarea>'+
+      '<div class="modal-actions">'+
+        '<button class="btn" id="exp_copy">'+lucideIcon('copy',14)+' <span>'+(isZH()?"複製 Markdown":"Copy MD")+'</span></button>'+
+        '<button class="btn" id="exp_dl">'+lucideIcon('download',14)+' <span>'+(isZH()?"下載 .md 檔":"Download .md")+'</span></button>'+
+        '<button class="btn solid" id="exp_print">'+lucideIcon('printer',14)+' <span>'+(isZH()?"列印 / 另存 PDF":"Print / Save PDF")+'</span></button>'+
+      '</div>');
+    document.getElementById("exp_copy").onclick = function(){ copyText(md, isZH()?"已複製 Markdown 行程 ✓":"Markdown copied ✓"); };
+    document.getElementById("exp_dl").onclick = function(){
+      var blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = ((tr.label || tr.to || "trip").replace(/[^\w\u4e00-\u9fff-]+/g, "_")) + ".md";
+      a.click();
+      toast(isZH()?"✓ Markdown 檔案已下載":"✓ Downloaded .md");
+    };
+    document.getElementById("exp_print").onclick = function(){
+      closeModal();
+      openSet[tr.id] = true;
+      render();
+      setTimeout(function(){ window.print(); }, 120);
+    };
+  }
+
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
+    var t=e.target.closest("[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
     if(!t)return;
     if(t.dataset.ai){openCopilot(t.dataset.ai);}
+    else if(t.dataset.magic){openMagicIngestModal(t.dataset.magic);}
+    else if(t.dataset.upfile){openQuickUploadModal(t.dataset.upfile);}
+    else if(t.dataset.addlink){openAddLinkModal(t.dataset.addlink);}
+    else if(t.dataset.exportmd){openTripExportModal(t.dataset.exportmd);}
+    else if(t.dataset.prevfile){var pf=t.dataset.prevfile.split("|");openFilePreviewModal(pf[0],pf[1]);}
+    else if(t.dataset.delfile){
+      e.stopPropagation();
+      var df=t.dataset.delfile.split("|");
+      var trF=trips.find(function(x){return x.id===df[0];});
+      if(trF && confirm(isZH()?"確定刪除此附件檔案嗎？":"Delete this file?")){
+        trF.attachments=(trF.attachments||[]).filter(function(a){return a.id!==df[1];});
+        if(settings.workerUrl) fetch((settings.workerUrl||"")+"/files/"+encodeURIComponent(df[1]),{method:"DELETE",headers:authHeaders()}).catch(function(){});
+        persistTrip(trF,"update").then(function(){render();toast(isZH()?"已刪除檔案":"File deleted");});
+      }
+    }
+    else if(t.dataset.dellink){
+      var dl=t.dataset.dellink.split("|");
+      var trL=trips.find(function(x){return x.id===dl[0];});
+      if(trL){
+        trL.links=(trL.links||[]).filter(function(l){return l.id!==dl[1];});
+        persistTrip(trL,"update").then(function(){render();toast(isZH()?"已移除連結":"Link removed");});
+      }
+    }
+    else if(t.dataset.impgpx){openQuickGpxModal(t.dataset.impgpx);}
     else if(t.dataset.setdates){openSetDatesModal(t.dataset.setdates);}
     else if(t.dataset.clone){openCloneVersionModal(t.dataset.clone);}
     else if(t.dataset.del){if(confirm(isZH()?"確定要刪除這趟旅程嗎？":"Delete this trip?")){var did=t.dataset.del;trips=trips.filter(function(x){return x.id!==did;});save("trips",trips);render();toast(isZH()?"旅程已刪除":"Trip deleted");
@@ -3150,6 +5110,10 @@
         isZH() ?
         '<p>先建立包含出發與回程日期的「旅程」，所有的具體行程細項皆隸屬於該旅程。在旅程中，<b>細項規劃 (Plans)</b> 包含你的航班、飯店住宿、機場接駁、餐廳晚餐或活動。點擊任何細項即可開啟詳細資訊——時刻表、門禁密碼、詳細地址，以及可直接跳轉導航的 <b>地圖導航 (Maps)</b> 按鈕。</p><p>你手動新增的規劃是神聖不可侵犯的：任何自動同步作業都絕不會覆蓋或刪除它們。</p>' :
         '<p>Add a trip with dates; everything else hangs off it. Inside a trip, <b>plans</b> are your flights, hotels, transfers, dinners and events. Tap any plan to open its detail view \u2014 times, door codes, address, and a <b>Maps</b> button that jumps straight to the location.</p><p>Plans you add by hand are sacred: no sync will ever change or delete them.</p>')+
+      topic(isZH()?"登山 GPX 路線與路程時間解析 (GPX & Hiking)":"GPX Trails & Hiking Time Analysis",
+        isZH() ?
+        '<p>在行程內點擊 <b>🥾 匯入 GPX</b>，或在「新增/編輯細項」中拖曳上傳 <code>.gpx</code> 檔案，系統會自動解析總距離、累計爬升/下降、最高海拔、路線地圖與互動式海拔高度剖面圖。</p><p><b>路程時間解析：</b>若 GPX 含時間戳記，將自動拆解移動時間、休息時間與各路標實測耗時；若為無時間戳記的規劃路線，則採用 <b>DIN 33466 山岳公式</b> 結合起登時間與 0.75x～1.5x 腳程倍率計算各節點預估抵達時間 (ETA)，並可一鍵套用至行程時刻表。</p>' :
+        '<p>Click <b>🥾 Import GPX</b> on any trip or drop a <code>.gpx</code> file inside a plan to parse total distance, elevation gain/loss, peak altitude, route map, and an interactive elevation profile.</p><p><b>Time Analysis:</b> Recorded GPX tracks extract moving vs. rest duration and checkpoint splits; planned GPX routes use the <b>DIN 33466 mountain formula</b> with customizable pace multipliers (0.75x–1.5x) and start-time ETA tables.</p>')+
       topic(isZH()?"自動同步機制 (Automatic sync)":"Automatic sync",
         isZH() ?
         '<p>完成金鑰設定後，App 每天會在 <b>UTC 18:00</b> 自動重新整理。當你新增或編輯旅程時也會自動觸發同步，右上角的 <b>立即同步 (Sync now)</b> 按鈕亦可隨時手動執行。</p><p>轉發的訂單郵件無需等待定時排程：系統每小時會有<b>背景排程</b>自動掃描並歸檔新郵件——即使關閉 App 且手機放在口袋中也能自動完成。</p><p>每次同步皆會掃描你的日曆與收件匣中的新預訂，並在你的 Google 日曆上寫入每個旅程的整合行程區塊。</p>' :
@@ -4107,13 +6071,14 @@
           "7. Update a segment: PUT " + origin + "/api/v1/trips/:id/segments/:sid\n" +
           "8. Delete a segment: DELETE " + origin + "/api/v1/trips/:id/segments/:sid\n\n" +
           "## Supported Categories\n" +
-          "Always classify segments strictly into one of the 7 supported types:\n" +
+          "Always classify segments strictly into one of the 8 supported types:\n" +
           "- flight: Airline bookings, flight numbers\n" +
           "- hotel: Accommodations, hotels, ryokans, Airbnbs\n" +
           "- restaurant: Dining, restaurants, cafes, food reservations\n" +
           "- rail: High-speed rail, Shinkansen, trains, subways\n" +
           "- car: Rental car pickups and returns\n" +
           "- ride: Taxis, airport transfers, ride-hailing\n" +
+          "- hike: Hiking trails, mountaineering routes, GPX tracks\n" +
           "- other: Attractions, museums, activities, sightseeing\n\n" +
           "## Fallback Contingency Plans\n" +
           "When proposing dining or outdoor plans, attach a fallback alternative in the 'fallback' field so the traveler has an immediate contingency ready if the primary venue is full or closed:\n" +
@@ -5649,6 +7614,7 @@
         rail: isZH() ? "🚆 鐵路" : "🚆 Rail",
         car: isZH() ? "🚗 租車" : "🚗 Car",
         ride: isZH() ? "🚕 接送" : "🚕 Ride",
+        hike: isZH() ? "🥾 登山" : "🥾 Hike",
         other: isZH() ? "📍 景點" : "📍 Spot"
       }[type] || (isZH() ? "📍 行程" : "📍 Plan");
 

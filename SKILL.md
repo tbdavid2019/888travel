@@ -15,15 +15,16 @@ Use this skill when tasked with researching, structuring, modifying, or managing
   Content-Type: application/json
   ```
 
-## 7 Standard Categories
-Every itinerary segment must strictly use one of the following 7 categories:
+## 8 Standard Categories
+Every itinerary segment must strictly use one of the following 8 categories:
 1. `flight` ✈️: Flights, connections, airport departure/arrival.
 2. `hotel` 🏨: Accommodations, hotels, ryokans, resorts, Airbnbs.
 3. `restaurant` 🍽️: Dining, restaurants, food stalls, cafes, bars.
 4. `rail` 🚆: Trains, Shinkansen, high-speed rail, subways.
 5. `car` 🚗: Rental cars, car hire pick-up and drop-off.
 6. `ride` 🚕: Taxis, airport transfers, ride-hailing services.
-7. `other` 📍: Sightseeing attractions, museums, activities, meetings.
+7. `hike` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
+8. `other` 📍: Sightseeing attractions, museums, activities, meetings.
 
 ## Contingency & Fallback Plans
 Travelers encounter unexpected queues, closures, and weather changes. Whenever proposing restaurants or outdoor activities, attach a viable alternative in the `fallback` object:
@@ -197,10 +198,35 @@ Query 888travel's internal AI copilot with active trip context.
   }
   ```
 
+### 20. `upload_file` / `list_files` / `get_file` / `delete_file`
+Manage binary & text travel artifacts (PDF e-tickets, screenshots, `.md`, `.docx`, `.gpx`) in the KV File Vault.
+- **Methods**: `POST /api/v1/files`, `GET /api/v1/files`, `GET /api/v1/files/:fid`, `DELETE /api/v1/files/:fid`
+
+### 21. `parse_gpx`
+Parse `.gpx` XML into simplified track geometry, elevation gain/loss, DIN 33466 hiking time, and waypoint splits (`apply: true` creates a `hike` segment).
+- **Method**: `POST /api/v1/gpx/parse`
+
+### 22. `ingest_artifact`
+Extract structured segments, flight/hotel confirmations, restaurant menus, or link bookmarks from screenshots, PDFs, Markdown, DOCX, or public URLs.
+- **Method**: `POST /api/v1/ingest`
+
+### 23. `manage_trip_links`
+Add or delete traveler/friend recommendation link bookmarks on a trip.
+- **Methods**: `POST /api/v1/trips/:id/links`, `DELETE /api/v1/trips/:id/links/:lid`
+
+### 24. `update_segment_menu`
+Populate or update restaurant menu dishes, original names, prices, and pre-order quantities (`qty`, `forWhom`).
+- **Method**: `PUT /api/v1/trips/:id/segments/:sid/menu`
+
+### 25. `export_trip_markdown`
+Export a trip itinerary (including GPX stats, restaurant pre-orders, and links) as Markdown or JSON.
+- **Method**: `GET /api/v1/trips/:id/export?format=markdown`
+
 ---
 
 ## Operational Guidelines for Agents
 - When planning an entire itinerary, first call `GET /api/v1/trips` to find if a trip already exists for the dates, or create one using `POST /api/v1/trips`.
 - Use the batch `POST /api/v1/trips/:id/segments` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
+- When the user provides ticket screenshots, PDFs, Markdown/Docs files, `.gpx` trails, restaurant menus, or friend recommendation URLs, use `POST /api/v1/ingest`, `POST /api/v1/files`, or `POST /api/v1/gpx/parse`.
 - In `note`, include key operational details such as flight times (`09:00-11:30`), confirmation codes, or booking deadlines.
 - Use `search_places` before adding dining or attractions to ensure accurate names, ratings, and addresses.

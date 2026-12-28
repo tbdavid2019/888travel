@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.12.0] - 2026-12-29
+
+### Added / 全方位旅行檔案庫、多模態智慧匯入與餐廳菜單點餐預選
+- **KV 雲端檔案庫與 RESTful File API ([worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js), [travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html))**：
+  - 將二進位／大型文件存放於獨立 Cloudflare KV Key（`file:<uid>:<fid>`，單檔上限 10 MB），Trip 與 Segment 僅保留輕量 `attachments` 參照，確保 `store:<uid>` 與離線快取不被撐大；新增 `/api/v1/files`、`/api/v1/files/:fid`（同時支援 `multipart/form-data` 與 JSON Base64/文字）及對應 App `/files` 端點，支援站內圖片燈箱、PDF 內嵌瀏覽與 Markdown 即時渲染預覽（HTML/SVG 強制附件下載並加上 `X-Content-Type-Options: nosniff` 防護 XSS）。
+  - 新增 `POST /api/v1/gpx/parse` 後端 GPX 解析端點，供外部 AI Agent 或 CLI 直接送入 `.gpx` XML 解析路程時間與建立 `hike` 細項。
+- **多模態智慧解析匯入（機票截圖 / PDF / Markdown / DOCX / 網友 Link）**：
+  - 新增 `POST /api/v1/ingest` 與 `/ai/ingest` 及前端「✨ AI 智慧解析匯入」視窗，支援機票／訂房截圖（Vision OCR）、PDF 電子憑證（Anthropic Document / Gemini Native `inline_data` / 純 JS `FlateDecode` 文字萃取備援）、Markdown / `.docx`（`DecompressionStream` 解析 `word/document.xml`）與具備 SSRF 防護的公開網頁連結擷取（提取標題、OG Metadata、JSON-LD 與內文）。
+- **網友連結書籤與餐廳菜單／點餐預選 (`links` & `menu`)**：
+  - 新增 `POST`/`DELETE /api/v1/trips/:id/links` 與旅程卡片「攻略檔案庫與網友連結」工具列，方便集中收藏 PTT/部落格/朋友推薦連結並標註來源。
+  - 新增 `PUT /api/v1/trips/:id/segments/:sid/menu` 與餐廳詳情互動式菜單儀表板：支援 AI 解析菜單照片/連結或手動加菜，提供 `+`/`-` 點餐數量預選、同行者姓名標註、金額小計，以及高對比大字「🗣️ 給店員看 (Show Waiter)」現場出示模式；唯讀分享頁 (`shareTripHtml`) 同步展示預選餐點與非機票類附件。
+- **Markdown 與列印 PDF 匯出**：
+  - 新增 `GET /api/v1/trips/:id/export`（`?format=markdown|json`）與前端一鍵複製／下載 `.md` 及 `@media print` 旅遊手冊列印另存 PDF 功能，並同步更新 `llms.txt`、`llms-full.txt` 與 `SKILL.md`。
+
+## [2.11.0] - 2026-12-29
+
+### Added / GPX 登山軌跡整合與路程時間解析 (GPX Hiking Integration & Route Time Analysis)
+- **全新細項類別 `hike` 登山健行與 GPX 解析引擎 ([travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html))**：
+  - 支援直接拖曳或上傳 `.gpx` 檔案（支援 `<trk>` 多段軌跡 `<trkseg>`、`<rte>` 路線與 `<wpt>` 路標），可在新增旅程時快速建檔、在單一細項表單匯入，或於旅程明細工具列透過「🥾 匯入 GPX」一次批次匯入多條路線。
+  - 自動計算里程（Haversine）、3 公尺遲滯濾波去噪之累計爬升/下降、最低/最高海拔、起終點落差與路線型態（環狀 O 型 / A ➔ B 路線），並採用 Douglas-Peucker 演算法精簡軌跡點位以保持雲端 KV 與離線快取輕量化。
+- **雙軌路程時間解析與分段 ETA 計算**：
+  - **實測軌跡（含 `<time>` 時間戳記）**：自動依目標時區換算起登與結束時刻，精準拆解移動時間、休息/停留時間、移動均速與爬升率（m/h）。
+  - **規劃路線（無時間戳記）**：採用 **DIN 33466 山岳步行公式** 計算標準步行耗時，並提供 `0.75x 健腳`、`1.0x 標準`、`1.25x 重裝`、`1.5x 悠閒` 腳程倍率與自訂起登時間，即時動態換算所有 `<wpt>` 路標或自動里程/最高點節點之分段爬升、分段耗時、累計耗時與預計抵達時間 (ETA)，且支援一鍵套用至行程時刻表。
+- **互動式軌跡地圖、海拔高度剖面圖與分享相容 ([travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html), [worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js))**：
+  - 細項詳情視窗內建零依賴 Web Mercator 路線地圖（支援切換 OSM 街道 / OpenTopoMap 等高線 / 純淨向量底圖）與互動式海拔剖面圖，滑動或觸控剖面圖時可同步連動地圖標點並即時顯示里程、海拔、坡度百分比與耗時。
+  - 支援一鍵匯出 `.gpx` 檔案、一鍵導航至登山口座標；後端 `worker.js` 新增 `sanitizeGpxPayload` 安全校驗，並在唯讀分享頁 (`shareTripHtml`)、ICS 日曆說明、AI 行程特助上下文與 Agent API 規格（`llms.txt`、`llms-full.txt`、`SKILL.md`）全面支援 `hike` 與 GPX 摘要。
+
 ## [2.10.1] - 2026-12-29
 
 ### Added / GitHub Actions Cloudflare Workers 自動部署工作流

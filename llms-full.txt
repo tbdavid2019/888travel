@@ -10,13 +10,14 @@
 
 ### The Invariant Rules
 1. **Manual Invariant**: Any segment created or updated via the Agent API is assigned `source: "manual"`. The background sync engine (which periodically scans Google Calendar and Gmail) will **NEVER** overwrite, modify, or delete manual plans.
-2. **Category Fidelity**: Categories must strictly match one of the 7 supported values:
+2. **Category Fidelity**: Categories must strictly match one of the 8 supported values:
    - `flight` ✈️: Flight bookings, airport codes, flight numbers, terminals.
    - `hotel` 🏨: Accommodations, hotels, ryokans, villas, Airbnbs.
    - `restaurant` 🍽️: Dining, restaurants, cafes, food stalls, ramen shops, izakayas.
    - `rail` 🚆: Trains, high-speed rail (Shinkansen, TGV, ICE), subways, scenic railways.
    - `car` 🚗: Rental cars, car hire pick-up and drop-off.
    - `ride` 🚕: Taxi, airport pick-up, Uber, private chauffeur.
+   - `hike` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
    - `other` 📍: Sightseeing attractions, theme parks, museum entries, appointments.
 3. **Contingency / Fallback Plans**: Any segment can hold an embedded `fallback` object representing a backup alternative. If the primary plan is full, closed, or delayed, the user can switch to the fallback plan in 1 click in the UI, or agents can invoke `/swap-fallback`.
 4. **Data Layer Purity**: Never localize data literals (e.g. store `"flight"`, not `"航班"`). UI and markdown formatters handle display localization.
@@ -62,7 +63,7 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ```json
 {
   "sid": "s_123456",                  // string (unique segment ID; auto-assigned if omitted)
-  "type": "restaurant",               // string ("flight"|"hotel"|"restaurant"|"car"|"ride"|"rail"|"other")
+  "type": "restaurant",               // string ("flight"|"hotel"|"restaurant"|"car"|"ride"|"rail"|"hike"|"other")
   "name": "Ichiran Ramen Shibuya",    // string (plan title / business name)
   "address": "1-22-7 Jinnan, Shibuya",// string (optional formatted address or location)
   "note": "18:00 Dinner reservation", // string (optional notes, times, seat info)
@@ -79,6 +80,19 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "openNow": true,                    // boolean (optional current open status)
   "mapsUrl": "https://maps.google.com/?cid=123", // string (optional Google Maps link)
   "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",      // string (optional Google Place ID)
+  "gpx": {                            // object (optional parsed GPX route & time analysis for hiking)
+    "trackName": "Mt. Hehuan North Peak",
+    "routeType": "loop",
+    "hasTimestamps": false,
+    "distanceKm": 4.1,
+    "gainM": 370,
+    "lossM": 370,
+    "minEleM": 2975,
+    "maxEleM": 3422,
+    "estSec": 8880,
+    "paceFactor": 1,
+    "plannedStartTime": "06:00"
+  },
   "fallback": {                       // object (optional contingency alternative)
     "name": "Afuri Ramen Harajuku",
     "address": "1-1-7 Jingumae, Shibuya",
@@ -408,3 +422,50 @@ Allows external agents or companion tools to chat directly with 888travel's inte
   "model": "llama-3.3-70b-versatile"
 }
 ```
+
+---
+
+### 4.8 KV Travel File Vault & GPX Parser
+
+#### `GET /api/v1/files`
+Lists metadata of files stored in the authenticated user's KV File Vault. Optional query: `?tripId=<trip_id>`.
+
+#### `POST /api/v1/files`
+Uploads a file (PDF, PNG/JPEG/WEBP screenshot, Markdown `.md`, DOCX, `.gpx`) up to 10 MB via either `multipart/form-data` (`file`, `kind`, `tripId`, `sid`, `note`) or `application/json` (`{ "name": "ticket.pdf", "mime": "application/pdf", "contentBase64": "...", "kind": "ticket", "tripId": "...", "sid": "..." }`). If `.gpx` is uploaded, parsed GPX metrics are returned alongside the `file` ref.
+
+#### `GET /api/v1/files/:fid`
+Downloads or previews a stored file. Pass `?download=1` to force `Content-Disposition: attachment`.
+
+#### `DELETE /api/v1/files/:fid`
+Deletes a file blob from KV and unlinks its attachment reference from any trip or segment.
+
+#### `POST /api/v1/gpx/parse`
+Server-side GPX track/route/time parser. Accepts raw GPX XML (`Content-Type: application/gpx+xml`) or JSON `{ "xml": "...", "fileName": "trail.gpx", "timezone": "Asia/Taipei", "tripId": "...", "apply": true }`. Computes distance, 3m-hysteresis gain/loss, DIN 33466 duration, moving vs. rest time, and waypoint splits.
+
+---
+
+### 4.9 Multimodal, Document & URL Smart Ingestion
+
+#### `POST /api/v1/ingest`
+Parses travel artifacts into structured segments, confirmation codes, restaurant menus, or link bookmarks. Accepts `multipart/form-data` or `application/json`:
+- **Image Screenshots** (`png`, `jpg`, `webp`): Flight boarding passes, hotel confirmations, train QR tickets, or restaurant menu photos (vision model extraction).
+- **Documents** (`pdf`, `.md`, `.txt`, `.docx`): Native PDF/multimodal reading or text extraction to structure itineraries and bookings.
+- **Public URLs** (`url`): SSRF-safe page fetcher (extracts title, OG tags, JSON-LD, readable text, or direct `.gpx` files) with optional `recommendedBy` credit.
+- **Options**: `mode` (`"auto"|"booking"|"menu"|"link"|"doc"`), `tripId`, `sid`, `saveFile` (default `true`), `apply` (boolean to auto-persist extracted results).
+
+---
+
+### 4.10 Reference Links, Restaurant Pre-Orders & Markdown Export
+
+#### `POST /api/v1/trips/:id/links`
+Adds or updates a traveler reference link (`{ "url": "https://...", "title": "...", "category": "food|hike|stay|transport|guide|shopping|other", "recommendedBy": "Friend", "summary": "..." }`).
+
+#### `DELETE /api/v1/trips/:id/links/:lid`
+Removes a reference link bookmark from the trip.
+
+#### `PUT /api/v1/trips/:id/segments/:sid/menu`
+Sets or updates restaurant menu items and pre-ordered quantities (`{ "currency": "JPY", "sourceUrl": "...", "items": [{ "name": "...", "originalName": "...", "price": 1800, "recommended": true, "qty": 2, "forWhom": "Me" }] }`). Send `null` to clear.
+
+#### `GET /api/v1/trips/:id/export`
+Exports a single trip dossier as Markdown (`?format=markdown`, default) or JSON (`?format=json`).
+
