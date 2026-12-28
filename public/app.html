@@ -118,10 +118,27 @@
   .c-badge.soon{background:rgba(30,64,255,.1);color:var(--cobalt)}
   .c-badge.live{background:rgba(27,138,87,.12);color:var(--green)}
   .c-badge.done{background:rgba(22,19,12,.06);color:var(--faint)}
-  .card-acts{display:flex;gap:8px;flex-shrink:0}
+  .c-badge.draft{background:rgba(217,119,6,.13);color:var(--amber)}
+  .c-ver{font-family:var(--mono);font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;background:rgba(124,77,255,.11);color:var(--purple)}
+  .card-acts{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
   .mini{font-family:var(--body);font-weight:600;font-size:14.5px;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:8px 16px;border-radius:999px;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:6px}
   .mini:hover{background:var(--soft)}
+  .mini.primary{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+  .mini.primary:hover{background:var(--coral);border-color:var(--coral)}
   .mini.del{color:var(--coral);border-color:rgba(255,90,53,.3)}
+  .day-grp{margin-top:14px}
+  .day-grp:first-child{margin-top:4px}
+  .day-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;margin-bottom:4px}
+  .day-hdr-ttl{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .day-hdr-cnt{font-size:12px;font-weight:500;color:var(--muted)}
+  .day-add-btn{font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--cobalt);background:rgba(30,64,255,.08);border:none;border-radius:999px;padding:4px 11px;cursor:pointer}
+  .day-add-btn:hover{background:rgba(30,64,255,.16)}
+  .day-empty{font-size:13.5px;color:var(--faint);padding:8px 12px 10px}
+  .days-slider-box{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .days-slider-row{display:flex;align-items:center;gap:12px}
+  .days-slider-row input[type="range"]{flex:1;accent-color:var(--coral);cursor:pointer;padding:0;background:transparent;border:none}
+  .days-num-input{width:76px!important;text-align:center;font-family:var(--mono)!important;font-weight:700;padding:8px 10px!important}
+  .days-readout{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--cobalt);margin-top:8px;display:flex;justify-content:space-between;align-items:center}
   .tripnote-container{margin:14px 26px 0;position:relative;background:var(--soft);border:1px solid var(--line);border-left:3.5px solid var(--cobalt);border-radius:0 12px 12px 0;overflow:hidden}
   .tripnote{font-size:14.5px;line-height:1.68;color:var(--ink);padding:14px 18px;transition:max-height .25s ease}
   .tripnote.clamped{max-height:140px;overflow:hidden}
@@ -404,6 +421,20 @@
   .auth-mode-btn:hover{color:var(--ink)}
   .auth-mode-btn.active{background:var(--card);color:var(--coral);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.08)}
   .auth-badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(22,19,12,.08);color:var(--muted)}
+  .auth-field-lbl{display:block;text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);margin:10px 0 5px}
+  .pk-divider{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-size:12px;color:var(--faint)}
+  .pk-divider:before,.pk-divider:after{content:"";flex:1;height:1px;background:var(--line)}
+  .pk-box{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+  .pk-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .pk-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .pk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+  .pk-info{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .pk-icon{width:34px;height:34px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--cobalt)}
+  .pk-meta{min-width:0;flex:1}
+  .pk-name{font-weight:700;font-size:14px;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pk-dates{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px}
+  .pk-acts{display:flex;gap:6px;flex-shrink:0}
+  .pk-acts .mini{padding:5px 11px;font-size:13px;min-height:32px}
 
   /* Toggle Switch */
   .switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0}
@@ -826,6 +857,7 @@
 
   <nav class="tabs">
     <button class="tab active" data-tab="upcoming" id="tabUp">Upcoming <span class="cnt" id="c-up"></span></button>
+    <button class="tab" data-tab="drafts" id="tabDrafts">Undecided <span class="cnt" id="c-draft"></span></button>
     <button class="tab" data-tab="timeline" id="tabTl">Timeline</button>
     <button class="tab" data-tab="past" id="tabPast">Past <span class="cnt" id="c-past"></span></button>
     <button class="tab" data-tab="calendar" id="tabCal">Calendar</button>
@@ -903,6 +935,7 @@
   "shield-alert": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zm-8-5v4m0 4h.01\"/>",
   "shield-check": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12l2 2l4-4\"/>",
   "key": "<path d=\"m2 21l9.6-9.6m-4.1 4.1l2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19\"/><circle cx=\"15.5\" cy=\"7.5\" r=\"5.5\"/>",
+  "fingerprint": "<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/>",
   "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>",
   "check": "<path d=\"M20 6L9 17l-5-5\"/>",
   "trash-2": "<path d=\"M10 11v6m4-6v6m5-11v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>",
@@ -1194,15 +1227,115 @@
     }
     if(s===e)return sd+" "+sm+" "+sy; if(sy===ey&&ds.getMonth()===de.getMonth())return sd+"-"+ed+" "+sm+" "+sy;
     if(sy===ey)return sd+" "+sm+" - "+ed+" "+em+" "+sy; return sd+" "+sm+" "+sy+" - "+ed+" "+em+" "+ey;}
+  function isDateISO(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||"")&&!isNaN(new Date(s+"T00:00:00Z").getTime());}
+  function addDaysISO(iso,delta){
+    if(!isDateISO(iso))return "";
+    var dt=new Date(iso+"T00:00:00Z");
+    dt.setUTCDate(dt.getUTCDate()+delta);
+    return dt.toISOString().slice(0,10);
+  }
+  function isUndecided(tr){return Boolean(tr&&(tr.dateUndecided||!isDateISO(tr.start)||!isDateISO(tr.end)));}
+  function tripDays(tr){
+    if(!tr)return 1;
+    if(!isUndecided(tr))return Math.max(1,duration(tr.start,tr.end));
+    var maxSegDay=0;
+    (tr.segments||[]).forEach(function(s){
+      var d=parseInt(s.endDay||s.day,10)||0;
+      if(d>maxSegDay)maxSegDay=d;
+    });
+    return Math.max(1,parseInt(tr.days,10)||maxSegDay||1);
+  }
+  function fmtNightsLabel(days){
+    var d=Math.max(1,parseInt(days,10)||1);
+    if(d===1)return isZH()?"1 天（當日來回）":"1 day (day trip)";
+    return isZH()?(d+" 天 "+(d-1)+" 夜"):(d+" days · "+(d-1)+" night"+(d-1===1?"":"s"));
+  }
+  function applyStartDateToTrip(tr,startISO,customEndISO){
+    if(!tr||!isDateISO(startISO))return tr;
+    var days=tripDays(tr);
+    tr.start=startISO;
+    tr.end=(customEndISO&&isDateISO(customEndISO)&&customEndISO>=startISO)?customEndISO:addDaysISO(startISO,days-1);
+    tr.dateUndecided=false;
+    tr.days=duration(tr.start,tr.end);
+    tr.segments=(tr.segments||[]).map(function(s){
+      var d=Math.max(1,parseInt(s.day,10)||1);
+      var sDate=addDaysISO(startISO,d-1);
+      var st=s.startTime||getSegTime(s.start)||"";
+      var ed=(s.endDay&&parseInt(s.endDay,10)>=d)?parseInt(s.endDay,10):d;
+      var et=s.endTime||getSegTime(s.end)||"";
+      s.day=d;
+      s.start=st?(sDate+"T"+st):sDate;
+      if((s.endDay&&ed>d)||et){
+        var eDate=addDaysISO(startISO,ed-1);
+        s.end=et?(eDate+"T"+et):eDate;
+      }else{
+        s.end="";
+      }
+      return s;
+    }).sort(segCmp);
+    tr.updatedAt=Date.now();
+    return tr;
+  }
+  function convertTripToUndecided(tr,daysVal){
+    if(!tr)return tr;
+    var oldStart=tr.start;
+    var days=Math.max(1,parseInt(daysVal,10)||tripDays(tr));
+    tr.segments=(tr.segments||[]).map(function(s){
+      if(s.start&&isDateISO(s.start.slice(0,10))&&isDateISO(oldStart)){
+        s.day=Math.max(1,dayDiff(oldStart,s.start.slice(0,10))+1);
+      }else{
+        s.day=Math.max(1,parseInt(s.day,10)||1);
+      }
+      var st=getSegTime(s.start)||s.startTime||"";
+      var et=getSegTime(s.end)||s.endTime||"";
+      if(st)s.startTime=st;else delete s.startTime;
+      if(et)s.endTime=et;else delete s.endTime;
+      if(s.end&&isDateISO(s.end.slice(0,10))&&isDateISO(oldStart)){
+        var ed=Math.max(s.day,dayDiff(oldStart,s.end.slice(0,10))+1);
+        if(ed>s.day)s.endDay=ed;else delete s.endDay;
+      }
+      s.start="";
+      s.end="";
+      return s;
+    }).sort(segCmp);
+    tr.start="";
+    tr.end="";
+    tr.dateUndecided=true;
+    tr.days=days;
+    tr.updatedAt=Date.now();
+    return tr;
+  }
+  function fmtSegWhen(s,tr){
+    if(!s)return "";
+    if(s.start&&isDateISO(s.start.slice(0,10)))return fmtSegRange(s.start,s.end);
+    if(s.day||(tr&&isUndecided(tr))){
+      var d=Math.max(1,parseInt(s.day,10)||1);
+      var dStr=isZH()?("第 "+d+" 天"):("Day "+d);
+      var st=s.startTime||getSegTime(s.start)||"";
+      var et=s.endTime||getSegTime(s.end)||"";
+      if(s.endDay&&parseInt(s.endDay,10)>d){
+        var edStr=isZH()?("第 "+s.endDay+" 天"):("Day "+s.endDay);
+        return dStr+(st?" "+st:"")+" – "+edStr+(et?" "+et:"");
+      }
+      if(st&&et)return dStr+" · "+st+" – "+et;
+      if(st)return dStr+" · "+st;
+      return dStr;
+    }
+    return fmtSegRange(s.start,s.end);
+  }
   function duration(s,e){return dayDiff(s,e)+1;}
-  function status(s,e){var t=todayISO();if(dayDiff(t,s)>0)return{k:"soon",n:dayDiff(t,s)};if(dayDiff(e,t)>0)return{k:"done"};return{k:"live"};}
-  function isUpcoming(tr){return dayDiff(todayISO(),tr.end)>=0;}
+  function status(s,e){if(!isDateISO(s)||!isDateISO(e))return{k:"draft"};var t=todayISO();if(dayDiff(t,s)>0)return{k:"soon",n:dayDiff(t,s)};if(dayDiff(e,t)>0)return{k:"done"};return{k:"live"};}
+  function isUpcoming(tr){return !isUndecided(tr)&&dayDiff(todayISO(),tr.end)>=0;}
+  function isPastTrip(tr){return !isUndecided(tr)&&dayDiff(todayISO(),tr.end)<0;}
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
   function esc(s){return(s==null?"":String(s)).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
   function codeify(s){s=(s||"").trim();return s.length<=4?s.toUpperCase():s;}
   function norm(d){return d?String(d).slice(0,10):"";}
-  function tripSig(t){return[t.from,t.to,t.start,t.end].join("|").toLowerCase();}
-  function byStart(a,b){return a.start<b.start?-1:1;}
+  function tripSig(t){
+    if(isUndecided(t))return[t.from,t.to,"undecided",tripDays(t),t.versionTag||"",t.label||""].join("|").toLowerCase();
+    return[t.from,t.to,t.start,t.end].join("|").toLowerCase();
+  }
+  function byStart(a,b){return (a.start||"9999-99-99")<(b.start||"9999-99-99")?-1:1;}
   function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show");},1900);}
 
   /* Markdown & Rich Link Renderer (Zero-dependency, safe XSS) */
@@ -1604,6 +1737,8 @@
 
     var tu = document.getElementById("tabUp");
     if(tu) tu.innerHTML = lucideIcon('plane-takeoff', 16) + ' <span>' + (isZH() ? "即將出發" : "Upcoming") + '</span> <span class="cnt" id="c-up"></span>';
+    var td = document.getElementById("tabDrafts");
+    if(td) td.innerHTML = lucideIcon('calendar', 16) + ' <span>' + (isZH() ? "時間未定" : "Undecided") + '</span> <span class="cnt" id="c-draft"></span>';
     var tt = document.getElementById("tabTl");
     if(tt) tt.innerHTML = lucideIcon('clock', 16) + ' <span>' + (isZH() ? "時間軸" : "Timeline") + '</span>';
     var tp = document.getElementById("tabPast");
@@ -1667,6 +1802,8 @@
   /* ===================== stats (preserved values, new look) ===================== */
   function renderStats(){
     var up=trips.filter(isUpcoming);
+    var drafts=trips.filter(isUndecided);
+    var past=trips.filter(isPastTrip);
     var next=up.slice().sort(byStart)[0];
     var daysTravelling=up.reduce(function(a,t){return a+duration(t.start,t.end);},0);
     var daysToGo=next?Math.max(0,dayDiff(todayISO(),next.start)):0;
@@ -1676,7 +1813,8 @@
       stat(daysTravelling,isZH()?"旅行總天數":"Days travelling","")+
       stat(daysToGo,isZH()?"出發倒數天數":"Days to go","var(--coral)");
     document.getElementById("c-up").textContent=up.length;
-    document.getElementById("c-past").textContent=trips.length-up.length;
+    var cd=document.getElementById("c-draft");if(cd)cd.textContent=drafts.length;
+    document.getElementById("c-past").textContent=past.length;
   }
   function stat(n,l,col){return '<div class="stat"><div class="n"'+(col?' style="color:'+col+'"':'')+'>'+n+'</div><div class="l">'+esc(l)+'</div></div>';}
 
@@ -1686,13 +1824,21 @@
   // the sort key, no time = midday. Otherwise a morning flight rendered after
   // dinner just because it was imported later.
   function segSortKey(s){
-    if(!s || !s.start) return "9999-12-31T12:00";
-    var tm = /[T\s](\d{1,2}):(\d{2})/.exec(s.start);
-    if(tm){
-      return s.start.slice(0, 10) + "T" + ("0" + tm[1]).slice(-2) + ":" + tm[2];
+    if(!s) return "9999-12-31T12:00";
+    if(s.start && /^\d{4}-\d{2}-\d{2}/.test(s.start)){
+      var tm = /[T\s](\d{1,2}):(\d{2})/.exec(s.start);
+      if(tm){
+        return s.start.slice(0, 10) + "T" + ("0" + tm[1]).slice(-2) + ":" + tm[2];
+      }
+      var m = /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
+      return s.start.slice(0, 10) + "T" + (m ? ("0" + m[1]).slice(-2) + ":" + m[2] : "12:00");
     }
-    var m = /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
-    return s.start.slice(0, 10) + "T" + (m ? ("0" + m[1]).slice(-2) + ":" + m[2] : "12:00");
+    if(s.day){
+      var dayPad = ("0000" + Math.max(1, parseInt(s.day, 10) || 1)).slice(-4);
+      var stm = /^(\d{1,2}):(\d{2})/.exec(s.startTime || "") || /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
+      return "0000-" + dayPad + "T" + (stm ? ("0" + stm[1]).slice(-2) + ":" + stm[2] : "12:00");
+    }
+    return "9999-12-31T12:00";
   }
   // No time known on either? Travel logic breaks the tie: you fly, then you
   // check in - flights first, transfers next, hotel after, the rest last.
@@ -1703,47 +1849,79 @@
     var seen={}, out=[];
     for(var i=0; i<segs.length; i++){
       var s=segs[i];
-      var key=s.conf || (s.type + "|" + s.name + "|" + s.start);
+      var whenKey=s.start || ("D" + (s.day || "") + ":" + (s.startTime || ""));
+      var key=s.conf || (s.type + "|" + s.name + "|" + whenKey);
       if(seen[key]) continue;
       seen[key]=1;
       out.push(s);
     }
     return out.sort(segCmp);
   }
+  function renderPlanRow(t, s){
+    var cc=cat(s.type);
+    var when=fmtSegWhen(s, t);
+    var dispAddr=(s.address||"").replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
+    var hasFb = s.fallback && s.fallback.name;
+    var fbBadge = hasFb ? '<span class="fb-badge" title="'+esc(s.fallback.name)+'">'+lucideIcon('shield-check',13)+' <span>'+(isZH()?"備案已就緒":"Backup ready")+'</span></span>' : '';
+    var ratingBadge = s.rating ? '<span class="rating-badge">'+lucideIcon('star',13)+' <span>'+s.rating+(s.userRatingsTotal?' ('+s.userRatingsTotal+')':'')+'</span></span>' : '';
+    return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
+      '<div class="dotwrap"><span class="dot" style="background:'+cc.c+';box-shadow:0 0 0 4px var(--card),0 0 0 5px '+cc.c+'"></span></div>'+
+      '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
+        segTypeBadge(s.type)+
+        ratingBadge+fbBadge+'</div>'+
+        (s.note?'<div class="sub">'+esc(s.note)+'</div>':'')+
+        (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
+        (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
+      '</div>'+
+      '<div class="pmeta">'+(when?'<span class="when">'+when+'</span>':'')+
+        '<button class="mini" data-editseg="'+t.id+'|'+s.sid+'">'+(isZH()?"編輯":"Edit")+'</button>'+
+        '<button class="x" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
+    '</div>';
+  }
   function itinerary(t){
     var segs=(t.segments||[]).slice().sort(segCmp);
+    var undecided=isUndecided(t);
     var addBtn='<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
-               '<button class="addplan ical" data-ics="'+t.id+'">'+(isZH()?"📅 加入行事曆":"📅 Add to calendar")+'</button>'+
+               (undecided?'':'<button class="addplan ical" data-ics="'+t.id+'">'+(isZH()?"📅 加入行事曆":"📅 Add to calendar")+'</button>')+
+               '<button class="addplan ical" data-clone="'+t.id+'">'+(isZH()?"📋 複製新版本":"📋 Clone version")+'</button>'+
                '<button class="addplan" data-sharetrip="'+t.id+'">'+(isZH()?"🔗 分享旅程":"🔗 Share trip")+'</button>';
+    if(undecided){
+      var totalDays=tripDays(t);
+      var groups='';
+      for(var d=1; d<=totalDays; d++){
+        var daySegs=segs.filter(function(s){return (parseInt(s.day,10)||1)===d;});
+        var dayTitle=isZH()?("Day "+d+" · 第 "+d+" 天"):("Day "+d);
+        var dayRows=daySegs.length
+          ? daySegs.map(function(s){return renderPlanRow(t, s);}).join("")
+          : '<div class="day-empty">'+(isZH()?"這一天尚未安排細項":"No plans for Day "+d+" yet")+'</div>';
+        groups+='<div class="day-grp">'+
+          '<div class="day-hdr">'+
+            '<span class="day-hdr-ttl">'+dayTitle+' <span class="day-hdr-cnt">('+daySegs.length+(isZH()?" 項":"")+')</span></span>'+
+            '<button class="day-add-btn" type="button" data-addsegday="'+t.id+'|'+d+'">'+(isZH()?"+ 新增至第 "+d+" 天":"+ Add to Day "+d)+'</button>'+
+          '</div>'+
+          dayRows+
+        '</div>';
+      }
+      return '<div class="itin">'+groups+addBtn+'</div>';
+    }
     if(!segs.length)return '<div class="itin"><div class="empty">'+(isZH()?"尚無細項規劃。點擊下方新增，或透過同步自動匯入。":"No plans yet. Add one below, or synced bookings will land here.")+'</div>'+addBtn+'</div>';
-    var rows=segs.map(function(s){
-      var cc=cat(s.type);
-      var when=fmtSegRange(s.start, s.end);
-      var dispAddr=(s.address||"").replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
-      var hasFb = s.fallback && s.fallback.name;
-      var fbBadge = hasFb ? '<span class="fb-badge" title="'+esc(s.fallback.name)+'">'+lucideIcon('shield-check',13)+' <span>'+(isZH()?"備案已就緒":"Backup ready")+'</span></span>' : '';
-      var ratingBadge = s.rating ? '<span class="rating-badge">'+lucideIcon('star',13)+' <span>'+s.rating+(s.userRatingsTotal?' ('+s.userRatingsTotal+')':'')+'</span></span>' : '';
-      return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
-        '<div class="dotwrap"><span class="dot" style="background:'+cc.c+';box-shadow:0 0 0 4px var(--card),0 0 0 5px '+cc.c+'"></span></div>'+
-        '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
-          segTypeBadge(s.type)+
-          ratingBadge+fbBadge+'</div>'+
-          (s.note?'<div class="sub">'+esc(s.note)+'</div>':'')+
-          (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
-          (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
-        '</div>'+
-        '<div class="pmeta">'+(when?'<span class="when">'+when+'</span>':'')+
-          '<button class="mini" data-editseg="'+t.id+'|'+s.sid+'">'+(isZH()?"編輯":"Edit")+'</button>'+
-          '<button class="x" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
-      '</div>';
-    }).join("");
+    var rows=segs.map(function(s){return renderPlanRow(t, s);}).join("");
     return '<div class="itin">'+rows+addBtn+'</div>';
   }
   function tripCard(t){
+    var undecided=isUndecided(t);
+    var days=tripDays(t);
     var st=status(t.start,t.end);
-    var badge=st.k==="soon"?'<span class="c-badge soon">'+(isZH()?("倒數 "+st.n+" 天"):("IN "+st.n+(st.n===1?" DAY":" DAYS")))+'</span>'
-      :st.k==="live"?'<span class="c-badge live">'+(isZH()?"旅途中":"NOW TRAVELLING")+'</span>'
-      :'<span class="c-badge done">'+(isZH()?"已結束":"COMPLETED")+'</span>';
+    var badge=undecided
+      ? '<span class="c-badge draft">'+(isZH()?"時間未定":"DATES TBD")+'</span>'
+      : (st.k==="soon"?'<span class="c-badge soon">'+(isZH()?("倒數 "+st.n+" 天"):("IN "+st.n+(st.n===1?" DAY":" DAYS")))+'</span>'
+        :st.k==="live"?'<span class="c-badge live">'+(isZH()?"旅途中":"NOW TRAVELLING")+'</span>'
+        :'<span class="c-badge done">'+(isZH()?"已結束":"COMPLETED")+'</span>');
+    var dateChip=undecided
+      ? '<span class="c-date">🗓️ '+(isZH()?"出發日期未定":"Dates undecided")+'</span>'
+      : '<span class="c-date">'+fmtRange(t.start,t.end)+'</span>';
+    var verChip=t.versionTag?'<span class="c-ver">'+esc(t.versionTag)+'</span>':'';
+    var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期並自動換算行程":"Pick departure date")+'">📅 '+(isZH()?"決定出發日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
     return '<article class="trip'+open+'" data-id="'+t.id+'">'+
       '<div class="trip-head">'+
@@ -1752,9 +1930,9 @@
         '<div class="trip-body"><div class="trip-top"><div>'+
           '<div class="trip-route"><span class="code">'+esc(codeify(t.from))+'</span>'+plane(16,"color:var(--cobalt)")+'<span class="code">'+esc(codeify(t.to))+'</span></div>'+
           (t.label?'<h3>'+esc(t.label)+'</h3>':'<h3 class="empty">'+(isZH()?"未命名旅程":"Untitled trip")+'</h3>')+
-          '<div class="chips"><span class="c-date">'+fmtRange(t.start,t.end)+'</span><span class="c-dur">'+duration(t.start,t.end)+(isZH()?" 天":" DAYS")+'</span>'+badge+'</div>'+
+          '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+badge+'</div>'+
           '<div class="destinfo" data-dest="'+t.id+'"></div>'+
-        '</div><div class="card-acts"><button class="mini ai" data-ai="'+t.id+'" title="'+(isZH()?"AI 智慧規劃此旅程":"AI Planning")+'">✨ '+(isZH()?"AI 規劃":"AI Plan")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button><button class="mini del" data-del="'+t.id+'">'+(isZH()?"刪除":"Delete")+'</button></div></div></div>'+
+        '</div><div class="card-acts">'+setDateBtn+'<button class="mini" data-clone="'+t.id+'" title="'+(isZH()?"複製為另一天數版本":"Clone as another duration version")+'">📋 '+(isZH()?"複製版本":"Clone")+'</button><button class="mini ai" data-ai="'+t.id+'" title="'+(isZH()?"AI 智慧規劃此旅程":"AI Planning")+'">✨ '+(isZH()?"AI 規劃":"AI Plan")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button><button class="mini del" data-del="'+t.id+'">'+(isZH()?"刪除":"Delete")+'</button></div></div></div>'+
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
       '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl"><span class="sq" style="background:var(--cobalt)"></span><span class="sq" style="background:var(--green)"></span><span class="sq" style="background:var(--purple)"></span>'+(isZH()?"行程規劃":"ITINERARY")+'</span>'+
@@ -1881,16 +2059,18 @@
     updateStaticTexts();
     renderHero();
     renderStats();
-    document.getElementById("listTitle").textContent=tab==="upcoming"?(isZH()?"即將啟程":"Upcoming"):tab==="past"?(isZH()?"歷史回憶":"Past"):tab==="map"?(isZH()?"足跡地圖":"Been there"):tab==="timeline"?(isZH()?"我的行程方向":"Where I’m headed"):(isZH()?"行事曆總覽":"Calendar");
+    document.getElementById("listTitle").textContent=tab==="upcoming"?(isZH()?"即將啟程":"Upcoming"):tab==="drafts"?(isZH()?"時間未定 · 行程版本":"Undecided · Draft Versions"):tab==="past"?(isZH()?"歷史回憶":"Past"):tab==="map"?(isZH()?"足跡地圖":"Been there"):tab==="timeline"?(isZH()?"我的行程方向":"Where I’m headed"):(isZH()?"行事曆總覽":"Calendar");
     document.getElementById("addBtn").style.display=(tab==="calendar"||tab==="map"||tab==="timeline")?"none":"";
-    document.getElementById("addBtn").textContent=isZH()?"+ 新增旅程":"+ Add trip";
+    document.getElementById("addBtn").innerHTML=lucideIcon('plus', 16)+' <span>'+(tab==="drafts"?(isZH()?"新增未定日期版本":"New draft version"):(isZH()?"新增旅程":"Add trip"))+'</span>';
     var list=document.getElementById("list");
     if(tab==="map"){renderMap();return;}
     if(tab==="timeline"){renderTimeline();return;}
     if(tab==="calendar"){renderCalendar();hydratePhotos();return;}
     var up=trips.filter(isUpcoming).sort(byStart);
-    var past=trips.filter(function(t){return!isUpcoming(t);}).sort(function(a,b){return a.start>b.start?-1:1;});
-    if(tab==="upcoming")list.innerHTML=up.length?up.map(tripCard).join(""):emptyState(isZH()?"暫無即將啟程的旅程":"Nothing on the horizon",isZH()?"新增下一趟旅程，立即開啟出發倒數。":"Add your next trip to start the countdown.");
+    var drafts=trips.filter(isUndecided).slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);});
+    var past=trips.filter(isPastTrip).sort(function(a,b){return (a.start||"")>(b.start||"")?-1:1;});
+    if(tab==="upcoming")list.innerHTML=up.length?up.map(tripCard).join(""):emptyState(isZH()?"暫無即將啟程的旅程":"Nothing on the horizon",isZH()?"新增下一趟旅程，或先建立「時間未定」的兩天/三天行程版本。":"Add your next trip to start the countdown, or create an undated draft version.");
+    else if(tab==="drafts")list.innerHTML=drafts.length?drafts.map(tripCard).join(""):emptyState(isZH()?"尚無時間未定的行程草稿":"No undecided drafts yet",isZH()?"還沒決定出發日期？先建立 2 天或 3 天行程版本，決定日期後再一鍵排入行事曆。":"Not sure when to go yet? Build a 2-day or 3-day itinerary version first, then lock in your departure date anytime.");
     else list.innerHTML=past.length?past.map(tripCard).join(""):emptyState(isZH()?"尚無歷史旅程紀錄":"No memories yet",isZH()?"當一趟旅程結束，就會自動收錄至此，保留照片、記錄與實際飛行軌跡。":"When a trip wraps, it slides here with its photos, receipts and the route you actually flew.");
     hydratePhotos();hydrateDest();
   }
@@ -2053,7 +2233,7 @@
     if(placesBtnText) placesBtnText.textContent = p.placesBtn;
   }
 
-  function segForm(s, tr){
+  function segForm(s, tr, defaultDay){
     var curType = s.type || "flight";
     var p = SEG_PRESETS[curType] || SEG_PRESETS.other;
     var types=[
@@ -2068,11 +2248,61 @@
     var opts=types.map(function(item){return '<option value="'+item[0]+'"'+(curType===item[0]?' selected':'')+'>'+item[1]+'</option>';}).join("");
     var showConf=s.conf&&String(s.conf).indexOf("seed")!==0&&String(s.conf).indexOf("man:")!==0?s.conf:"";
     var optL=isZH()?"(選填)":"(optional)";
+    var undecided = Boolean(tr && isUndecided(tr));
 
     var sStartDate = s.start ? s.start.slice(0, 10) : (tr && tr.start ? tr.start : "");
-    var sStartTime = getSegTime(s.start);
+    var sStartTime = s.startTime || getSegTime(s.start);
     var sEndDate = s.end ? s.end.slice(0, 10) : "";
-    var sEndTime = getSegTime(s.end);
+    var sEndTime = s.endTime || getSegTime(s.end);
+
+    var whenFieldsHtml = "";
+    if(undecided){
+      var totalD = Math.max(tripDays(tr), parseInt(s.day,10)||1, parseInt(s.endDay,10)||1, defaultDay||1);
+      var maxOptD = totalD + 3;
+      var curDay = Math.max(1, parseInt(s.day, 10) || defaultDay || 1);
+      var curEndDay = s.endDay ? parseInt(s.endDay, 10) : 0;
+      var dayOpts = "";
+      for(var di=1; di<=maxOptD; di++){
+        dayOpts += '<option value="'+di+'"'+(di===curDay?' selected':'')+'>'+(isZH()?("第 "+di+" 天 (Day "+di+")"):("Day "+di))+'</option>';
+      }
+      var endDayOpts = '<option value="">'+(isZH()?"同一天":"Same day")+'</option>';
+      for(var edi=1; edi<=maxOptD; edi++){
+        endDayOpts += '<option value="'+edi+'"'+(edi===curEndDay?' selected':'')+'>'+(isZH()?("第 "+edi+" 天 (Day "+edi+")"):("Day "+edi))+'</option>';
+      }
+      whenFieldsHtml = '<div class="two">'+
+        '<div class="field">'+
+          '<label for="g_start_day">'+(isZH()?"安排天數與時間":"Day &amp; Start Time")+'</label>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+            '<select id="g_start_day" style="flex:1.4">'+dayOpts+'</select>'+
+            '<input id="g_start_time" type="time" value="'+esc(sStartTime)+'" style="flex:1" title="'+(isZH()?"開始時間 (選填)":"Start Time (optional)")+'">'+
+          '</div>'+
+        '</div>'+
+        '<div class="field">'+
+          '<label for="g_end_day">'+(isZH()?"結束天數與時間":"End Day &amp; Time")+' <span class="opt">'+optL+'</span></label>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+            '<select id="g_end_day" style="flex:1.4">'+endDayOpts+'</select>'+
+            '<input id="g_end_time" type="time" value="'+esc(sEndTime)+'" style="flex:1" title="'+(isZH()?"結束時間 (選填)":"End Time (optional)")+'">'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+    } else {
+      whenFieldsHtml = '<div class="two">'+
+        '<div class="field">'+
+          '<label for="g_start_date">'+(isZH()?"開始日期與時間":"Start Date & Time")+'</label>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+            '<input id="g_start_date" type="date" value="'+esc(sStartDate)+'" style="flex:1.4">'+
+            '<input id="g_start_time" type="time" value="'+esc(sStartTime)+'" style="flex:1" title="'+(isZH()?"開始時間 (選填)":"Start Time (optional)")+'">'+
+          '</div>'+
+        '</div>'+
+        '<div class="field">'+
+          '<label for="g_end_date">'+(isZH()?"結束日期與時間":"End Date & Time")+' <span class="opt">'+optL+'</span></label>'+
+          '<div style="display:flex;gap:8px;align-items:center">'+
+            '<input id="g_end_date" type="date" value="'+esc(sEndDate)+'" style="flex:1.4">'+
+            '<input id="g_end_time" type="time" value="'+esc(sEndTime)+'" style="flex:1" title="'+(isZH()?"結束時間 (選填)":"End Time (optional)")+'">'+
+          '</div>'+
+        '</div>'+
+      '</div>';
+    }
 
     // Google Places Search Trigger (ONLY rendered if settings.googlePlacesConfigured is true)
     var isPlacesReady = Boolean(settings.googlePlacesConfigured || (typeof localStorage !== "undefined" && localStorage.getItem("travel:places_configured") === "1"));
@@ -2111,22 +2341,7 @@
       field(p.addrLabel,"g_addr","text",s.address,p.addrPh,optL,"g_addr_lbl")+
       placesSearchHtml+
       field(p.noteLabel,"g_note","text",s.note,p.notePh,optL,"g_note_lbl")+
-      '<div class="two">'+
-        '<div class="field">'+
-          '<label for="g_start_date">'+(isZH()?"開始日期與時間":"Start Date & Time")+'</label>'+
-          '<div style="display:flex;gap:8px;align-items:center">'+
-            '<input id="g_start_date" type="date" value="'+esc(sStartDate)+'" style="flex:1.4">'+
-            '<input id="g_start_time" type="time" value="'+esc(sStartTime)+'" style="flex:1" title="'+(isZH()?"開始時間 (選填)":"Start Time (optional)")+'">'+
-          '</div>'+
-        '</div>'+
-        '<div class="field">'+
-          '<label for="g_end_date">'+(isZH()?"結束日期與時間":"End Date & Time")+' <span class="opt">'+optL+'</span></label>'+
-          '<div style="display:flex;gap:8px;align-items:center">'+
-            '<input id="g_end_date" type="date" value="'+esc(sEndDate)+'" style="flex:1.4">'+
-            '<input id="g_end_time" type="time" value="'+esc(sEndTime)+'" style="flex:1" title="'+(isZH()?"結束時間 (選填)":"End Time (optional)")+'">'+
-          '</div>'+
-        '</div>'+
-      '</div>'+
+      whenFieldsHtml+
       field(isZH()?"預訂確認代碼":"Confirmation","g_conf","text",showConf,p.confPh,optL,"g_conf_lbl")+
       fbHtml+
       '<div class="err" id="gerr"></div>'+
@@ -2137,7 +2352,7 @@
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=(tr.segments||[]).find(function(x){return x.sid===sid;});if(!s)return;
     var cc=cat(s.type);
-    var when=fmtSegRange(s.start, s.end);
+    var when=fmtSegWhen(s, tr);
     var raw=s.address||"";
     var urlM=raw.match(/https?:\/\/\S+/);
     var addrText=raw.replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
@@ -2213,13 +2428,13 @@
     }
   }
   var currentFallbackPlace = null;
-  function openSeg(tripId,sid){
+  function openSeg(tripId,sid,defaultDay){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=sid?(tr.segments||[]).find(function(x){return x.sid===sid;}):{};
     currentPlace = s ? { rating: s.rating, userRatingsTotal: s.userRatingsTotal, openNow: s.openNow, mapsUrl: s.mapsUrl, placeId: s.placeId } : null;
     currentFallbackPlace = (s && s.fallback) ? { rating: s.fallback.rating, userRatingsTotal: s.fallback.userRatingsTotal, openNow: s.fallback.openNow, mapsUrl: s.fallback.mapsUrl, placeId: s.fallback.placeId } : null;
     modal.dataset.segTrip=tripId;modal.dataset.segSid=sid||"";
-    openModal(segForm(s||{}, tr));
+    openModal(segForm(s||{}, tr, defaultDay));
     document.getElementById("cancelBtn").onclick=closeModal;
     document.getElementById("saveSeg").onclick=saveSeg;
 
@@ -2377,12 +2592,23 @@
     var tripId=modal.dataset.segTrip,sid=modal.dataset.segSid;
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var type=val("g_type"),name=val("g_name"),addr=val("g_addr"),conf=val("g_conf"),note=val("g_note");
-    var startDate=val("g_start_date"),startTime=val("g_start_time");
-    var endDate=val("g_end_date"),endTime=val("g_end_time");
-    var start=startDate?(startTime?(startDate+"T"+startTime):startDate):"";
-    var end=endDate?(endTime?(endDate+"T"+endTime):endDate):"";
-    if(!endDate&&endTime&&startDate){
-      end=startDate+"T"+endTime;
+    var undecided=isUndecided(tr);
+    var start="", end="", segDay=null, segEndDay=null, startTime=val("g_start_time"), endTime=val("g_end_time");
+    if(undecided){
+      segDay=Math.max(1, parseInt(val("g_start_day"),10)||1);
+      var rawEndDay=parseInt(val("g_end_day"),10);
+      segEndDay=(rawEndDay && rawEndDay>=segDay) ? rawEndDay : null;
+    }else{
+      var startDate=val("g_start_date");
+      var endDate=val("g_end_date");
+      start=startDate?(startTime?(startDate+"T"+startTime):startDate):"";
+      end=endDate?(endTime?(endDate+"T"+endTime):endDate):"";
+      if(!endDate&&endTime&&startDate){
+        end=startDate+"T"+endTime;
+      }
+      if(startDate && isDateISO(tr.start)){
+        segDay=Math.max(1, dayDiff(tr.start, startDate)+1);
+      }
     }
     var fbName=val("g_fb_name"),fbAddr=val("g_fb_addr"),fbNote=val("g_fb_note");
     var err=document.getElementById("gerr");err.textContent="";
@@ -2398,6 +2624,10 @@
       end: end,
       source: "manual"
     };
+    if(segDay) segData.day = segDay;
+    if(segEndDay) segData.endDay = segEndDay;
+    if(startTime) segData.startTime = startTime;
+    if(endTime) segData.endTime = endTime;
     if(fbName){
       segData.fallback = {
         name: fbName,
@@ -2429,6 +2659,9 @@
         segData.conf = conf || s.conf;
         Object.assign(s, segData);
         if(!fbName) delete s.fallback;
+        if(!segEndDay) delete s.endDay;
+        if(!startTime) delete s.startTime;
+        if(!endTime) delete s.endTime;
       }
     } else {
       segData.sid = uid();
@@ -2436,7 +2669,10 @@
       segData.conf = conf || ("man:" + uid());
       tr.segments.push(segData);
     }
-    tr.segments.sort(function(a,b){return(a.start||"")<(b.start||"")?-1:1;});
+    if(undecided && (segEndDay || segDay)){
+      tr.days = Math.max(tripDays(tr), segEndDay || segDay);
+    }
+    tr.segments.sort(segCmp);
     await persistTrip(tr,"update");closeModal();render();toast(sid?(isZH()?"細項已更新":"Plan updated"):(isZH()?"細項已新增":"Plan added"));
   }
   async function delSeg(tripId,sid){
@@ -2455,13 +2691,36 @@
   }
 
   /* ---- trip form ---- */
-  function tripForm(t){t=t||{};
+  function tripForm(t, forceDraft){t=t||{};
     var fromVal=t.id?t.from:(t.from||home);
     var optL=isZH()?"(選填)":"(optional)";
+    var startAsDraft=t.id?isUndecided(t):Boolean(forceDraft);
+    var initDays=t.id?tripDays(t):3;
+    var sliderVal=Math.min(30,Math.max(1,initDays));
     return '<h3>'+(t.id?(isZH()?"編輯旅程":"Edit trip"):(isZH()?"新增旅程":"Add a trip"))+'</h3>'+
+    '<div class="auth-tabs" id="tripDateModeTabs" role="tablist" style="margin-bottom:16px">'+
+      '<button type="button" class="auth-tab'+(startAsDraft?'':' active')+'" data-dmode="dated">📅 '+(isZH()?"已定出發日期":"Fixed Dates")+'</button>'+
+      '<button type="button" class="auth-tab'+(startAsDraft?' active':'')+'" data-dmode="draft">🗓️ '+(isZH()?"時間未定 · 先排天數":"Undecided · Plan by Days")+'</button>'+
+    '</div>'+
+    '<input type="hidden" id="f_undecided" value="'+(startAsDraft?'1':'0')+'">'+
     '<div class="two">'+field(isZH()?"出發地 (From)":"From","f_from","text",fromVal,isZH()?"例如：台北 / TPE":"Porto / OPO")+field(isZH()?"目的地 (To)":"To","f_to","text",t.to,isZH()?"例如：東京 / NRT":"Funchal / FNC")+'</div>'+
-    '<div class="two">'+field(isZH()?"出發日期":"Departure","f_start","date",t.start,"")+field(isZH()?"回程日期":"Return","f_end","date",t.end,"")+'</div>'+
-    field(isZH()?"旅程標題":"Label","f_label","text",t.label,isZH()?"例如：夏日東京放鬆遊":"Build Days - Madeira",optL)+
+    '<div id="f_dated_box" style="'+(startAsDraft?'display:none;':'')+'">'+
+      '<div class="two">'+field(isZH()?"出發日期":"Departure","f_start","date",t.start,"")+field(isZH()?"回程日期":"Return","f_end","date",t.end,"")+'</div>'+
+    '</div>'+
+    '<div id="f_draft_box" style="'+(startAsDraft?'':'display:none;')+'margin-bottom:18px">'+
+      '<div class="field" style="margin-bottom:12px">'+
+        '<label>'+(isZH()?"預計行程天數":"Planned Duration (Days)")+'</label>'+
+        '<div class="days-slider-box">'+
+          '<div class="days-slider-row">'+
+            '<input type="range" id="f_days_slider" min="1" max="30" value="'+sliderVal+'">'+
+            '<input type="number" id="f_days" class="days-num-input" min="1" max="90" value="'+initDays+'">'+
+          '</div>'+
+          '<div class="days-readout"><span id="f_days_readout">'+fmtNightsLabel(initDays)+'</span><span style="color:var(--muted);font-weight:500">'+(isZH()?"確定出發日再一鍵換算日曆":"Lock departure date anytime")+'</span></div>'+
+        '</div>'+
+      '</div>'+
+      field(isZH()?"版本標籤 (例如：2天精華版 / 3天深度版)":"Version Tag (e.g. 2-Day Express / 3-Day Chill)","f_version","text",t.versionTag||"",isZH()?"例如：3天版 / 親子版 / Plan A":"e.g. 2-Day Version / Plan B",optL)+
+    '</div>'+
+    field(isZH()?"旅程標題":"Label","f_label","text",t.label,isZH()?"例如：沖繩快閃版本":"Okinawa Draft",optL)+
     field(isZH()?"目的地時區 (Destination Timezone)":"Destination Timezone","f_tz","text",t.timezone||"",isZH()?"例如：Asia/Tokyo（留空則自動解析）":"e.g. Asia/Tokyo (blank = auto-detect)",optL)+
     '<div class="field"><label>'+(isZH()?"備註說明":"Notes")+' <span class="opt">'+optL+'</span></label><textarea id="f_notes" placeholder="'+(isZH()?"落地簽、飯店已預付、攜帶轉接頭...":"Visa on arrival, hotel prepaid, bring adapter...")+'">'+esc(t.notes||"")+'</textarea></div>'+
     '<div class="err" id="ferr"></div>'+
@@ -2480,15 +2739,84 @@
 
   function bindModal(){
     var c=document.getElementById("cancelBtn");if(c)c.onclick=closeModal;
+    var modeTabs=document.getElementById("tripDateModeTabs");
+    var undInput=document.getElementById("f_undecided");
+    var datedBox=document.getElementById("f_dated_box");
+    var draftBox=document.getElementById("f_draft_box");
+    var dSlider=document.getElementById("f_days_slider");
+    var dNum=document.getElementById("f_days");
+    var dReadout=document.getElementById("f_days_readout");
+    var startInp=document.getElementById("f_start");
+    var endInp=document.getElementById("f_end");
+    function syncDaysUI(v){
+      var n=Math.max(1,Math.min(90,parseInt(v,10)||1));
+      if(dNum)dNum.value=n;
+      if(dSlider)dSlider.value=Math.min(30,n);
+      if(dReadout)dReadout.textContent=fmtNightsLabel(n);
+    }
+    if(dSlider)dSlider.oninput=function(){syncDaysUI(this.value);};
+    if(dNum)dNum.oninput=function(){syncDaysUI(this.value);};
+    if(modeTabs&&undInput&&datedBox&&draftBox){
+      modeTabs.onclick=function(e){
+        var b=e.target.closest("[data-dmode]");
+        if(!b)return;
+        var isDraft=b.dataset.dmode==="draft";
+        undInput.value=isDraft?"1":"0";
+        modeTabs.querySelectorAll(".auth-tab").forEach(function(x){x.classList.toggle("active",x===b);});
+        datedBox.style.display=isDraft?"none":"";
+        draftBox.style.display=isDraft?"":"none";
+        if(!isDraft&&startInp&&endInp&&startInp.value&&!endInp.value&&dNum){
+          endInp.value=addDaysISO(startInp.value,(parseInt(dNum.value,10)||1)-1);
+        }
+        if(isDraft&&startInp&&endInp&&isDateISO(startInp.value)&&isDateISO(endInp.value)&&dayDiff(startInp.value,endInp.value)>=0){
+          syncDaysUI(duration(startInp.value,endInp.value));
+        }
+      };
+    }
+    if(startInp&&endInp){
+      startInp.onchange=function(){
+        if(startInp.value&&(!endInp.value||endInp.value<startInp.value)&&dNum){
+          endInp.value=addDaysISO(startInp.value,(parseInt(dNum.value,10)||1)-1);
+        }
+      };
+    }
     var st=document.getElementById("saveTrip");
     if(st)st.onclick=async function(){
       var from=val("f_from"),to=val("f_to"),s=val("f_start"),e=val("f_end"),label=val("f_label"),tz=val("f_tz"),notes=val("f_notes"),err=document.getElementById("ferr");err.textContent="";
+      var undecided=(val("f_undecided")==="1");
+      var daysVal=Math.max(1,parseInt(val("f_days"),10)||1);
+      var verTag=val("f_version");
       if(!from||!to){err.textContent=isZH()?"請填寫出發地與目的地。":"Add both a from and a to.";return;}
-      if(!s||!e){err.textContent=isZH()?"請選擇出發與回程日期。":"Pick departure and return dates.";return;}
-      if(dayDiff(s,e)<0){err.textContent=isZH()?"回程日期不能早於出發日期。":"Return is before departure.";return;}
+      if(!undecided){
+        if(!s||!e){err.textContent=isZH()?"請選擇出發與回程日期，或切換為「時間未定」。":"Pick departure and return dates, or switch to Undecided.";return;}
+        if(dayDiff(s,e)<0){err.textContent=isZH()?"回程日期不能早於出發日期。":"Return is before departure.";return;}
+      }
       var id=modal.dataset.editId;
-      if(id){var t=trips.find(function(x){return x.id===id;});Object.assign(t,{from:from,to:to,start:s,end:e,label:label,timezone:tz,notes:notes});await persistTrip(t,"update");}
-      else{var nt={id:uid(),from:from,to:to,start:s,end:e,label:label,timezone:tz,notes:notes,segments:[]};trips.push(nt);await persistTrip(nt,"create");}
+      var savedTrip=null;
+      if(id){
+        var t=trips.find(function(x){return x.id===id;});
+        var wasUndecided=isUndecided(t);
+        t.from=from;t.to=to;t.label=label;t.timezone=tz;t.notes=notes;t.versionTag=verTag;
+        if(undecided){
+          if(!wasUndecided)convertTripToUndecided(t,daysVal);
+          else{t.start="";t.end="";t.dateUndecided=true;t.days=daysVal;t.updatedAt=Date.now();}
+        }else{
+          if(wasUndecided)applyStartDateToTrip(t,s,e);
+          else{t.start=s;t.end=e;t.dateUndecided=false;t.days=duration(s,e);t.updatedAt=Date.now();}
+        }
+        savedTrip=t;
+        await persistTrip(t,"update");
+      }else{
+        var nt={id:uid(),from:from,to:to,start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?daysVal:duration(s,e),versionTag:verTag,label:label,timezone:tz,notes:notes,segments:[],updatedAt:Date.now()};
+        trips.push(nt);
+        savedTrip=nt;
+        await persistTrip(nt,"create");
+      }
+      if(savedTrip){
+        tab=isUndecided(savedTrip)?"drafts":(isUpcoming(savedTrip)?"upcoming":"past");
+        setActiveTab();
+        openSet[savedTrip.id]=true;
+      }
       closeModal();render();toast(id?(isZH()?"旅程已更新":"Trip updated"):(isZH()?"旅程已新增":"Trip added"));
     };
     var sw=document.getElementById("saveWish");
@@ -2500,9 +2828,132 @@
     };
   }
 
+  function openSetDatesModal(id){
+    var tr=trips.find(function(x){return x.id===id;});if(!tr)return;
+    var days=tripDays(tr);
+    var segCount=(tr.segments||[]).length;
+    var defStart=todayISO();
+    var defEnd=addDaysISO(defStart,days-1);
+    openModal('<h3>📅 '+(isZH()?"決定出發日期":"Set Departure Date")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:14px;font-size:14px;color:var(--ink)">'+
+        '<b>'+esc(tr.label||codeify(tr.to))+'</b> · '+fmtNightsLabel(days)+
+        (segCount?(isZH()?('（將自動把 '+segCount+' 項行程細項換算至對應日期）'):(' ('+segCount+' plan'+(segCount===1?'':'s')+' will automatically map to calendar dates)')):'')+
+      '</div>'+
+      '<div class="two">'+
+        field(isZH()?"出發日期":"Departure Date","sd_start","date",defStart,"")+
+        field(isZH()?"回程日期":"Return Date","sd_end","date",defEnd,"")+
+      '</div>'+
+      '<div class="hint" id="sd_preview" style="margin-top:-6px;color:var(--cobalt);font-weight:600"></div>'+
+      '<div class="err" id="sd_err"></div>'+
+      '<div class="modal-actions"><button class="btn" id="sd_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="sd_apply">'+(isZH()?"確認排定出發日期":"Confirm &amp; Schedule Trip")+'</button></div>');
+    var sEl=document.getElementById("sd_start"),eEl=document.getElementById("sd_end"),pvEl=document.getElementById("sd_preview"),errEl=document.getElementById("sd_err");
+    function updatePrev(){
+      if(!sEl.value||!isDateISO(sEl.value)){pvEl.textContent="";return;}
+      var endVal=eEl.value&&isDateISO(eEl.value)&&eEl.value>=sEl.value?eEl.value:addDaysISO(sEl.value,days-1);
+      pvEl.textContent=isZH()
+        ?("預計行程區間："+fmtRange(sEl.value,endVal)+"（共 "+duration(sEl.value,endVal)+" 天）")
+        :("Scheduled range: "+fmtRange(sEl.value,endVal)+" ("+duration(sEl.value,endVal)+" days)");
+    }
+    sEl.oninput=function(){if(isDateISO(sEl.value)){eEl.value=addDaysISO(sEl.value,days-1);}updatePrev();};
+    eEl.oninput=updatePrev;
+    updatePrev();
+    document.getElementById("sd_cancel").onclick=closeModal;
+    document.getElementById("sd_apply").onclick=async function(){
+      errEl.textContent="";
+      var sv=sEl.value.trim(),ev=eEl.value.trim();
+      if(!isDateISO(sv)){errEl.textContent=isZH()?"請選擇有效的出發日期。":"Please select a valid departure date.";return;}
+      if(ev&&(!isDateISO(ev)||ev<sv)){errEl.textContent=isZH()?"回程日期不能早於出發日期。":"Return date cannot be before departure.";return;}
+      applyStartDateToTrip(tr,sv,ev);
+      await persistTrip(tr,"update");
+      tab=isUpcoming(tr)?"upcoming":"past";
+      setActiveTab();
+      openSet[tr.id]=true;
+      closeModal();render();
+      var node=document.querySelector('.trip[data-id="'+tr.id+'"]');
+      if(node)node.scrollIntoView({behavior:"smooth",block:"start"});
+      toast(isZH()?"✓ 已排定出發日期並換算所有細項！":"✓ Dates locked and itinerary mapped!");
+    };
+  }
+
+  function openCloneVersionModal(id){
+    var tr=trips.find(function(x){return x.id===id;});if(!tr)return;
+    var curDays=tripDays(tr);
+    var sugDays=curDays===2?3:(curDays===3?2:curDays+1);
+    var sugVer=isZH()?(sugDays+"天版"):(sugDays+"-Day Version");
+    var baseLabel=tr.label||codeify(tr.to);
+    openModal('<h3>📋 '+(isZH()?"複製為新天數版本":"Clone as Another Version")+'</h3>'+
+      '<div class="hint" style="margin-top:0;margin-bottom:14px;font-size:13.5px">'+(isZH()?"快速從現有行程建立「2 天版」或「3 天版」等不同天數方案並保留所有細項，互相比較不互相覆蓋。":"Create a parallel 2-day or 3-day draft version from this trip with all existing plans preserved.")+'</div>'+
+      field(isZH()?"新版本標題":"New Version Label","cl_label","text",baseLabel,"")+
+      '<div class="field">'+
+        '<label>'+(isZH()?"新版本行程天數":"New Version Duration (Days)")+'</label>'+
+        '<div class="days-slider-box">'+
+          '<div class="days-slider-row">'+
+            '<input type="range" id="cl_slider" min="1" max="30" value="'+Math.min(30,sugDays)+'">'+
+            '<input type="number" id="cl_days" class="days-num-input" min="1" max="90" value="'+sugDays+'">'+
+          '</div>'+
+          '<div class="days-readout"><span id="cl_readout">'+fmtNightsLabel(sugDays)+'</span><span style="color:var(--muted);font-weight:500">'+(isZH()?("原版本 "+curDays+" 天"):("Source: "+curDays+" days"))+'</span></div>'+
+        '</div>'+
+      '</div>'+
+      field(isZH()?"版本標籤":"Version Tag","cl_ver","text",sugVer,isZH()?"例如：3天深度版":"e.g. 3-Day Version")+
+      '<div class="hint" id="cl_warn" style="color:var(--amber);display:none"></div>'+
+      '<div class="modal-actions"><button class="btn" id="cl_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="cl_save">'+(isZH()?"建立新版本":"Create Version")+'</button></div>');
+    var sl=document.getElementById("cl_slider"),dn=document.getElementById("cl_days"),ro=document.getElementById("cl_readout"),vt=document.getElementById("cl_ver"),wr=document.getElementById("cl_warn");
+    function checkTrimWarn(n){
+      var overCount=(tr.segments||[]).filter(function(s){
+        var d=s.day||(s.start&&isDateISO(tr.start)&&isDateISO(s.start.slice(0,10))?dayDiff(tr.start,s.start.slice(0,10))+1:1);
+        return d>n;
+      }).length;
+      if(overCount>0){
+        wr.style.display="block";
+        wr.textContent=isZH()
+          ?("⚠️ 原行程有 "+overCount+" 項細項在第 "+n+" 天之後，複製後將自動調整至第 "+n+" 天內。")
+          :("⚠️ "+overCount+" plan(s) fall after Day "+n+" and will be clamped to Day "+n+".");
+      }else{
+        wr.style.display="none";
+      }
+    }
+    function syncCl(v){
+      var n=Math.max(1,Math.min(90,parseInt(v,10)||1));
+      dn.value=n;sl.value=Math.min(30,n);ro.textContent=fmtNightsLabel(n);
+      if(vt)vt.value=isZH()?(n+"天版"):(n+"-Day Version");
+      checkTrimWarn(n);
+    }
+    sl.oninput=function(){syncCl(this.value);};
+    dn.oninput=function(){syncCl(this.value);};
+    checkTrimWarn(sugDays);
+    document.getElementById("cl_cancel").onclick=closeModal;
+    document.getElementById("cl_save").onclick=async function(){
+      var nDays=Math.max(1,parseInt(dn.value,10)||1);
+      var newLabel=val("cl_label")||baseLabel;
+      var newVer=val("cl_ver");
+      var cloned=JSON.parse(JSON.stringify(tr));
+      cloned.id=uid();
+      delete cloned.calEventId;
+      delete cloned.shareToken;
+      cloned.label=newLabel;
+      cloned.versionTag=newVer;
+      convertTripToUndecided(cloned,nDays);
+      cloned.segments=(cloned.segments||[]).map(function(s){
+        s.sid=uid();
+        s.source="manual";
+        s.conf="man:"+uid();
+        if(s.day>nDays)s.day=nDays;
+        if(s.endDay&&s.endDay>nDays)s.endDay=nDays;
+        return s;
+      });
+      trips.push(cloned);
+      await persistTrip(cloned,"create");
+      tab="drafts";
+      setActiveTab();
+      openSet[cloned.id]=true;
+      closeModal();render();
+      toast(isZH()?("已建立「"+(newVer||nDays+"天版")+"」草稿！"):("Cloned "+nDays+"-day draft!"));
+    };
+  }
+
   /* ===================== events ===================== */
   document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){tab=b.dataset.tab;setActiveTab();render();};});
-  document.getElementById("addBtn").onclick=function(){modal.dataset.editId="";openModal(tripForm());bindModal();};
+  document.getElementById("addBtn").onclick=function(){modal.dataset.editId="";openModal(tripForm({}, tab==="drafts"));bindModal();};
 
   function changePhoto(id){
     var t=trips.find(function(x){return x.id===id;});if(!t)return;
@@ -2518,14 +2969,17 @@
     document.getElementById("p_save").onclick=async function(){t.photo=inp.value.trim();t.updatedAt=Date.now();await persistTrip(t);closeModal();render();toast(t.photo?(isZH()?"相片已更新":"Photo updated"):(isZH()?"已套用預設相片":"Using automatic photo"));};
   }
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai]");
+    var t=e.target.closest("[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
     if(!t)return;
     if(t.dataset.ai){openCopilot(t.dataset.ai);}
+    else if(t.dataset.setdates){openSetDatesModal(t.dataset.setdates);}
+    else if(t.dataset.clone){openCloneVersionModal(t.dataset.clone);}
     else if(t.dataset.del){if(confirm(isZH()?"確定要刪除這趟旅程嗎？":"Delete this trip?")){var did=t.dataset.del;trips=trips.filter(function(x){return x.id!==did;});save("trips",trips);render();toast(isZH()?"旅程已刪除":"Trip deleted");
       if(settings.workerUrl){fetch(settings.workerUrl+"/trips/delete",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:did})}).catch(function(){});}}}
     else if(t.dataset.edit){modal.dataset.editId=t.dataset.edit;openModal(tripForm(trips.find(function(x){return x.id===t.dataset.edit;})));bindModal();}
     else if(t.dataset.delw){if(confirm("Delete this watch?")){wishes=wishes.filter(function(x){return x.id!==t.dataset.delw;});save("wishes",wishes);render();toast("Watch deleted");}}
     else if(t.dataset.editw){modal.dataset.editId=t.dataset.editw;openModal(wishForm(wishes.find(function(x){return x.id===t.dataset.editw;})));bindModal();}
+    else if(t.dataset.addsegday){var adp=t.dataset.addsegday.split("|");openSeg(adp[0],null,parseInt(adp[1],10)||1);}
     else if(t.dataset.addseg){openSeg(t.dataset.addseg,null);}
     else if(t.dataset.editseg){var p=t.dataset.editseg.split("|");openSeg(p[0],p[1]);}
     else if(t.dataset.delseg){var p=t.dataset.delseg.split("|");delSeg(p[0],p[1]);}
@@ -2715,6 +3169,23 @@
         '<div class="hint">'+(isZH()?"用於計算各旅程的飛行距離以及目的地的預測氣溫。":"Used for the trip distance and destination weather on each card.")+'</div>'+
         field(isZH()?"Worker 雲端同步網址 (Worker URL)":"Worker URL","s_worker","text",settings.workerUrl,"https://travel-sync.you.workers.dev",isZH()?"(留空 = 僅保存在本機)":"(blank = local only)")+
         '<div class="hint">'+(isZH()?"設定後，旅程資料將與你的 Worker 雲端同步。留空則僅保存在此裝置本機。":"When set, trips load from your worker and new trips post to it. Blank keeps everything on this device.")+' <span class="status local" id="status" style="vertical-align:middle;margin-left:4px"><span class="dot"></span>Local</span></div>'+
+        (settings.workerUrl ? (
+          '<div class="pk-box" id="pkSettingsBox">'+
+            '<div class="pk-head">'+
+              '<div>'+
+                '<div style="font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:7px">'+lucideIcon('fingerprint', 17)+' <span>'+(isZH()?"Passkey 通行金鑰":"Passkeys")+'</span></div>'+
+                '<div class="hint" style="margin:3px 0 0">'+(isZH()?"使用 Face ID、Touch ID 或安全金鑰無密碼安全登入。":"Sign in securely without a password using Face ID, Touch ID, or a security key.")+'</div>'+
+              '</div>'+
+              '<button class="btn solid" id="pkCreateBtn" type="button" style="padding:8px 15px;font-size:14px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增 Passkey":"Create passkey")+'</span></button>'+
+            '</div>'+
+            '<div id="pkUnsupportedHint" class="hint" style="display:none;color:var(--amber);margin-top:4px">'+(isZH()?"此瀏覽器或連線環境不支援平台 Passkey（需 HTTPS 安全連線）。":"Passkeys require a supported browser over HTTPS.")+'</div>'+
+            '<div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">'+
+              '<input id="s_pk_displayname" type="text" placeholder="'+(isZH()?"帳號顯示名稱 (Display Name)":"Account display name")+'" value="'+esc((currentUser&&(currentUser.displayName||currentUser.email))||"")+'" style="flex:1;padding:9px 12px;font-size:14px">'+
+              '<button class="btn" id="pkSaveProfileBtn" type="button" style="white-space:nowrap;padding:8px 14px;font-size:13.5px">'+(isZH()?"更新顯示名稱":"Update Name")+'</button>'+
+            '</div>'+
+            '<div id="pkList"><div class="hint" style="margin-top:8px">'+(isZH()?"載入 Passkey 清單中…":"Loading passkeys…")+'</div></div>'+
+          '</div>'
+        ) : '')+
         '<div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">'+
           '<button class="btn" id="logoutBtn" type="button">'+(isZH()?"在此裝置登出":"Log out on this device")+'</button>'+
           '<div class="hint" style="margin-top:8px">'+(isZH()?"結束此裝置的工作階段——下次開啟時需重新登入。在公共或借用裝置上特別實用。":"Ends your session here — you’ll sign in again next time. Handy on a shared or borrowed device.")+'</div>'+
@@ -2992,6 +3463,9 @@
     document.getElementById("dlJson").onclick=function(){var b=new Blob([JSON.stringify({version:2,home:home,trips:trips,wishes:wishes},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="travel.json";document.body.appendChild(a);a.click();document.body.removeChild(a);toast("Downloaded");};
     document.getElementById("clearBtn").onclick=async function(){if(!confirm(isZH()?"確定要清除此裝置上的所有旅程、細項與追蹤資料嗎？":"Delete all trips, plans and watches on this device?"))return;trips=[];wishes=[];openSet={};await save("trips",trips);await save("wishes",wishes);closeModal();render();toast(isZH()?"資料已清除":"Cleared");};
     document.getElementById("logoutBtn").onclick=doLogout;
+    if(settings.workerUrl){
+      initPasskeyManagement();
+    }
     // Base URL of your worker (the app's own origin when served from it).
     function apiBase(){return settings.workerUrl||location.origin;}
     // --- Connect Google: save an OAuth client pair to the worker, then walk the consent screen.
@@ -3856,9 +4330,355 @@
   };
   function doImport(raw){var err=document.getElementById("imperr");if(err)err.textContent="";var data;try{data=JSON.parse(raw);}catch(e){if(err)err.textContent=isZH()?"無效的 JSON 格式。":"Not valid JSON.";return;}
     var inT=Array.isArray(data)?data:(data.trips||[]);var have={};trips.forEach(function(t){have[tripSig(t)]=1;});
-    inT.forEach(function(t){if(!t)return;var nt={id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:norm(t.start||t.startDate||t.arrival),end:norm(t.end||t.endDate||t.departure),label:t.label||t.title||t.name||"",notes:t.notes||"",segments:t.segments||[]};if(!nt.start||!nt.end)return;if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
+    inT.forEach(function(t){if(!t)return;var s=norm(t.start||t.startDate||t.arrival),e=norm(t.end||t.endDate||t.departure);var undecided=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));var dCount=parseInt(t.days,10)||0;if(undecided&&!(dCount>=1))return;var nt={id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?dCount:duration(s,e),versionTag:t.versionTag||"",label:t.label||t.title||t.name||"",notes:t.notes||"",timezone:t.timezone||"",segments:t.segments||[],updatedAt:t.updatedAt||Date.now()};if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
     if(!Array.isArray(data)&&data.wishes)data.wishes.forEach(function(w){if(w)wishes.push({id:uid(),from:w.from||"",dest:w.dest||"",days:w.days||"",month:w.month||"",budget:w.budget||"",note:w.note||""});});
     ensureIds();save("trips",trips);save("wishes",wishes);}
+
+  /* ===================== WebAuthn / Passkey Helpers ===================== */
+  function isValidBase64Url(value){
+    return typeof value === "string" && value.length > 0 && value.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(value);
+  }
+  function pkB64UrlToBuf(str){
+    var s = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+    while(s.length % 4) s += "=";
+    var bin = atob(s);
+    var arr = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr.buffer;
+  }
+  function pkBufToB64Url(buf){
+    var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    var bin = "";
+    for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function getPasskeyCapabilities(){
+    if(!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials){
+      return { supported: false, passkeyPlatformAuthenticator: false, conditionalGet: false };
+    }
+    if(typeof PublicKeyCredential.getClientCapabilities === "function"){
+      try{
+        var caps = await PublicKeyCredential.getClientCapabilities();
+        return {
+          supported: true,
+          passkeyPlatformAuthenticator: Boolean(caps.passkeyPlatformAuthenticator),
+          conditionalGet: Boolean(caps.conditionalGet)
+        };
+      }catch(e){}
+    }
+    var plat = false, cond = false;
+    try{
+      if(typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function"){
+        plat = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      }
+      if(typeof PublicKeyCredential.isConditionalMediationAvailable === "function"){
+        cond = await PublicKeyCredential.isConditionalMediationAvailable();
+      }
+    }catch(e){}
+    return { supported: true, passkeyPlatformAuthenticator: Boolean(plat), conditionalGet: Boolean(cond) };
+  }
+  function parseCreationOptions(json){
+    if(window.PublicKeyCredential && typeof PublicKeyCredential.parseCreationOptionsFromJSON === "function"){
+      return PublicKeyCredential.parseCreationOptionsFromJSON(json);
+    }
+    var out = Object.assign({}, json);
+    out.challenge = pkB64UrlToBuf(json.challenge);
+    if(json.user && json.user.id) out.user = Object.assign({}, json.user, { id: pkB64UrlToBuf(json.user.id) });
+    if(Array.isArray(json.excludeCredentials)){
+      out.excludeCredentials = json.excludeCredentials.map(function(c){
+        return Object.assign({}, c, { id: pkB64UrlToBuf(c.id) });
+      });
+    }
+    return out;
+  }
+  function parseRequestOptions(json){
+    if(window.PublicKeyCredential && typeof PublicKeyCredential.parseRequestOptionsFromJSON === "function"){
+      return PublicKeyCredential.parseRequestOptionsFromJSON(json);
+    }
+    var out = Object.assign({}, json);
+    out.challenge = pkB64UrlToBuf(json.challenge);
+    if(Array.isArray(json.allowCredentials)){
+      out.allowCredentials = json.allowCredentials.map(function(c){
+        return Object.assign({}, c, { id: pkB64UrlToBuf(c.id) });
+      });
+    }
+    return out;
+  }
+  function credentialToJSON(cred){
+    if(cred && typeof cred.toJSON === "function"){
+      return cred.toJSON();
+    }
+    var resp = cred.response || {};
+    var outResp = {
+      clientDataJSON: pkBufToB64Url(resp.clientDataJSON)
+    };
+    if(resp.attestationObject) outResp.attestationObject = pkBufToB64Url(resp.attestationObject);
+    if(resp.authenticatorData) outResp.authenticatorData = pkBufToB64Url(resp.authenticatorData);
+    if(resp.signature) outResp.signature = pkBufToB64Url(resp.signature);
+    if(resp.userHandle) outResp.userHandle = pkBufToB64Url(resp.userHandle);
+    if(typeof resp.getTransports === "function") outResp.transports = resp.getTransports();
+    return {
+      id: cred.id,
+      rawId: pkBufToB64Url(cred.rawId),
+      type: cred.type,
+      authenticatorAttachment: cred.authenticatorAttachment || null,
+      response: outResp
+    };
+  }
+  async function signalUnknownPasskey(rpId, credentialId){
+    if(!window.PublicKeyCredential || !PublicKeyCredential.signalUnknownCredential) return;
+    if(!rpId || !isValidBase64Url(credentialId)) return;
+    try{
+      await PublicKeyCredential.signalUnknownCredential({ rpId: rpId, credentialId: credentialId });
+    }catch(e){
+      console.warn("signalUnknownCredential warning:", e);
+    }
+  }
+  async function syncAcceptedPasskeys(rpId, userId, credentialsList){
+    if(!window.PublicKeyCredential || !PublicKeyCredential.signalAllAcceptedCredentials) return;
+    var credentialIds = (credentialsList || []).map(function(c){ return c.id; });
+    if(!rpId || !isValidBase64Url(userId) || !credentialIds.every(isValidBase64Url)){
+      console.warn("signalAllAcceptedCredentials skipped: valid server rpId and unpadded Base64URL IDs required.");
+      return;
+    }
+    try{
+      await PublicKeyCredential.signalAllAcceptedCredentials({
+        rpId: rpId,
+        userId: userId,
+        allAcceptedCredentialIds: credentialIds
+      });
+    }catch(e){
+      console.warn("signalAllAcceptedCredentials sync warning:", e);
+    }
+  }
+  async function syncPasskeyUserDetails(rpId, userId, name, displayName){
+    if(!window.PublicKeyCredential || !PublicKeyCredential.signalCurrentUserDetails) return;
+    if(!rpId || !isValidBase64Url(userId)){
+      console.warn("signalCurrentUserDetails skipped: valid server rpId and unpadded Base64URL userId required.");
+      return;
+    }
+    try{
+      await PublicKeyCredential.signalCurrentUserDetails({
+        rpId: rpId,
+        userId: userId,
+        name: name,
+        displayName: displayName
+      });
+    }catch(e){
+      console.warn("signalCurrentUserDetails sync warning:", e);
+    }
+  }
+
+  async function initPasskeyManagement(){
+    var base = settings.workerUrl || location.origin;
+    var createBtn = document.getElementById("pkCreateBtn");
+    var unsupportedHint = document.getElementById("pkUnsupportedHint");
+    var listEl = document.getElementById("pkList");
+    var saveProfBtn = document.getElementById("pkSaveProfileBtn");
+    var dispInp = document.getElementById("s_pk_displayname");
+
+    var caps = await getPasskeyCapabilities();
+    if(createBtn){
+      if(!caps.supported || !caps.passkeyPlatformAuthenticator){
+        createBtn.disabled = true;
+        createBtn.style.display = "none";
+        if(unsupportedHint) unsupportedHint.style.display = "";
+      }
+    }
+
+    function fmtPkDate(ts){
+      if(!ts) return "";
+      try{ return new Date(ts).toLocaleDateString(isZH() ? "zh-TW" : "en-US", { year: "numeric", month: "short", day: "numeric" }); }
+      catch(e){ return ""; }
+    }
+
+    function renderPasskeyList(data){
+      if(!listEl) return;
+      var creds = (data && data.credentials) || [];
+      if(dispInp && data && data.displayName && !dispInp.value) dispInp.value = data.displayName;
+      if(!creds.length){
+        listEl.innerHTML = '<div class="hint" style="margin-top:8px;padding:12px;background:var(--soft);border:1px dashed var(--line);border-radius:10px;text-align:center">' +
+          (isZH() ? "尚未建立任何 Passkey。點擊右上角「新增 Passkey」即可啟用生物辨識或硬體金鑰快速登入。" : "No passkeys found. Click \"Create passkey\" above to enable passwordless sign-in.") +
+        '</div>';
+        return;
+      }
+      listEl.innerHTML = '<div class="pk-list">' + creds.map(function(c){
+        var syncTag = c.credentialBackedUp
+          ? '<span class="c-badge live" style="font-size:11px;padding:2px 8px">' + (isZH() ? "已同步" : "Synced") + '</span>'
+          : '<span class="c-badge done" style="font-size:11px;padding:2px 8px">' + (isZH() ? "本機裝置" : "Device") + '</span>';
+        var regStr = fmtPkDate(c.registeredAt);
+        var usedStr = c.lastUsedAt ? fmtPkDate(c.lastUsedAt) : (isZH() ? "尚未使用" : "Never used");
+        var iconHtml = c.providerIcon
+          ? '<img src="' + esc(c.providerIcon) + '" alt="" width="20" height="20" style="border-radius:4px">'
+          : lucideIcon('fingerprint', 18);
+        return '<div class="pk-row" data-pk-id="' + esc(c.id) + '">' +
+          '<div class="pk-info">' +
+            '<div class="pk-icon">' + iconHtml + '</div>' +
+            '<div class="pk-meta">' +
+              '<div class="pk-name"><span>' + esc(c.name || "Passkey") + '</span>' + syncTag + '</div>' +
+              '<div class="pk-dates">' +
+                (isZH() ? ("建立：" + regStr + " · 最近使用：" + usedStr) : ("Added " + regStr + " · Last used: " + usedStr)) +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pk-acts">' +
+            '<button type="button" class="mini" data-pk-rename="' + esc(c.id) + '">' + (isZH() ? "重新命名" : "Rename") + '</button>' +
+            '<button type="button" class="mini del" data-pk-del="' + esc(c.id) + '">' + (isZH() ? "刪除" : "Delete") + '</button>' +
+          '</div>' +
+        '</div>';
+      }).join("") + '</div>';
+
+      listEl.querySelectorAll("[data-pk-rename]").forEach(function(btn){
+        btn.onclick = async function(){
+          var cid = btn.dataset.pkRename;
+          var cur = creds.find(function(x){ return x.id === cid; });
+          var nextName = prompt(isZH() ? "輸入新的 Passkey 名稱：" : "Enter new passkey name:", (cur && cur.name) || "");
+          if(!nextName || !nextName.trim()) return;
+          try{
+            var r = await fetch(base + "/auth/passkeys/" + encodeURIComponent(cid), {
+              method: "PUT",
+              headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+              body: JSON.stringify({ name: nextName.trim() })
+            });
+            if(r.ok){
+              toast(isZH() ? "Passkey 名稱已更新" : "Passkey renamed");
+              await loadPasskeysList(false);
+            } else {
+              var errD = await r.json().catch(function(){ return {}; });
+              toast(errD.error || (isZH() ? "更新失敗" : "Rename failed"));
+            }
+          }catch(e){ toast(isZH() ? "網路連線失敗" : "Network error"); }
+        };
+      });
+
+      listEl.querySelectorAll("[data-pk-del]").forEach(function(btn){
+        btn.onclick = async function(){
+          var cid = btn.dataset.pkDel;
+          if(!confirm(isZH() ? "確定要移除此 Passkey 嗎？移除後將無法再用它登入此帳號。" : "Delete this passkey?")) return;
+          try{
+            var r = await fetch(base + "/auth/passkeys/" + encodeURIComponent(cid), {
+              method: "DELETE",
+              headers: authHeaders()
+            });
+            var d = await r.json().catch(function(){ return {}; });
+            if(r.ok){
+              toast(isZH() ? "Passkey 已移除" : "Passkey deleted");
+              var updatedData = await loadPasskeysList(false);
+              if(updatedData){
+                await syncAcceptedPasskeys(updatedData.rpId, updatedData.userId, updatedData.credentials);
+              }
+            } else {
+              toast(d.error || (isZH() ? "刪除失敗" : "Delete failed"));
+            }
+          }catch(e){ toast(isZH() ? "網路連線失敗" : "Network error"); }
+        };
+      });
+    }
+
+    async function loadPasskeysList(doSync){
+      try{
+        var r = await fetch(base + "/auth/passkeys", { headers: authHeaders() });
+        if(!r.ok){
+          if(listEl) listEl.innerHTML = '<div class="hint">' + (isZH() ? "無法載入 Passkey 清單" : "Could not load passkeys") + '</div>';
+          return null;
+        }
+        var d = await r.json();
+        renderPasskeyList(d);
+        if(doSync){
+          await syncAcceptedPasskeys(d.rpId, d.userId, d.credentials);
+        }
+        return d;
+      }catch(e){
+        if(listEl) listEl.innerHTML = '<div class="hint">' + (isZH() ? "無法連線至伺服器" : "Worker unreachable") + '</div>';
+        return null;
+      }
+    }
+
+    if(saveProfBtn && dispInp){
+      saveProfBtn.onclick = async function(){
+        var dn = dispInp.value.trim();
+        if(!dn){ toast(isZH() ? "顯示名稱不可為空" : "Display name cannot be empty"); return; }
+        saveProfBtn.disabled = true;
+        try{
+          var r = await fetch(base + "/auth/passkeys/profile", {
+            method: "PUT",
+            headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+            body: JSON.stringify({ displayName: dn })
+          });
+          var d = await r.json().catch(function(){ return {}; });
+          if(r.ok){
+            var cu = getCurrentUser();
+            if(cu){ cu.displayName = d.displayName; saveCurrentUser(cu); }
+            await syncPasskeyUserDetails(d.rpId, d.userId, d.name, d.displayName);
+            toast(isZH() ? "帳號顯示名稱已更新並同步至密碼管理員 ✓" : "Display name updated ✓");
+          } else {
+            toast(d.error || (isZH() ? "更新失敗" : "Update failed"));
+          }
+        }catch(e){ toast(isZH() ? "網路連線失敗" : "Network error"); }
+        saveProfBtn.disabled = false;
+      };
+    }
+
+    if(createBtn){
+      createBtn.onclick = async function(){
+        var curCaps = await getPasskeyCapabilities();
+        if(!curCaps.supported || !curCaps.passkeyPlatformAuthenticator){
+          toast(isZH() ? "目前裝置或瀏覽器不支援 Passkey 建立" : "Passkeys are not supported on this device");
+          return;
+        }
+        createBtn.disabled = true;
+        try{
+          var optRes = await fetch(base + "/auth/passkeys/register/options", { headers: authHeaders() });
+          var optData = await optRes.json().catch(function(){ return {}; });
+          if(!optRes.ok || !optData.options){
+            toast(optData.error || (isZH() ? "無法取得 Passkey 註冊參數" : "Could not load registration options"));
+            createBtn.disabled = false;
+            return;
+          }
+          var publicKey = parseCreationOptions(optData.options);
+          var credential;
+          try{
+            credential = await navigator.credentials.create({ publicKey: publicKey });
+          }catch(err){
+            if(err.name === "InvalidStateError"){
+              toast(isZH() ? "此裝置／密碼管理員已註冊過相同 Passkey" : "A passkey already exists for this account.");
+            } else if(err.name === "SecurityError"){
+              toast(isZH() ? "安全網域設定錯誤（需 HTTPS 且 RP ID 相符）" : "Configuration RP ID or Secure Context error.");
+            } else if(err.name !== "NotAllowedError" && err.name !== "AbortError"){
+              toast(err.message || (isZH() ? "Passkey 建立失敗" : "Passkey creation failed"));
+            }
+            createBtn.disabled = false;
+            return;
+          }
+
+          var encodedResponse = credentialToJSON(credential);
+          try{
+            var verifyRes = await fetch(base + "/auth/passkeys/register/verify", {
+              method: "POST",
+              headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+              body: JSON.stringify({ challengeId: optData.challengeId, credential: encodedResponse })
+            });
+            if(!verifyRes.ok){
+              var vErr = await verifyRes.json().catch(function(){ return {}; });
+              await signalUnknownPasskey(publicKey.rp && publicKey.rp.id, encodedResponse.id);
+              toast(vErr.error || (isZH() ? "Passkey 伺服器驗證失敗" : "Server verification failed"));
+            } else {
+              toast(isZH() ? "✓ Passkey 已成功建立並綁定帳號！" : "✓ Passkey created!");
+              await loadPasskeysList(true);
+            }
+          }catch(serverErr){
+            await signalUnknownPasskey(publicKey.rp && publicKey.rp.id, encodedResponse.id);
+            toast(isZH() ? "伺服器驗證連線異常" : "Server verification network failure");
+          }
+        }catch(e){
+          toast(isZH() ? "建立 Passkey 時發生錯誤" : "Error creating passkey");
+        }
+        createBtn.disabled = false;
+      };
+    }
+
+    await loadPasskeysList(true);
+  }
 
   /* ===================== worker sync (preserved) ===================== */
   /* ===================== login (password gate, synced mode) ===================== */
@@ -3959,10 +4779,16 @@
               '<button class="auth-tab" id="tabOtp">'+(isZH()?"信箱驗證碼 (OTP)":"Email OTP")+'</button>'+
             '</div>'+
             '<div id="authPwForm">'+
-              '<input id="authEmail" type="email" placeholder="'+(isZH()?"電子信箱":"Email")+'" autocomplete="email" inputmode="email">'+
-              '<input id="authInput" type="password" placeholder="'+(isZH()?"密碼":"Password")+'" autocomplete="current-password" style="margin-top:10px">'+
+              '<label class="auth-field-lbl" for="authEmail">'+(isZH()?"電子信箱":"Email")+'</label>'+
+              '<input id="authEmail" type="email" placeholder="'+(isZH()?"you@example.com":"you@example.com")+'" autocomplete="username webauthn" inputmode="email" aria-describedby="signinPasskeyDesc" autofocus>'+
+              '<label class="auth-field-lbl" for="authInput">'+(isZH()?"密碼":"Password")+'</label>'+
+              '<input id="authInput" type="password" placeholder="'+(isZH()?"輸入密碼":"Password")+'" autocomplete="current-password">'+
               '<div class="auth-err" id="authErr"></div>'+
               '<button class="btn solid" id="authBtn">'+(isZH()?"登入":"Sign in")+'</button>'+
+              '<div id="passkeyLoginWrap" style="display:none">'+
+                '<div class="pk-divider"><span id="signinPasskeyDesc">'+(isZH()?"或使用免密碼驗證":"or passwordless")+'</span></div>'+
+                '<button class="btn" id="passkeyLoginBtn" type="button" style="display:inline-flex;align-items:center;gap:8px">'+lucideIcon('fingerprint', 17)+' <span>'+(isZH()?"使用 Passkey 快速登入":"Sign in with Passkey")+'</span></button>'+
+              '</div>'+
             '</div>'+
             '<div id="authOtpForm" style="display:none">'+
               '<div class="auth-otp-row">'+
@@ -4091,6 +4917,105 @@
 
       setTimeout(function(){email.focus();},50);
 
+      // WebAuthn Passkey Login (Conditional UI + Explicit Button)
+      var autofillAbortController = new AbortController();
+      var pkWrap = document.getElementById("passkeyLoginWrap");
+      var pkLoginBtn = document.getElementById("passkeyLoginBtn");
+
+      async function verifyPasskeyLoginResponse(credential, challengeId, rpId){
+        var encoded = credentialToJSON(credential);
+        try{
+          var res = await fetch(settings.workerUrl + "/auth/passkeys/login/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ challengeId: challengeId, credential: encoded })
+          });
+          if(res.ok){
+            var d = await res.json();
+            autofillAbortController.abort();
+            authToken = d.token; saveAuth(authToken);
+            if(d.user) saveCurrentUser(d.user);
+            authScrim.classList.remove("show");
+            resolve(true);
+            return true;
+          }
+          if(res.status === 404){
+            await signalUnknownPasskey(rpId, encoded.id);
+          }
+          var errD = await res.json().catch(function(){ return {}; });
+          err.textContent = errD.error || (isZH() ? "Passkey 驗證失敗，請改用密碼或重試" : "Passkey sign-in failed");
+        }catch(serverErr){
+          err.textContent = isZH() ? "網路連線異常，請重試" : "Network error - try again";
+        }
+        return false;
+      }
+
+      async function initializeConditionalAutofill(){
+        var caps = await getPasskeyCapabilities();
+        if(pkWrap && caps.supported){
+          pkWrap.style.display = "";
+        }
+        if(!caps.supported || caps.conditionalGet !== true) return;
+        try{
+          var optRes = await fetch(settings.workerUrl + "/auth/passkeys/login/options");
+          if(!optRes.ok) return;
+          var optData = await optRes.json().catch(function(){ return {}; });
+          if(!optData || !optData.options) return;
+          var publicKey = parseRequestOptions(optData.options);
+          var cred = await navigator.credentials.get({
+            publicKey: publicKey,
+            signal: autofillAbortController.signal,
+            mediation: "conditional"
+          });
+          if(cred){
+            await verifyPasskeyLoginResponse(cred, optData.challengeId, publicKey.rpId);
+          }
+        }catch(pkErr){
+          if(pkErr && (pkErr.name === "NotAllowedError" || pkErr.name === "AbortError")) return;
+          console.warn("Conditional passkey autofill warning:", pkErr);
+        }
+      }
+
+      if(pkLoginBtn){
+        pkLoginBtn.onclick = async function(){
+          autofillAbortController.abort();
+          autofillAbortController = new AbortController();
+          pkLoginBtn.disabled = true;
+          err.textContent = "";
+          try{
+            var optRes = await fetch(settings.workerUrl + "/auth/passkeys/login/options");
+            var optData = await optRes.json().catch(function(){ return {}; });
+            if(!optRes.ok || !optData.options){
+              err.textContent = optData.error || (isZH() ? "無法取得 Passkey 登入參數" : "Could not get passkey options");
+              pkLoginBtn.disabled = false;
+              return;
+            }
+            var publicKey = parseRequestOptions(optData.options);
+            var cred;
+            try{
+              cred = await navigator.credentials.get({
+                publicKey: publicKey,
+                signal: autofillAbortController.signal
+              });
+            }catch(pkErr){
+              pkLoginBtn.disabled = false;
+              if(pkErr && (pkErr.name === "NotAllowedError" || pkErr.name === "AbortError")){
+                initializeConditionalAutofill();
+                return;
+              }
+              err.textContent = pkErr.message || (isZH() ? "Passkey 登入取消或失敗" : "Passkey sign-in failed");
+              initializeConditionalAutofill();
+              return;
+            }
+            await verifyPasskeyLoginResponse(cred, optData.challengeId, publicKey.rpId);
+          }catch(e){
+            err.textContent = isZH() ? "網路連線異常，請重試" : "Network error - try again";
+          }
+          pkLoginBtn.disabled = false;
+        };
+      }
+      initializeConditionalAutofill();
+
       // Password Login Submit
       async function submitPw(){
         var em=email.value.trim(),pw=input.value;
@@ -4101,6 +5026,7 @@
           var res=await fetch(settings.workerUrl+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:em,password:pw})});
           if(res.ok){
             var d=await res.json();
+            autofillAbortController.abort();
             authToken=d.token;saveAuth(authToken);
             if(d.user) saveCurrentUser(d.user);
             authScrim.classList.remove("show");resolve(true);return;
@@ -4171,6 +5097,7 @@
           var d=await res.json().catch(function(){return{};});
           if(res.ok){
             if(otpCooldownTimer)clearInterval(otpCooldownTimer);
+            autofillAbortController.abort();
             authToken=d.token;saveAuth(authToken);
             if(d.user) saveCurrentUser(d.user);
             authScrim.classList.remove("show");resolve(true);return;
@@ -4315,7 +5242,27 @@
       if(res.status===401){await showAuth("login");return refresh();}
       if(!res.ok)throw new Error("bad status");
       var data=await res.json();
-      trips=(Array.isArray(data)?data:(data.trips||[])).map(function(t){return{id:t.id||uid(),from:t.from||"",to:t.to||"",start:norm(t.start),end:norm(t.end),label:t.label||"",notes:t.notes||"",segments:t.segments||[],photo:t.photo||"",calEventId:t.calEventId};});
+      trips=(Array.isArray(data)?data:(data.trips||[])).map(function(t){
+        var s=norm(t.start),e=norm(t.end);
+        var und=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));
+        return{
+          id:t.id||uid(),
+          from:t.from||"",
+          to:t.to||"",
+          start:und?"":s,
+          end:und?"":e,
+          dateUndecided:und,
+          days:t.days?parseInt(t.days,10):(und?1:duration(s,e)),
+          versionTag:t.versionTag||"",
+          label:t.label||"",
+          notes:t.notes||"",
+          timezone:t.timezone||"",
+          segments:t.segments||[],
+          photo:t.photo||"",
+          calEventId:t.calEventId,
+          updatedAt:t.updatedAt||0
+        };
+      });
       ensureIds();
       await save("trips",trips);syncState="synced";
       loadServerSettings();
@@ -4376,7 +5323,10 @@
     var t = copilotTripId ? trips.find(function(x){ return x.id === copilotTripId; }) : null;
     if(t && copilotContextBar && copilotContextTitle){
       copilotContextBar.style.display = "flex";
-      copilotContextTitle.textContent = (t.label || t.to) + " (" + (t.start || "") + " ~ " + (t.end || "") + ")";
+      var dateDesc = isUndecided(t)
+        ? ((isZH() ? "時間未定 · " : "Dates TBD · ") + tripDays(t) + (isZH() ? " 天版" : "d") + (t.versionTag ? " · " + t.versionTag : ""))
+        : ((t.start || "") + " ~ " + (t.end || ""));
+      copilotContextTitle.textContent = (t.label || t.to) + " (" + dateDesc + ")";
     } else if(copilotContextBar){
       copilotContextBar.style.display = "none";
     }
@@ -4386,6 +5336,15 @@
     var t = tripId ? trips.find(function(x){ return x.id === tripId; }) : null;
     if(t){
       var dest = t.to || (isZH() ? "當地" : "destination");
+      if(isUndecided(t)){
+        var dCount = tripDays(t);
+        return [
+          isZH() ? "🗓️ 幫我按 Day 1 ~ Day " + dCount + " 排出 " + dest + " 順暢行程" : "🗓️ Draft a smooth Day 1 ~ Day " + dCount + " itinerary for " + dest,
+          isZH() ? "🍽️ 推薦 " + dest + " 的特色美食與客滿備案" : "🍽️ Recommend dining in " + dest + " with backup",
+          isZH() ? "🌧️ 如果遇上下雨，有什麼推薦的室內備案景點？" : "🌧️ What indoor activities are recommended if it rains?",
+          isZH() ? "🔀 幫我比較「2 天版」與「3 天版」的取捨建議" : "🔀 Compare a 2-day vs 3-day version for this trip"
+        ];
+      }
       return [
         isZH() ? "🍽️ 推薦 " + dest + " 的特色美食與客滿備案" : "🍽️ Recommend dining in " + dest + " with backup",
         isZH() ? "🌧️ 如果遇上下雨，有什麼推薦的室內備案景點？" : "🌧️ What indoor activities are recommended if it rains?",
@@ -4718,6 +5677,7 @@
     if(!targetTrip.segments) targetTrip.segments = [];
 
     var segments = prop.data.segments || [];
+    var targetIsUndecided = isUndecided(targetTrip);
     segments.forEach(function(s){
       var newSeg = {
         sid: uid(),
@@ -4725,11 +5685,31 @@
         type: s.type || "other",
         name: s.name || (isZH() ? "未命名細項" : "Untitled item"),
         address: s.address || "",
-        start: s.start || targetTrip.start || "",
-        end: s.end || "",
+        start: "",
+        end: "",
         note: s.note || "",
         conf: s.conf || ""
       };
+      if(targetIsUndecided){
+        var parsedDay = parseInt(s.day, 10);
+        if(!parsedDay && s.start){
+          var dm = /(?:Day|第)\s*(\d+)/i.exec(String(s.start));
+          if(dm) parsedDay = parseInt(dm[1], 10);
+        }
+        newSeg.day = Math.max(1, parsedDay || 1);
+        if(s.endDay && parseInt(s.endDay, 10) >= newSeg.day) newSeg.endDay = parseInt(s.endDay, 10);
+        var st = s.startTime || getSegTime(s.start);
+        var et = s.endTime || getSegTime(s.end);
+        if(st) newSeg.startTime = st;
+        if(et) newSeg.endTime = et;
+        if(newSeg.endDay || newSeg.day > tripDays(targetTrip)){
+          targetTrip.days = Math.max(tripDays(targetTrip), newSeg.endDay || newSeg.day);
+        }
+      } else {
+        newSeg.start = s.start || targetTrip.start || "";
+        newSeg.end = s.end || "";
+        if(s.day) newSeg.day = parseInt(s.day, 10);
+      }
       if(s.fallback && s.fallback.name){
         newSeg.fallback = {
           name: s.fallback.name,

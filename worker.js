@@ -330,6 +330,285 @@ export default {
       return r;
     }
 
+    // --- WebAuthn / Passkey Authentication & Management
+    if (url.pathname === "/auth/passkeys/login/options" && request.method === "GET") {
+      const rpId = getPasskeyRpId(url, env);
+      const challenge = toB64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const challengeId = randHex(16);
+      await env.TRIPS.put("pk_chal:" + challengeId, JSON.stringify({
+        challenge,
+        rpId,
+        purpose: "login",
+        userVerification: "preferred",
+        createdAt: Date.now()
+      }), { expirationTtl: 300 });
+      return cors(json({
+        ok: true,
+        challengeId,
+        options: {
+          challenge,
+          rpId,
+          timeout: 60000,
+          allowCredentials: [],
+          userVerification: "preferred"
+        }
+      }));
+    }
+
+    if (url.pathname === "/auth/passkeys/login/verify" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const challengeId = String(body.challengeId || "").trim();
+      const credential = body.credential;
+      if (!challengeId || !credential || !credential.id || !credential.response) {
+        return cors(json({ error: "Invalid passkey assertion payload" }, 400));
+      }
+      const chalRaw = await env.TRIPS.get("pk_chal:" + challengeId);
+      if (!chalRaw) {
+        return cors(json({ error: "Passkey challenge expired, please try again / 驗證挑戰已過期，請重試" }, 400));
+      }
+      await env.TRIPS.delete("pk_chal:" + challengeId);
+      let chalData;
+      try { chalData = JSON.parse(chalRaw); } catch (e) { chalData = null; }
+      if (!chalData || chalData.purpose !== "login") {
+        return cors(json({ error: "Invalid passkey challenge state" }, 400));
+      }
+
+      const credId = String(credential.id).trim();
+      if (!isValidB64Url(credId)) {
+        return cors(json({ error: "Malformed credential ID" }, 400));
+      }
+      const credRaw = await env.TRIPS.get("passkey:" + credId);
+      if (!credRaw) {
+        return cors(json({ error: "Passkey not found on server / 伺服器查無此 Passkey，可能已被移除" }, 404));
+      }
+      let storedCred;
+      try { storedCred = JSON.parse(credRaw); } catch (e) { storedCred = null; }
+      if (!storedCred || !storedCred.uid || !storedCred.credentialPublicKey) {
+        return cors(json({ error: "Corrupted passkey record" }, 404));
+      }
+
+      const verification = await verifyPasskeyAssertion({
+        credential,
+        storedCred,
+        expectedChallenge: chalData.challenge,
+        expectedOrigin: getPasskeyOrigin(url, env),
+        expectedRpId: chalData.rpId,
+        requireUserVerification: chalData.userVerification === "required"
+      });
+      if (!verification.ok) {
+        return cors(json({ error: verification.error || "Passkey verification failed" }, 401));
+      }
+
+      const user = await getUserById(env, storedCred.uid);
+      if (!user) {
+        return cors(json({ error: "Associated user account not found" }, 404));
+      }
+      if (user.status === "disabled") {
+        return cors(json({ error: "account is suspended" }, 403));
+      }
+
+      storedCred.counter = verification.newCounter;
+      storedCred.lastUsedAt = Date.now();
+      await env.TRIPS.put("passkey:" + credId, JSON.stringify(storedCred));
+
+      const token = await createSession(env, user);
+      return okLogin(token, user);
+    }
+
+    if (url.pathname.startsWith("/auth/passkeys")) {
+      const blocked = await authGuard(request, env);
+      if (blocked) return cors(blocked);
+      const session = request.session;
+      const user = await ensurePasskeyUserId(env, await getUserById(env, session.uid));
+      if (!user) return cors(json({ error: "User record not found" }, 404));
+      const rpId = getPasskeyRpId(url, env);
+
+      if (url.pathname === "/auth/passkeys/register/options" && request.method === "GET") {
+        const promotion = url.searchParams.get("promotion") === "1";
+        const existingCreds = await listUserPasskeys(env, user.uid);
+        const challenge = toB64Url(crypto.getRandomValues(new Uint8Array(32)));
+        const challengeId = randHex(16);
+        await env.TRIPS.put("pk_chal:" + challengeId, JSON.stringify({
+          challenge,
+          rpId,
+          uid: user.uid,
+          purpose: "register",
+          userVerification: "preferred",
+          createdAt: Date.now()
+        }), { expirationTtl: 300 });
+
+        const authenticatorSelection = {
+          residentKey: "required",
+          requireResidentKey: true,
+          userVerification: "preferred"
+        };
+        if (promotion) authenticatorSelection.authenticatorAttachment = "platform";
+
+        return cors(json({
+          ok: true,
+          challengeId,
+          options: {
+            challenge,
+            rp: { id: rpId, name: "888travel" },
+            user: {
+              id: user.passkeyUserId,
+              name: user.email,
+              displayName: user.displayName || user.email
+            },
+            pubKeyCredParams: [
+              { type: "public-key", alg: -8 },
+              { type: "public-key", alg: -7 },
+              { type: "public-key", alg: -257 }
+            ],
+            excludeCredentials: existingCreds.map((c) => ({
+              type: "public-key",
+              id: c.id,
+              ...(Array.isArray(c.transports) && c.transports.length ? { transports: c.transports } : {})
+            })),
+            authenticatorSelection,
+            attestation: "none",
+            timeout: 60000
+          }
+        }));
+      }
+
+      if (url.pathname === "/auth/passkeys/register/verify" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const challengeId = String(body.challengeId || "").trim();
+        const credential = body.credential;
+        const customName = body.name ? String(body.name).trim() : "";
+        if (!challengeId || !credential || !credential.id || !credential.response) {
+          return cors(json({ error: "Invalid passkey registration payload" }, 400));
+        }
+        const chalRaw = await env.TRIPS.get("pk_chal:" + challengeId);
+        if (!chalRaw) {
+          return cors(json({ error: "Registration challenge expired, please retry" }, 400));
+        }
+        await env.TRIPS.delete("pk_chal:" + challengeId);
+        let chalData;
+        try { chalData = JSON.parse(chalRaw); } catch (e) { chalData = null; }
+        if (!chalData || chalData.purpose !== "register" || chalData.uid !== user.uid) {
+          return cors(json({ error: "Registration challenge mismatch" }, 400));
+        }
+
+        const reg = await verifyPasskeyRegistration({
+          credential,
+          expectedChallenge: chalData.challenge,
+          expectedOrigin: getPasskeyOrigin(url, env),
+          expectedRpId: chalData.rpId,
+          requireUserVerification: chalData.userVerification === "required",
+          allowedAlgs: [-8, -7, -257]
+        });
+        if (!reg.ok) {
+          return cors(json({ error: reg.error || "Failed to verify passkey registration" }, 400));
+        }
+
+        const existingGlobal = await env.TRIPS.get("passkey:" + reg.credId);
+        if (existingGlobal) {
+          let prev;
+          try { prev = JSON.parse(existingGlobal); } catch (e) {}
+          if (prev && prev.uid !== user.uid) {
+            return cors(json({ error: "Credential already bound to another account" }, 409));
+          }
+          return cors(json({ error: "This passkey is already registered" }, 409));
+        }
+
+        const uaLabel = inferDevicePasskeyName(request.headers.get("User-Agent") || "");
+        const providerInfo = resolveAaguidProvider(reg.aaguid, uaLabel);
+        const now = Date.now();
+        const storedCred = {
+          id: reg.credId,
+          uid: user.uid,
+          passkeyUserId: user.passkeyUserId,
+          credentialPublicKey: reg.cosePublicKeyB64Url,
+          alg: reg.alg,
+          credentialType: "public-key",
+          credentialDeviceType: reg.credentialDeviceType,
+          credentialBackedUp: reg.credentialBackedUp,
+          aaguid: reg.aaguid,
+          name: customName || providerInfo.name,
+          providerIcon: providerInfo.icon || "",
+          transports: Array.isArray(credential.response.transports) ? credential.response.transports.map(String) : [],
+          counter: reg.counter,
+          registeredAt: now,
+          lastUsedAt: null
+        };
+        await env.TRIPS.put("passkey:" + reg.credId, JSON.stringify(storedCred));
+        const ids = await getUserPasskeyIds(env, user.uid);
+        if (!ids.includes(reg.credId)) {
+          ids.push(reg.credId);
+          await env.TRIPS.put("user_passkeys:" + user.uid, JSON.stringify(ids));
+        }
+        return cors(json({
+          ok: true,
+          rpId,
+          userId: user.passkeyUserId,
+          credential: toPublicPasskeySummary(storedCred)
+        }, 201));
+      }
+
+      if (url.pathname === "/auth/passkeys" && request.method === "GET") {
+        const creds = await listUserPasskeys(env, user.uid);
+        return cors(json({
+          ok: true,
+          rpId,
+          userId: user.passkeyUserId,
+          name: user.email,
+          displayName: user.displayName || user.email,
+          credentials: creds.map(toPublicPasskeySummary)
+        }));
+      }
+
+      if (url.pathname === "/auth/passkeys/profile" && request.method === "PUT") {
+        const body = await request.json().catch(() => ({}));
+        const displayName = String(body.displayName || "").trim();
+        if (!displayName) return cors(json({ error: "Display name cannot be empty" }, 400));
+        user.displayName = displayName.slice(0, 80);
+        await saveUser(env, user);
+        return cors(json({
+          ok: true,
+          rpId,
+          userId: user.passkeyUserId,
+          name: user.email,
+          displayName: user.displayName
+        }));
+      }
+
+      const pkItemMatch = url.pathname.match(/^\/auth\/passkeys\/([A-Za-z0-9_-]+)\/?$/);
+      if (pkItemMatch && request.method === "PUT") {
+        const credId = pkItemMatch[1];
+        const raw = await env.TRIPS.get("passkey:" + credId);
+        if (!raw) return cors(json({ error: "Credential not found." }, 404));
+        const cred = JSON.parse(raw);
+        if (cred.uid !== user.uid) return cors(json({ error: "Credential not found." }, 404));
+        const body = await request.json().catch(() => ({}));
+        const newName = String(body.name || "").trim();
+        if (!newName) return cors(json({ error: "Name cannot be empty" }, 400));
+        cred.name = newName.slice(0, 80);
+        await env.TRIPS.put("passkey:" + credId, JSON.stringify(cred));
+        return cors(json({ ok: true, credential: toPublicPasskeySummary(cred) }));
+      }
+
+      if (pkItemMatch && request.method === "DELETE") {
+        const credId = pkItemMatch[1];
+        const raw = await env.TRIPS.get("passkey:" + credId);
+        if (!raw) return cors(json({ error: "Credential not found." }, 404));
+        const cred = JSON.parse(raw);
+        if (cred.uid !== user.uid) return cors(json({ error: "Credential not found." }, 404));
+        await env.TRIPS.delete("passkey:" + credId);
+        const ids = (await getUserPasskeyIds(env, user.uid)).filter((x) => x !== credId);
+        await env.TRIPS.put("user_passkeys:" + user.uid, JSON.stringify(ids));
+        return cors(json({
+          ok: true,
+          rpId,
+          userId: user.passkeyUserId,
+          remainingIds: ids
+        }));
+      }
+
+      return cors(json({ error: "Not found" }, 404));
+    }
+
     // --- Admin: System Configuration (Registration Toggle & Shared AI Pool)
     if (url.pathname === "/admin/config" && request.method === "POST") {
       const session = await resolveSession(request, env);
@@ -497,13 +776,16 @@ export default {
       if (url.pathname === "/api/v1/trips" && request.method === "GET") {
         const store = await loadStore(env, currentUid);
         const trips = Object.values(store.trips)
-          .sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1))
+          .sort(cmpTripsByDate)
           .map(t => ({
             id: t.id,
             from: t.from || "",
             to: t.to || "",
             start: t.start || "",
             end: t.end || "",
+            dateUndecided: isUndecidedTrip(t),
+            days: tripDayCount(t),
+            versionTag: t.versionTag || "",
             label: t.label || "",
             notes: t.notes || "",
             timezone: t.timezone || "",
@@ -515,58 +797,38 @@ export default {
         return cors(json({ ok: true, count: trips.length, trips }));
       }
 
-      // POST /api/v1/trips - Create new trip
+      // POST /api/v1/trips - Create new trip (supports dated trips and date-undecided multi-day drafts)
       if (url.pathname === "/api/v1/trips" && request.method === "POST") {
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return cors(json({ error: "Invalid JSON request body" }, 400));
-        if (!body.to || !body.start || !body.end) {
-          return cors(json({ error: "Missing required trip fields: 'to', 'start', and 'end' are required" }, 400));
+        const start = norm(body.start);
+        const end = norm(body.end);
+        const hasDates = isDate(start) && isDate(end);
+        const undecided = Boolean(body.dateUndecided || !hasDates);
+        const rawDays = parseInt(body.days, 10);
+        if (!body.to || (!hasDates && !(rawDays >= 1))) {
+          return cors(json({ error: "Missing required trip fields: 'to' plus either ('start' and 'end') or 'days' (>= 1) for undated drafts" }, 400));
         }
         const store = await loadStore(env, currentUid);
         const id = (body.id ? String(body.id).trim() : "") || uid();
-        const start = norm(body.start);
-        const end = norm(body.end);
 
-        const initialSegs = (Array.isArray(body.segments) ? body.segments : []).map(s => {
-          const sid = s.sid || uid();
-          const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "other"].includes(s.type) ? s.type : guessType(s.name || "");
-          const segObj = {
-            sid,
-            type,
-            name: String(s.name || "Plan").trim(),
-            address: s.address ? String(s.address).trim() : "",
-            note: s.note ? String(s.note).trim() : "",
-            start: s.start ? String(s.start).slice(0, 16) : "",
-            end: s.end ? String(s.end).slice(0, 16) : "",
-            conf: s.conf ? String(s.conf).trim() : ("man:" + uid()),
-            source: "manual",
-            rating: s.rating !== undefined ? Number(s.rating) : null,
-            userRatingsTotal: s.userRatingsTotal !== undefined ? Number(s.userRatingsTotal) : null,
-            openNow: s.openNow !== undefined ? Boolean(s.openNow) : null,
-            mapsUrl: s.mapsUrl ? String(s.mapsUrl) : "",
-            placeId: s.placeId ? String(s.placeId) : ""
-          };
-          if (s.fallback && s.fallback.name) {
-            segObj.fallback = {
-              name: String(s.fallback.name).trim(),
-              address: s.fallback.address ? String(s.fallback.address).trim() : "",
-              note: s.fallback.note ? String(s.fallback.note).trim() : "",
-              mapsUrl: s.fallback.mapsUrl ? String(s.fallback.mapsUrl) : "",
-              rating: s.fallback.rating !== undefined ? Number(s.fallback.rating) : null,
-              userRatingsTotal: s.fallback.userRatingsTotal !== undefined ? Number(s.fallback.userRatingsTotal) : null,
-              openNow: s.fallback.openNow !== undefined ? Boolean(s.fallback.openNow) : null,
-              placeId: s.fallback.placeId ? String(s.fallback.placeId) : ""
-            };
-          }
-          return segObj;
-        }).sort(segCmp);
+        const initialSegs = (Array.isArray(body.segments) ? body.segments : [])
+          .filter(s => s && typeof s === "object")
+          .map(s => buildManualSegment(s))
+          .sort(segCmp);
+
+        const maxSegDay = initialSegs.reduce((mx, s) => Math.max(mx, s.endDay || s.day || 0), 0);
+        const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || maxSegDay || 1);
 
         store.trips[id] = {
           id,
           from: (body.from ? String(body.from).trim() : "").toUpperCase(),
           to: String(body.to).trim().toUpperCase(),
-          start,
-          end,
+          start: undecided ? "" : start,
+          end: undecided ? "" : end,
+          dateUndecided: undecided,
+          days,
+          versionTag: body.versionTag ? String(body.versionTag).trim() : "",
           label: body.label ? String(body.label).trim() : "",
           notes: body.notes ? String(body.notes).trim() : "",
           timezone: body.timezone ? String(body.timezone).trim() : "",
@@ -596,37 +858,11 @@ export default {
         const added = [];
         for (const item of incoming) {
           if (!item || !item.name) continue;
-          const sid = item.sid || uid();
-          const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "other"].includes(item.type) ? item.type : guessType(item.name);
-          const segObj = {
-            sid,
-            type,
-            name: String(item.name).trim(),
-            address: item.address ? String(item.address).trim() : "",
-            note: item.note ? String(item.note).trim() : "",
-            start: item.start ? String(item.start).slice(0, 16) : "",
-            end: item.end ? String(item.end).slice(0, 16) : "",
-            conf: item.conf ? String(item.conf).trim() : ("man:" + uid()),
-            source: "manual", // invariant rule: strictly manual!
-            rating: item.rating !== undefined ? Number(item.rating) : null,
-            userRatingsTotal: item.userRatingsTotal !== undefined ? Number(item.userRatingsTotal) : null,
-            openNow: item.openNow !== undefined ? Boolean(item.openNow) : null,
-            mapsUrl: item.mapsUrl ? String(item.mapsUrl) : "",
-            placeId: item.placeId ? String(item.placeId) : ""
-          };
-          if (item.fallback && item.fallback.name) {
-            segObj.fallback = {
-              name: String(item.fallback.name).trim(),
-              address: item.fallback.address ? String(item.fallback.address).trim() : "",
-              note: item.fallback.note ? String(item.fallback.note).trim() : "",
-              mapsUrl: item.fallback.mapsUrl ? String(item.fallback.mapsUrl) : "",
-              rating: item.fallback.rating !== undefined ? Number(item.fallback.rating) : null,
-              userRatingsTotal: item.fallback.userRatingsTotal !== undefined ? Number(item.fallback.userRatingsTotal) : null,
-              openNow: item.fallback.openNow !== undefined ? Boolean(item.fallback.openNow) : null,
-              placeId: item.fallback.placeId ? String(item.fallback.placeId) : ""
-            };
-          }
+          const segObj = buildManualSegment(item);
           t.segments.push(segObj);
+          if (isUndecidedTrip(t) && (segObj.endDay || segObj.day)) {
+            t.days = Math.max(tripDayCount(t), segObj.endDay || segObj.day);
+          }
           added.push(segObj);
         }
         t.segments.sort(segCmp);
@@ -652,6 +888,13 @@ export default {
         if (body.note !== undefined) s.note = String(body.note).trim();
         if (body.start !== undefined) s.start = String(body.start).slice(0, 16);
         if (body.end !== undefined) s.end = String(body.end).slice(0, 16);
+        if (body.day !== undefined) s.day = Math.max(1, parseInt(body.day, 10) || 1);
+        if (body.endDay !== undefined) {
+          const ed = parseInt(body.endDay, 10);
+          if (ed >= 1) s.endDay = ed; else delete s.endDay;
+        }
+        if (body.startTime !== undefined) s.startTime = String(body.startTime || "").slice(0, 5);
+        if (body.endTime !== undefined) s.endTime = String(body.endTime || "").slice(0, 5);
         if (body.conf !== undefined) s.conf = String(body.conf).trim();
         if (body.rating !== undefined) s.rating = body.rating;
         if (body.userRatingsTotal !== undefined) s.userRatingsTotal = body.userRatingsTotal;
@@ -675,6 +918,9 @@ export default {
           };
         }
 
+        if (isUndecidedTrip(t) && (s.endDay || s.day)) {
+          t.days = Math.max(tripDayCount(t), s.endDay || s.day);
+        }
         t.segments.sort(segCmp);
         t.updatedAt = Date.now();
         await saveStore(env, store, currentUid);
@@ -698,6 +944,23 @@ export default {
         return cors(json({ ok: true, deleted: true, sid }));
       }
 
+      // POST /api/v1/trips/:id/set-dates - Lock a departure date on an undecided trip and map Day N segments
+      const setDatesMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/set-dates\/?$/);
+      if (setDatesMatch && request.method === "POST") {
+        const tripId = setDatesMatch[1];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        const body = await request.json().catch(() => ({}));
+        const start = norm(body.start);
+        const end = norm(body.end);
+        if (!isDate(start)) return cors(json({ error: "Valid 'start' date (YYYY-MM-DD) is required" }, 400));
+        if (end && (!isDate(end) || end < start)) return cors(json({ error: "'end' date must be on or after 'start'" }, 400));
+        applyStartDateToTrip(t, start, end || "");
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, trip: t }));
+      }
+
       // Single trip routes: /api/v1/trips/:id
       const tripMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/?$/);
       if (tripMatch) {
@@ -717,12 +980,30 @@ export default {
           const body = await request.json().catch(() => ({}));
           if (body.from !== undefined) t.from = String(body.from).trim().toUpperCase();
           if (body.to !== undefined) t.to = String(body.to).trim().toUpperCase();
-          if (body.start !== undefined) t.start = norm(body.start);
-          if (body.end !== undefined) t.end = norm(body.end);
           if (body.label !== undefined) t.label = String(body.label).trim();
           if (body.notes !== undefined) t.notes = String(body.notes).trim();
           if (body.timezone !== undefined) t.timezone = String(body.timezone).trim();
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
+          if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
+          if (body.dateUndecided === true) {
+            convertTripToUndecided(t, body.days);
+          } else if (body.start !== undefined || body.end !== undefined) {
+            const ns = body.start !== undefined ? norm(body.start) : t.start;
+            const ne = body.end !== undefined ? norm(body.end) : t.end;
+            if (isDate(ns) && isDate(ne)) {
+              if (isUndecidedTrip(t)) applyStartDateToTrip(t, ns, ne);
+              else { t.start = ns; t.end = ne; t.dateUndecided = false; t.days = dayCountISO(ns, ne); }
+            } else if (isDate(ns) && isUndecidedTrip(t)) {
+              applyStartDateToTrip(t, ns, "");
+            } else {
+              t.start = ns;
+              t.end = ne;
+              t.dateUndecided = !isDate(ns) || !isDate(ne);
+            }
+          } else if (body.days !== undefined) {
+            const d = parseInt(body.days, 10);
+            if (d >= 1) t.days = d;
+          }
           t.updatedAt = Date.now();
           await saveStore(env, store, currentUid);
           return cors(json({ ok: true, trip: t }));
@@ -747,15 +1028,17 @@ export default {
         const resend = await getResendConfig(env);
         const trips = Object.values(store.trips);
         const now = new Date().toISOString().slice(0, 10);
-        const upcoming = trips.filter(t => (t.end || t.start) >= now).length;
+        const upcoming = trips.filter(t => !isUndecidedTrip(t) && (t.end || t.start) >= now).length;
+        const draftTrips = trips.filter(isUndecidedTrip).length;
         return cors(json({
           ok: true,
           service: "888travel",
-          version: "2.8.0",
+          version: "2.9.0",
           instance: url.origin,
           serverTime: new Date().toISOString(),
           totalTrips: trips.length,
           upcomingTrips: upcoming,
+          draftTrips,
           totalWishes: (store.wishes || []).length,
           integrations: {
             llm: { configured: !!llm.apiKey, provider: llm.provider, model: llm.model, fallbackModel: llm.fallbackModel || null },
@@ -1483,7 +1766,7 @@ export default {
     // Your app reads the consolidated, segment-enriched trips from here.
     if (url.pathname === "/trips" && request.method === "GET") {
       const store = await loadStore(env, currentUid);
-      return cors(json(Object.values(store.trips).sort((a, b) => (a.start < b.start ? -1 : 1))));
+      return cors(json(Object.values(store.trips).sort(cmpTripsByDate)));
     }
     // Your app creates OR updates a trip here. Manual plans you edit are merged with ingested ones.
     if (url.pathname === "/trips" && request.method === "POST") {
@@ -1492,21 +1775,32 @@ export default {
       if (!body || typeof body !== "object") return cors(json({ error: "invalid trip body" }, 400));
       const id = body.id || uid();
       const existing = store.trips[id];
+      const start = norm(body.start);
+      const end = norm(body.end);
+      const undecided = Boolean(body.dateUndecided || !isDate(start) || !isDate(end));
+      const days = undecided
+        ? Math.max(1, parseInt(body.days, 10) || (existing && parseInt(existing.days, 10)) || 1)
+        : dayCountISO(start, end);
+      const versionTag = body.versionTag !== undefined ? String(body.versionTag || "").trim() : ((existing && existing.versionTag) || "");
       if (existing) {
         const ingested = (existing.segments || []).filter((s) => s.source && s.source !== "manual");
         const manual = (body.segments || []).filter((s) => !s.source || s.source === "manual");
-        store.trips[id] = { ...existing, from: body.from, to: body.to, start: body.start, end: body.end,
+        store.trips[id] = { ...existing, from: body.from, to: body.to,
+          start: undecided ? "" : start, end: undecided ? "" : end,
+          dateUndecided: undecided, days, versionTag,
           label: body.label, notes: body.notes || "", timezone: body.timezone !== undefined ? body.timezone : (existing.timezone || ""),
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
       } else {
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
-          start: body.start, end: body.end, label: body.label || "", notes: body.notes || "",
+          start: undecided ? "" : start, end: undecided ? "" : end,
+          dateUndecided: undecided, days, versionTag,
+          label: body.label || "", notes: body.notes || "",
           timezone: body.timezone || "", segments: body.segments || [],
           photo: body.photo || "", updatedAt: Date.now() };
       }
       await saveStore(env, store, currentUid);
-      if (currentUid === "usr_admin") {
+      if (currentUid === "usr_admin" && !undecided && isDate(start) && isDate(end)) {
         ctx.waitUntil(debouncedEditSync(env)); // enrich from calendar/email, coalescing rapid edits
       }
       return cors(json(store.trips[id]));
@@ -2207,12 +2501,15 @@ async function dispatchAiChat(env, rawMessages, currentTripId = "", uid = "usr_a
       cleanNotes = cleanNotes.slice(0, 350) + "… (後續略)";
     }
 
+    const activeIsUndecided = isUndecidedTrip(activeTrip);
+    const activeDays = tripDayCount(activeTrip);
     const segSummary = (activeTrip.segments || [])
       .slice()
-      .sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1))
-      .slice(0, 20)
+      .sort(segCmp)
+      .slice(0, 25)
       .map((s) => {
-        let line = `[${s.start || "未定時間"}] ${s.type || "other"}: ${s.name || "未命名"}`;
+        const whenStr = s.start ? s.start : (s.day ? ("Day " + s.day + (s.startTime ? " " + s.startTime : "")) : "未定時間");
+        let line = `[${whenStr}] ${s.type || "other"}: ${s.name || "未命名"}`;
         if (s.address) line += ` [地點: ${s.address.slice(0, 30)}]`;
         if (s.note) line += ` (${s.note.slice(0, 40)})`;
         if (s.fallback && s.fallback.name) line += ` [備案: ${s.fallback.name}]`;
@@ -2220,11 +2517,15 @@ async function dispatchAiChat(env, rawMessages, currentTripId = "", uid = "usr_a
       })
       .join("\n");
 
+    const dateDesc = activeIsUndecided
+      ? `時間未定（草稿規劃：共 ${activeDays} 天行程${activeTrip.versionTag ? " · 版本：" + activeTrip.versionTag : ""}，尚未決定出發日）`
+      : `${activeTrip.start} 至 ${activeTrip.end}（共 ${activeDays} 天）`;
+
     tripContext = `【目前討論中的行程 (Active Trip Context)】
 - 行程 ID: ${activeTrip.id}
 - 行程名稱: ${activeTrip.label || activeTrip.to}
 - 目的地: ${activeTrip.to} (出發地: ${activeTrip.from || "未指定"})
-- 日期區間: ${activeTrip.start} 至 ${activeTrip.end}
+- 日期區間: ${dateDesc}
 - 時區: ${activeTrip.timezone || "未設定"}
 - 概述/備註: ${cleanNotes || "無"}
 - 目前已安排細項 (${(activeTrip.segments || []).length} 項):
@@ -2232,13 +2533,48 @@ ${segSummary || "（目前尚無細項安排）"}`;
   } else {
     const upcoming = Object.values(store.trips)
       .slice()
-      .sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1))
-      .slice(0, 8)
-      .map((t) => `- [${t.id}] ${t.label || t.to} (${t.from || ""} ➔ ${t.to}) : ${t.start} ~ ${t.end} [${(t.segments || []).length} 項細項]`)
+      .sort(cmpTripsByDate)
+      .slice(0, 10)
+      .map((t) => {
+        const dStr = isUndecidedTrip(t)
+          ? `時間未定 (${tripDayCount(t)} 天版${t.versionTag ? " · " + t.versionTag : ""})`
+          : `${t.start} ~ ${t.end}`;
+        return `- [${t.id}] ${t.label || t.to} (${t.from || ""} ➔ ${t.to}) : ${dStr} [${(t.segments || []).length} 項細項]`;
+      })
       .join("\n");
     tripContext = `【旅客目前行程清單總覽 (All Trips Overview)】
 ${upcoming || "（目前尚未建立任何行程）"}`;
   }
+
+  const activeIsDraft = Boolean(activeTrip && isUndecidedTrip(activeTrip));
+  const proposalTimeHint = activeIsDraft
+    ? `    {
+      "type": "restaurant",
+      "name": "餐廳或景點名稱",
+      "address": "地址或概略位置",
+      "day": 1,
+      "startTime": "12:00",
+      "endTime": "13:30",
+      "note": "此行程目前時間未定，請使用 day (1 ~ ${tripDayCount(activeTrip)}) 與 startTime/endTime (選填 HH:mm)",
+      "fallback": {
+        "name": "備案名稱 (例如客滿或雨天替代方案)",
+        "address": "備案地址 (選填)",
+        "note": "備案說明 (選填)"
+      }
+    }`
+    : `    {
+      "type": "restaurant",
+      "name": "餐廳或景點名稱",
+      "address": "地址或概略位置",
+      "start": "YYYY-MM-DDTHH:mm:ss 或 YYYY-MM-DD",
+      "end": "YYYY-MM-DDTHH:mm:ss 或 YYYY-MM-DD (選填)",
+      "note": "簡短精闢的推薦理由或用餐/參觀重點",
+      "fallback": {
+        "name": "備案名稱 (例如客滿或雨天替代方案)",
+        "address": "備案地址 (選填)",
+        "note": "備案說明 (選填)"
+      }
+    }`;
 
   const sysPrompt = `你是一位專業、敏銳且細緻的個人旅遊規劃特助 (888travel Copilot)。
 你的任務是協助旅客構思、討論與優化行程規劃（包含餐廳美食、飯店住宿、航班、鐵路、交通接駁、景點活動與雨天/客滿備案）。
@@ -2261,19 +2597,7 @@ ${tripContext}
   "action": "add_segments",
   "tripId": "${activeTrip ? activeTrip.id : ""}",
   "segments": [
-    {
-      "type": "restaurant",
-      "name": "餐廳或景點名稱",
-      "address": "地址或概略位置",
-      "start": "YYYY-MM-DDTHH:mm:ss 或 YYYY-MM-DD",
-      "end": "YYYY-MM-DDTHH:mm:ss 或 YYYY-MM-DD (選填)",
-      "note": "簡短精闢的推薦理由或用餐/參觀重點",
-      "fallback": {
-        "name": "備案名稱 (例如客滿或雨天替代方案)",
-        "address": "備案地址 (選填)",
-        "note": "備案說明 (選填)"
-      }
-    }
+${proposalTimeHint}
   ]
 }
 :::
@@ -2655,14 +2979,59 @@ async function gmailMessage(token, id) {
   return { text: "", plus };
 }
 
+function buildManualSegment(s) {
+  const sid = s.sid || uid();
+  const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "other"].includes(s.type) ? s.type : guessType(s.name || "");
+  const segObj = {
+    sid,
+    type,
+    name: String(s.name || "Plan").trim(),
+    address: s.address ? String(s.address).trim() : "",
+    note: s.note ? String(s.note).trim() : "",
+    start: s.start ? String(s.start).slice(0, 16) : "",
+    end: s.end ? String(s.end).slice(0, 16) : "",
+    conf: s.conf ? String(s.conf).trim() : ("man:" + uid()),
+    source: "manual",
+    rating: s.rating !== undefined ? Number(s.rating) : null,
+    userRatingsTotal: s.userRatingsTotal !== undefined ? Number(s.userRatingsTotal) : null,
+    openNow: s.openNow !== undefined ? Boolean(s.openNow) : null,
+    mapsUrl: s.mapsUrl ? String(s.mapsUrl) : "",
+    placeId: s.placeId ? String(s.placeId) : ""
+  };
+  if (s.day !== undefined && s.day !== null && s.day !== "") {
+    const d = parseInt(s.day, 10);
+    if (d >= 1) segObj.day = d;
+  }
+  if (s.endDay !== undefined && s.endDay !== null && s.endDay !== "") {
+    const ed = parseInt(s.endDay, 10);
+    if (ed >= 1) segObj.endDay = ed;
+  }
+  if (s.startTime) segObj.startTime = String(s.startTime).slice(0, 5);
+  if (s.endTime) segObj.endTime = String(s.endTime).slice(0, 5);
+  if (s.fallback && s.fallback.name) {
+    segObj.fallback = {
+      name: String(s.fallback.name).trim(),
+      address: s.fallback.address ? String(s.fallback.address).trim() : "",
+      note: s.fallback.note ? String(s.fallback.note).trim() : "",
+      mapsUrl: s.fallback.mapsUrl ? String(s.fallback.mapsUrl) : "",
+      rating: s.fallback.rating !== undefined ? Number(s.fallback.rating) : null,
+      userRatingsTotal: s.fallback.userRatingsTotal !== undefined ? Number(s.fallback.userRatingsTotal) : null,
+      openNow: s.fallback.openNow !== undefined ? Boolean(s.fallback.openNow) : null,
+      placeId: s.fallback.placeId ? String(s.fallback.placeId) : ""
+    };
+  }
+  return segObj;
+}
+
 function dedupeSegs(segs) {
   const seen = {}, out = [];
   for (const s of segs) {
-    const key = s.conf || (s.type + "|" + s.name + "|" + s.start);
+    const whenKey = s.start || ("D" + (s.day || "") + ":" + (s.startTime || ""));
+    const key = s.conf || (s.type + "|" + s.name + "|" + whenKey);
     if (seen[key]) continue;
     seen[key] = 1; out.push(s);
   }
-  return out.sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1));
+  return out.sort(segCmp);
 }
 function addSegment(trip, seg, store) {
   // Deleted on purpose stays deleted: if this conf was tombstoned, never re-add
@@ -2689,13 +3058,21 @@ function addSegment(trip, seg, store) {
 // the sort key, no time = midday. When neither side has a time, travel logic
 // breaks the tie: flight, then transfers, then hotel, then the rest.
 function segSortKey(s) {
-  if (!s || !s.start) return "9999-12-31T12:00";
-  const tm = /[T\s](\d{1,2}):(\d{2})/.exec(s.start);
-  if (tm) {
-    return s.start.slice(0, 10) + "T" + ("0" + tm[1]).slice(-2) + ":" + tm[2];
+  if (!s) return "9999-12-31T12:00";
+  if (s.start && /^\d{4}-\d{2}-\d{2}/.test(s.start)) {
+    const tm = /[T\s](\d{1,2}):(\d{2})/.exec(s.start);
+    if (tm) {
+      return s.start.slice(0, 10) + "T" + ("0" + tm[1]).slice(-2) + ":" + tm[2];
+    }
+    const m = /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
+    return s.start.slice(0, 10) + "T" + (m ? ("0" + m[1]).slice(-2) + ":" + m[2] : "12:00");
   }
-  const m = /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
-  return s.start.slice(0, 10) + "T" + (m ? ("0" + m[1]).slice(-2) + ":" + m[2] : "12:00");
+  if (s.day) {
+    const dayPad = String(Math.max(1, parseInt(s.day, 10) || 1)).padStart(4, "0");
+    const tm = /^(\d{1,2}):(\d{2})/.exec(s.startTime || "") || /([01]?\d|2[0-3]):([0-5]\d)/.exec(s.note || "");
+    return "0000-" + dayPad + "T" + (tm ? ("0" + tm[1]).slice(-2) + ":" + tm[2] : "12:00");
+  }
+  return "9999-12-31T12:00";
 }
 const SEG_RANK = { flight: 0, rail: 1, car: 2, ride: 3, hotel: 4, restaurant: 5 };
 function segCmp(a, b) {
@@ -2779,7 +3156,83 @@ function evNote(ev) {
 // but POST /trips stores whatever it is handed, so anything reading dates back
 // out (ICS feed, calendar write) must not assume they parse.
 function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(new Date(s + "T00:00:00Z").getTime()); }
-function addDay(iso) { const dt = new Date(iso + "T00:00:00Z"); if (isNaN(dt.getTime())) return iso; dt.setUTCDate(dt.getUTCDate() + 1); return dt.toISOString().slice(0, 10); }
+function addDaysISO(iso, delta) {
+  const dt = new Date(iso + "T00:00:00Z");
+  if (isNaN(dt.getTime())) return iso;
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  return dt.toISOString().slice(0, 10);
+}
+function addDay(iso) { return addDaysISO(iso, 1); }
+function dayCountISO(s, e) {
+  if (!isDate(s) || !isDate(e)) return 1;
+  return Math.max(1, Math.round((new Date(e + "T00:00:00Z") - new Date(s + "T00:00:00Z")) / 86400000) + 1);
+}
+function isUndecidedTrip(t) { return Boolean(t && (t.dateUndecided || !isDate(t.start) || !isDate(t.end))); }
+function tripDayCount(t) {
+  if (!t) return 1;
+  if (!isUndecidedTrip(t)) return dayCountISO(t.start, t.end);
+  const segMax = (t.segments || []).reduce((mx, s) => Math.max(mx, s.endDay || s.day || 0), 0);
+  return Math.max(1, parseInt(t.days, 10) || segMax || 1);
+}
+function cmpTripsByDate(a, b) {
+  const au = isUndecidedTrip(a), bu = isUndecidedTrip(b);
+  if (au !== bu) return au ? 1 : -1;
+  if (au && bu) return (b.updatedAt || 0) - (a.updatedAt || 0);
+  return (a.start || "") < (b.start || "") ? -1 : (a.start || "") > (b.start || "") ? 1 : 0;
+}
+function applyStartDateToTrip(t, startISO, customEndISO) {
+  const days = tripDayCount(t);
+  t.start = startISO;
+  t.end = (customEndISO && isDate(customEndISO) && customEndISO >= startISO) ? customEndISO : addDaysISO(startISO, days - 1);
+  t.dateUndecided = false;
+  t.days = dayCountISO(t.start, t.end);
+  t.segments = (t.segments || []).map((s) => {
+    const d = Math.max(1, parseInt(s.day, 10) || 1);
+    const sDate = addDaysISO(startISO, d - 1);
+    const st = s.startTime || (/[T\s](\d{2}:\d{2})/.exec(s.start || "") || [])[1] || "";
+    const ed = s.endDay && parseInt(s.endDay, 10) >= d ? parseInt(s.endDay, 10) : d;
+    const et = s.endTime || (/[T\s](\d{2}:\d{2})/.exec(s.end || "") || [])[1] || "";
+    s.day = d;
+    s.start = st ? `${sDate}T${st}` : sDate;
+    if ((s.endDay && ed > d) || et) {
+      const eDate = addDaysISO(startISO, ed - 1);
+      s.end = et ? `${eDate}T${et}` : eDate;
+    } else {
+      s.end = "";
+    }
+    return s;
+  }).sort(segCmp);
+  t.updatedAt = Date.now();
+  return t;
+}
+function convertTripToUndecided(t, daysVal) {
+  const oldStart = t.start;
+  const days = Math.max(1, parseInt(daysVal, 10) || (isDate(t.start) && isDate(t.end) ? dayCountISO(t.start, t.end) : 1));
+  t.segments = (t.segments || []).map((s) => {
+    if (s.start && isDate(s.start.slice(0, 10)) && isDate(oldStart)) {
+      s.day = Math.max(1, dayCountISO(oldStart, s.start.slice(0, 10)));
+    } else {
+      s.day = Math.max(1, parseInt(s.day, 10) || 1);
+    }
+    const st = (/[T\s](\d{2}:\d{2})/.exec(s.start || "") || [])[1] || s.startTime || "";
+    const et = (/[T\s](\d{2}:\d{2})/.exec(s.end || "") || [])[1] || s.endTime || "";
+    if (st) s.startTime = st;
+    if (et) s.endTime = et;
+    if (s.end && isDate(s.end.slice(0, 10)) && isDate(oldStart)) {
+      const ed = Math.max(s.day, dayCountISO(oldStart, s.end.slice(0, 10)));
+      if (ed > s.day) s.endDay = ed; else delete s.endDay;
+    }
+    s.start = "";
+    s.end = "";
+    return s;
+  }).sort(segCmp);
+  t.start = "";
+  t.end = "";
+  t.dateUndecided = true;
+  t.days = days;
+  t.updatedAt = Date.now();
+  return t;
+}
 function sig(t) { return [t.from, t.to, t.start, t.end].join("|").toLowerCase(); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function b64(s) { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); }
@@ -2826,12 +3279,22 @@ function hesc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "
 // The companion page: everything a travel buddy needs, nothing they can break.
 function shareTripHtml(t) {
   const segs = (t.segments || []).slice().sort(segCmp);
+  const undecided = isUndecidedTrip(t);
   const rows = segs.map((s) => {
-    const when = (s.start || "") + (s.end && s.end !== s.start ? " – " + s.end : "");
+    let when = "";
+    if (s.start) {
+      when = s.start + (s.end && s.end !== s.start ? " – " + s.end : "");
+    } else if (s.day) {
+      when = "Day " + s.day + (s.endDay && s.endDay > s.day ? "–" + s.endDay : "")
+        + (s.startTime ? " " + s.startTime + (s.endTime ? "–" + s.endTime : "") : "");
+    }
     return '<div class="p"><div class="t">' + hesc(s.type || "plan") + '</div><div class="b"><b>' + hesc(s.name || "Booking") + "</b>"
       + (s.note ? "<br>" + hesc(s.note) : "") + (s.address ? '<br><span class="a">' + hesc(s.address) + "</span>" : "")
       + '</div><div class="w">' + hesc(when) + "</div></div>";
   }).join("");
+  const dateLabel = undecided
+    ? ("時間未定 · " + tripDayCount(t) + " 天行程" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
+    : (hesc(t.start || "") + " – " + hesc(t.end || ""));
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
     + "<title>" + hesc(t.label || t.to || "Trip") + "</title>"
     + "<style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#f4efe4;color:#16130c;margin:0;padding:28px 18px;display:flex;justify-content:center}"
@@ -2840,7 +3303,7 @@ function shareTripHtml(t) {
     + ".t{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1b8a57;background:rgba(27,138,87,.1);padding:3px 8px;border-radius:999px;flex:0 0 auto;margin-top:2px}"
     + ".b{flex:1;line-height:1.5;font-size:15px}.a{color:#756d5e}.w{flex:0 0 auto;font-size:13px;color:#756d5e;white-space:nowrap}"
     + "footer{margin-top:22px;color:#a9a190;font-size:12px}</style>"
-    + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + hesc(t.start || "") + " – " + hesc(t.end || "") + (t.timezone ? " · 🕒 " + hesc(t.timezone) : "") + "</p>"
+    + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + dateLabel + (t.timezone ? " · 🕒 " + hesc(t.timezone) : "") + "</p>"
     + (rows || "<p class='d'>No plans on this trip yet.</p>")
     + "<footer>Shared read-only · plans update live as the trip owner adds them</footer></main>";
 }
@@ -3087,11 +3550,392 @@ async function sha256(s) {
 function okLogin(token, user, status = 200) {
   const payload = { ok: true, token };
   if (user) {
-    payload.user = { uid: user.uid, email: user.email, role: user.role || "user" };
+    payload.user = {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName || user.email,
+      role: user.role || "user"
+    };
   }
   const r = cors(json(payload, status));
   r.headers.append("Set-Cookie", `tk=${token}; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax`);
   return r;
+}
+
+// --- WebAuthn / Passkey Cryptographic Helpers ---
+function getPasskeyRpId(url, env) {
+  if (env && env.WEBAUTHN_RP_ID) return String(env.WEBAUTHN_RP_ID).trim();
+  return url.hostname;
+}
+function getPasskeyOrigin(url, env) {
+  if (env && env.WEBAUTHN_ORIGIN) return String(env.WEBAUTHN_ORIGIN).trim().replace(/\/+$/, "");
+  return url.origin;
+}
+function toB64Url(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromB64Url(str) {
+  const s = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+  const bin = atob(s + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function isValidB64Url(v) {
+  return typeof v === "string" && v.length > 0 && v.length % 4 !== 1 && /^[A-Za-z0-9_-]+$/.test(v);
+}
+function bytesEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+function formatUuid(bytes) {
+  const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+const KNOWN_AAGUIDS = {
+  "fbfc3007-154e-4ecc-8c0b-6e020557d7bd": { name: "iCloud Keychain" },
+  "dd4ec289-e01d-41c9-bb89-70fa845d4bf2": { name: "iCloud Keychain" },
+  "adce0002-35bc-c60a-648b-0b25f1f05503": { name: "Chrome on macOS" },
+  "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4": { name: "Google Password Manager" },
+  "bada5566-a7aa-401f-bd96-45619a55120d": { name: "1Password" },
+  "d548826e-79b4-db40-a3d8-11116f7e8349": { name: "Bitwarden" },
+  "531126d6-e717-415c-9320-3d9aa6981239": { name: "Dashlane" },
+  "08987058-cadc-4b81-b6e1-30de50dcbe96": { name: "Windows Hello" },
+  "9ddd1817-af5a-4672-a2b9-3e3dd95000a9": { name: "Windows Hello" },
+  "6028b017-b1d4-4c02-b4b3-afcdafc96bb2": { name: "Windows Hello" },
+  "fa2b99dc-9e39-4257-8f92-4a30d23c4118": { name: "YubiKey 5" },
+  "cb69481e-8ff7-4039-93ec-0a2729a154a8": { name: "YubiKey 5" },
+  "2fc0579f-8113-47ea-b116-bb5a8db9202a": { name: "YubiKey 5" }
+};
+function inferDevicePasskeyName(ua) {
+  if (/iPhone/i.test(ua)) return "iPhone Passkey";
+  if (/iPad/i.test(ua)) return "iPad Passkey";
+  if (/Macintosh|Mac OS/i.test(ua)) return "Mac Passkey";
+  if (/Android/i.test(ua)) return "Android Passkey";
+  if (/Windows/i.test(ua)) return "Windows Passkey";
+  return "Unknown passkey provider";
+}
+function resolveAaguidProvider(aaguid, deviceFallback) {
+  if (!aaguid || aaguid === "00000000-0000-0000-0000-000000000000") {
+    return { name: deviceFallback || "Unknown passkey provider", icon: "" };
+  }
+  const hit = KNOWN_AAGUIDS[aaguid.toLowerCase()];
+  return hit ? { name: hit.name, icon: "" } : { name: deviceFallback || "Unknown passkey provider", icon: "" };
+}
+
+// Minimal deterministic RFC 8949 CBOR decoder
+function cborDecodeAt(bytes, startOffset = 0) {
+  let offset = startOffset;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function readLen(addInfo) {
+    if (addInfo < 24) return addInfo;
+    if (addInfo === 24) return bytes[offset++];
+    if (addInfo === 25) { const v = view.getUint16(offset, false); offset += 2; return v; }
+    if (addInfo === 26) { const v = view.getUint32(offset, false); offset += 4; return v; }
+    if (addInfo === 27) {
+      const hi = view.getUint32(offset, false), lo = view.getUint32(offset + 4, false);
+      offset += 8;
+      return hi * 4294967296 + lo;
+    }
+    throw new Error("Unsupported CBOR length");
+  }
+  function decodeItem() {
+    if (offset >= bytes.length) throw new Error("Unexpected end of CBOR");
+    const initial = bytes[offset++];
+    const major = initial >> 5;
+    const addInfo = initial & 0x1f;
+    if (major === 0) return readLen(addInfo);
+    if (major === 1) return -1 - readLen(addInfo);
+    if (major === 2) {
+      const len = readLen(addInfo);
+      const slice = bytes.slice(offset, offset + len);
+      offset += len;
+      return slice;
+    }
+    if (major === 3) {
+      const len = readLen(addInfo);
+      const str = new TextDecoder().decode(bytes.subarray(offset, offset + len));
+      offset += len;
+      return str;
+    }
+    if (major === 4) {
+      const arr = [];
+      if (addInfo === 31) {
+        while (bytes[offset] !== 0xff) arr.push(decodeItem());
+        offset++;
+        return arr;
+      }
+      const len = readLen(addInfo);
+      for (let i = 0; i < len; i++) arr.push(decodeItem());
+      return arr;
+    }
+    if (major === 5) {
+      const map = new Map();
+      if (addInfo === 31) {
+        while (bytes[offset] !== 0xff) {
+          const k = decodeItem();
+          map.set(k, decodeItem());
+        }
+        offset++;
+        return map;
+      }
+      const len = readLen(addInfo);
+      for (let i = 0; i < len; i++) {
+        const k = decodeItem();
+        map.set(k, decodeItem());
+      }
+      return map;
+    }
+    if (major === 6) {
+      readLen(addInfo);
+      return decodeItem();
+    }
+    if (major === 7) {
+      if (addInfo === 20) return false;
+      if (addInfo === 21) return true;
+      if (addInfo === 22) return null;
+      if (addInfo === 23) return undefined;
+      if (addInfo === 24) { offset++; return undefined; }
+      if (addInfo === 25) { offset += 2; return 0; }
+      if (addInfo === 26) { const v = view.getFloat32(offset, false); offset += 4; return v; }
+      if (addInfo === 27) { const v = view.getFloat64(offset, false); offset += 8; return v; }
+    }
+    throw new Error("Unsupported CBOR major type " + major);
+  }
+  const value = decodeItem();
+  return { value, offset };
+}
+
+function derEcdsaToP1363(der, coordSize = 32) {
+  if (der[0] !== 0x30) throw new Error("Invalid DER signature header");
+  let pos = 2;
+  if (der[1] & 0x80) pos = 2 + (der[1] & 0x7f);
+  if (der[pos++] !== 0x02) throw new Error("Invalid DER integer r");
+  const rLen = der[pos++];
+  let r = der.subarray(pos, pos + rLen);
+  pos += rLen;
+  if (der[pos++] !== 0x02) throw new Error("Invalid DER integer s");
+  const sLen = der[pos++];
+  let s = der.subarray(pos, pos + sLen);
+  while (r.length > coordSize && r[0] === 0) r = r.subarray(1);
+  while (s.length > coordSize && s[0] === 0) s = s.subarray(1);
+  if (r.length > coordSize || s.length > coordSize) throw new Error("Invalid ECDSA coordinate length");
+  const out = new Uint8Array(coordSize * 2);
+  out.set(r, coordSize - r.length);
+  out.set(s, coordSize * 2 - s.length);
+  return out;
+}
+
+async function importCosePublicKey(coseMap) {
+  if (!(coseMap instanceof Map)) throw new Error("COSE key must be a CBOR map");
+  const kty = coseMap.get(1);
+  const alg = coseMap.get(3);
+  if (alg === -7 && kty === 2 && coseMap.get(-1) === 1) {
+    const x = coseMap.get(-2), y = coseMap.get(-3);
+    if (!(x instanceof Uint8Array) || !(y instanceof Uint8Array)) throw new Error("Missing EC coordinates");
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "EC", crv: "P-256", x: toB64Url(x), y: toB64Url(y) },
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"]
+    );
+    return { alg, key };
+  }
+  if (alg === -257 && kty === 3) {
+    const n = coseMap.get(-1), e = coseMap.get(-2);
+    if (!(n instanceof Uint8Array) || !(e instanceof Uint8Array)) throw new Error("Missing RSA modulus/exponent");
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "RSA", n: toB64Url(n), e: toB64Url(e) },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    return { alg, key };
+  }
+  if (alg === -8 && kty === 1 && coseMap.get(-1) === 6) {
+    const x = coseMap.get(-2);
+    if (!(x instanceof Uint8Array)) throw new Error("Missing Ed25519 key bytes");
+    const key = await crypto.subtle.importKey(
+      "raw",
+      x,
+      { name: "Ed25519" },
+      false,
+      ["verify"]
+    );
+    return { alg, key };
+  }
+  throw new Error("Unsupported COSE algorithm: " + alg);
+}
+
+function parseClientData(b64UrlStr, expectedType, expectedChallenge, expectedOrigin) {
+  const bytes = fromB64Url(b64UrlStr);
+  let obj;
+  try { obj = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error("Malformed clientDataJSON"); }
+  if (!obj || obj.type !== expectedType) throw new Error("Unexpected WebAuthn ceremony type");
+  if (obj.challenge !== expectedChallenge) throw new Error("Challenge mismatch");
+  if (obj.origin !== expectedOrigin) throw new Error("Origin mismatch: " + obj.origin);
+  return { bytes, obj };
+}
+
+function parseAuthDataHeader(authData) {
+  if (!(authData instanceof Uint8Array) || authData.length < 37) throw new Error("Truncated authenticatorData");
+  const view = new DataView(authData.buffer, authData.byteOffset, authData.byteLength);
+  const rpIdHash = authData.subarray(0, 32);
+  const flags = authData[32];
+  const counter = view.getUint32(33, false);
+  return {
+    rpIdHash,
+    flags,
+    up: Boolean(flags & 0x01),
+    uv: Boolean(flags & 0x04),
+    be: Boolean(flags & 0x08),
+    bs: Boolean(flags & 0x10),
+    at: Boolean(flags & 0x40),
+    counter
+  };
+}
+
+async function verifyPasskeyRegistration({ credential, expectedChallenge, expectedOrigin, expectedRpId, requireUserVerification, allowedAlgs }) {
+  try {
+    const resp = credential.response || {};
+    if (!resp.clientDataJSON || !resp.attestationObject) {
+      return { ok: false, error: "Missing attestationObject or clientDataJSON" };
+    }
+    parseClientData(resp.clientDataJSON, "webauthn.create", expectedChallenge, expectedOrigin);
+    const attBytes = fromB64Url(resp.attestationObject);
+    const att = cborDecodeAt(attBytes, 0).value;
+    if (!(att instanceof Map)) return { ok: false, error: "Invalid attestationObject CBOR" };
+    const authData = att.get("authData");
+    const hdr = parseAuthDataHeader(authData);
+
+    const expectedRpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(expectedRpId)));
+    if (!bytesEqual(hdr.rpIdHash, expectedRpHash)) return { ok: false, error: "RP ID hash mismatch" };
+    if (!hdr.up) return { ok: false, error: "User presence flag missing" };
+    if (requireUserVerification && !hdr.uv) return { ok: false, error: "User verification required" };
+    if (!hdr.at || authData.length < 55) return { ok: false, error: "Attested credential data missing" };
+
+    const aaguid = formatUuid(authData.subarray(37, 53));
+    const credIdLen = (authData[53] << 8) | authData[54];
+    const credStart = 55;
+    const credEnd = credStart + credIdLen;
+    if (authData.length <= credEnd) return { ok: false, error: "Truncated credential ID" };
+    const credIdBytes = authData.subarray(credStart, credEnd);
+    const credId = toB64Url(credIdBytes);
+
+    const coseSlice = authData.subarray(credEnd);
+    const decodedCose = cborDecodeAt(coseSlice, 0);
+    const coseMap = decodedCose.value;
+    const cosePublicKeyBytes = coseSlice.subarray(0, decodedCose.offset);
+    const alg = coseMap instanceof Map ? coseMap.get(3) : undefined;
+    if (!allowedAlgs.includes(alg)) return { ok: false, error: "Disallowed COSE algorithm: " + alg };
+    await importCosePublicKey(coseMap);
+
+    return {
+      ok: true,
+      credId,
+      aaguid,
+      alg,
+      cosePublicKeyB64Url: toB64Url(cosePublicKeyBytes),
+      counter: hdr.counter,
+      credentialDeviceType: hdr.be ? "multiDevice" : "singleDevice",
+      credentialBackedUp: hdr.bs
+    };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : "Registration verification failed" };
+  }
+}
+
+async function verifyPasskeyAssertion({ credential, storedCred, expectedChallenge, expectedOrigin, expectedRpId, requireUserVerification }) {
+  try {
+    const resp = credential.response || {};
+    if (!resp.clientDataJSON || !resp.authenticatorData || !resp.signature) {
+      return { ok: false, error: "Missing WebAuthn assertion fields" };
+    }
+    const { bytes: clientDataBytes } = parseClientData(resp.clientDataJSON, "webauthn.get", expectedChallenge, expectedOrigin);
+    const authDataBytes = fromB64Url(resp.authenticatorData);
+    const hdr = parseAuthDataHeader(authDataBytes);
+
+    const expectedRpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(expectedRpId)));
+    if (!bytesEqual(hdr.rpIdHash, expectedRpHash)) return { ok: false, error: "RP ID hash mismatch" };
+    if (!hdr.up) return { ok: false, error: "User presence flag missing" };
+    if (requireUserVerification && !hdr.uv) return { ok: false, error: "User verification required" };
+
+    const clientHash = new Uint8Array(await crypto.subtle.digest("SHA-256", clientDataBytes));
+    const signedData = new Uint8Array(authDataBytes.length + clientHash.length);
+    signedData.set(authDataBytes, 0);
+    signedData.set(clientHash, authDataBytes.length);
+
+    const coseMap = cborDecodeAt(fromB64Url(storedCred.credentialPublicKey), 0).value;
+    const { alg, key } = await importCosePublicKey(coseMap);
+    const sigBytes = fromB64Url(resp.signature);
+
+    let verified = false;
+    if (alg === -7) {
+      const p1363 = derEcdsaToP1363(sigBytes, 32);
+      verified = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, p1363, signedData);
+    } else if (alg === -257) {
+      verified = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sigBytes, signedData);
+    } else if (alg === -8) {
+      verified = await crypto.subtle.verify("Ed25519", key, sigBytes, signedData);
+    }
+    if (!verified) return { ok: false, error: "Invalid passkey signature" };
+
+    const prevCounter = storedCred.counter || 0;
+    if ((hdr.counter > 0 || prevCounter > 0) && hdr.counter <= prevCounter) {
+      return { ok: false, error: "Passkey signature counter replay detected" };
+    }
+    return { ok: true, newCounter: hdr.counter };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : "Assertion verification failed" };
+  }
+}
+
+async function ensurePasskeyUserId(env, user) {
+  if (!user) return null;
+  if (!isValidB64Url(user.passkeyUserId)) {
+    user.passkeyUserId = toB64Url(crypto.getRandomValues(new Uint8Array(16)));
+    await saveUser(env, user);
+  }
+  return user;
+}
+async function getUserPasskeyIds(env, uid) {
+  const raw = await env.TRIPS.get("user_passkeys:" + uid);
+  if (!raw) return [];
+  try { const arr = JSON.parse(raw); return Array.isArray(arr) ? arr.filter(isValidB64Url) : []; } catch (e) { return []; }
+}
+async function listUserPasskeys(env, uid) {
+  const ids = await getUserPasskeyIds(env, uid);
+  const out = [];
+  for (const id of ids) {
+    const raw = await env.TRIPS.get("passkey:" + id);
+    if (!raw) continue;
+    try {
+      const c = JSON.parse(raw);
+      if (c && c.uid === uid && isValidB64Url(c.id)) out.push(c);
+    } catch (e) {}
+  }
+  return out;
+}
+function toPublicPasskeySummary(c) {
+  return {
+    id: c.id,
+    name: c.name || "Passkey",
+    aaguid: c.aaguid || "00000000-0000-0000-0000-000000000000",
+    providerIcon: c.providerIcon || "",
+    credentialDeviceType: c.credentialDeviceType || "multiDevice",
+    credentialBackedUp: Boolean(c.credentialBackedUp),
+    transports: Array.isArray(c.transports) ? c.transports : [],
+    registeredAt: c.registeredAt || 0,
+    lastUsedAt: c.lastUsedAt || null
+  };
 }
 
 async function authGuard(request, env) {

@@ -59,7 +59,7 @@ Fetch complete trip details including all segments and notes.
 - **Method**: `GET /api/v1/trips/:id`
 
 ### 4. `create_trip`
-Create a new multi-day trip container.
+Create a new multi-day trip container (supports both fixed dates and `dateUndecided: true` + `days` drafts).
 - **Method**: `POST /api/v1/trips`
 - **Payload**:
   ```json
@@ -73,6 +73,11 @@ Create a new multi-day trip container.
     "notes": "Autumn trip to Tokyo and Hakone"
   }
   ```
+
+### 4b. `set_trip_dates`
+Lock a departure date on an undecided multi-day draft trip and automatically map all `day` segments to calendar dates.
+- **Method**: `POST /api/v1/trips/:id/set-dates`
+- **Payload**: `{ "start": "2026-11-10" }` (optional `"end"`).
 
 ### 5. `update_trip`
 Modify trip dates, destination, notes, timezone, or photo.

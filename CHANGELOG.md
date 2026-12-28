@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.9.0] - 2026-12-29
+
+### Added / Passkey 無密碼登入與管理功能 (WebAuthn Passkeys Support)
+- **WebAuthn Passkey 後端驗證與憑證管理 (`worker.js`)**：
+  - 新增 `/auth/passkeys/login/options` 與 `/auth/passkeys/login/verify` 端點，支援可發現憑證（Discoverable Credentials）免輸入帳號快速登入，並以 Web Crypto API (`crypto.subtle`) 進行 CBOR/COSE 公鑰與簽章驗證（支援 `EdDSA` / `ES256` / `RS256`）及防重放計數器檢核。
+  - 新增 `/auth/passkeys/register/options`、`/auth/passkeys/register/verify`、`GET /auth/passkeys`、`PUT /auth/passkeys/:id`、`DELETE /auth/passkeys/:id` 與 `PUT /auth/passkeys/profile` 端點，支援 AAGUID 識別與多組裝置 Passkey 管理。
+- **前端 Passkey 登入、Conditional UI 與 Signal API 同步 (`travel-app.html`)**：
+  - 登入視窗支援 **Conditional UI**（`autocomplete="username webauthn"`）自動填入建議與「**使用 Passkey 快速登入**」按鈕，並於伺服器回傳 `404` 時透過 `PublicKeyCredential.signalUnknownCredential` 通知密碼管理員清除孤立憑證。
+  - 「設定 → 一般偏好」新增 **Passkey 通行金鑰管理面板**，提供建立、顯示建立/最近使用時間、重新命名、刪除及更新帳號顯示名稱，並透過 `signalAllAcceptedCredentials` / `signalCurrentUserDetails` 與瀏覽器密碼管理員保持同步。
+
+### Added / 時間未定多天數草稿版本與一鍵排定出發日期 (Undecided Multi-Day Draft Versions & 1-Click Date Locking)
+- **時間未定 · 先排天數版本 (`dateUndecided` / `days` / `versionTag`)**：
+  - 新增「時間未定」頁籤與行程建立/編輯切換模式，無需先填寫出發與回程日期，即可使用天數滑桿（1–30 天，或自由輸入至 90 天）建立「2 天版」、「3 天版」等多天數草稿行程。
+  - 時間未定行程內的細項規劃支援按 **Day 1、Day 2、Day 3...** 相對天數分組與時段 (`startTime` / `endTime` / `endDay`) 編排，並可從任一天數區塊直接點擊新增細項。
+  - 支援已定日期與時間未定之間的無損雙向切換（切換為時間未定時自動保留既有細項的相對第幾天與時段）。
+- **一鍵複製天數版本 (Clone as Another Duration Version)**：
+  - 旅程卡片新增「📋 複製版本」功能，可快速由 2 天版複製出 3 天版（或反之），自動保留既有 Day 1/Day 2 細項並安全調整跨天邊界。
+- **一鍵決定出發日期 (`openSetDatesModal` & `POST /api/v1/trips/:id/set-dates`)**：
+  - 時間未定草稿卡片提供「📅 決定出發日期」主按鈕，選取實際出發日（可微調回程日）後，自動計算結束日並將所有 `Day 1 ~ Day N` 細項（含時段與跨天住宿）自動換算為真實日曆日期，隨即轉入「即將出發」清單。
+- **AI 行程特助、分享與後端 API 全面相容**：
+  - AI 行程特助 (`dispatchAiChat` 與 `applyProposal`) 針對時間未定行程改用 `day` / `startTime` / `endTime` 提案格式，一鍵套用自動歸入對應天數。
+  - 旅伴唯讀分享頁面 (`shareTripHtml`)、JSON 匯出/匯入 (`doImport`) 與 `/api/v1/trips` RESTful API 完整支援時間未定行程與相對天數細項；`Google Calendar / ICS` 自動安全略過未定草稿。
+  - 完整更新 [travel-app.html](file:///Users/david/Documents/git/tbdavid2019/travel-roamradar/travel-app.html)、[worker.js](file:///Users/david/Documents/git/tbdavid2019/travel-roamradar/worker.js)、[public/app.html](file:///Users/david/Documents/git/tbdavid2019/travel-roamradar/public/app.html) 與文件規範。
+
 ## [2.8.1] - 2026-10-08
 
 ### Enhanced & Typography / 全站字型升級：JetBrains Mono 與 Google Fonts Noto Sans TC (Unified Typography with JetBrains Mono & Noto Sans TC)

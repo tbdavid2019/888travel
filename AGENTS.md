@@ -56,8 +56,11 @@ interface Trip {
   id: string;              // Unique identifier (UUID or timestamp-based UID)
   from: string;            // Origin IATA or city (e.g., "TPE", "OPO")
   to: string;              // Destination IATA or city (e.g., "NRT", "FNC")
-  start: string;           // Start date (YYYY-MM-DD)
-  end: string;             // End date (YYYY-MM-DD)
+  start: string;           // Start date (YYYY-MM-DD), or "" when dateUndecided is true
+  end: string;             // End date (YYYY-MM-DD), or "" when dateUndecided is true
+  dateUndecided?: boolean; // True for undated multi-day draft versions
+  days?: number;           // Planned trip length in days (e.g., 2, 3)
+  versionTag?: string;     // Optional version label (e.g., "2天版", "3天深度版")
   label: string;           // Trip title / label (e.g., "Tokyo Autumn")
   notes: string;           // Free-text notes
   segments: Segment[];     // Embedded itinerary items
@@ -75,8 +78,12 @@ interface Segment {
   type: "flight" | "hotel" | "car" | "ride" | "rail" | "other";
   name: string;            // Plan title (e.g., "BR198 TPE to NRT", "Hotel Gracery")
   address?: string;        // Location, address, or route
-  start?: string;          // Start date or datetime
+  start?: string;          // Start date or datetime (YYYY-MM-DD or YYYY-MM-DDTHH:mm)
   end?: string;            // End date or datetime
+  day?: number;            // 1-indexed relative day for undated drafts (Day 1, Day 2, ...)
+  endDay?: number;         // Optional relative end day for multi-day stays
+  startTime?: string;      // Optional HH:mm start time for undated drafts
+  endTime?: string;        // Optional HH:mm end time for undated drafts
   conf?: string;           // Confirmation / booking reference number
 }
 ```
@@ -115,7 +122,7 @@ interface Segment {
   - `GET /trips`: Returns all trips from KV.
   - `POST /trips`: Upserts a trip, merging manual segments with synced segments.
   - `POST /sync`: Pulls events from Google Calendar and recent confirmation emails from Gmail.
-  - `POST /auth/login`, `POST /auth/logout`, `GET /auth/status`: Single-user email + password session management.
+  - `POST /auth/login`, `POST /auth/logout`, `GET /auth/status`: Single-user / multi-tenant email + password, OTP, and WebAuthn Passkey session management (`/auth/passkeys/*`).
   - `POST /ics/token` & `GET /cal.ics`: Private subscribed calendar feed.
   - `POST /trips/share`: Generates temporary or persistent read-only companion link.
 - **Crons**:
