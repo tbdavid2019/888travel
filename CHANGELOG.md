@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.10.0] - 2026-12-29
+
+### Added / Multi-Token Agent API Keys (多組獨立 Agent API 金鑰管理)
+- **多組獨立 Agent Token 後端與安全性 (`worker.js`)**：
+  - 新增 `GET /settings/agent-keys`、`POST /settings/agent-keys`、`PUT /settings/agent-keys/:id` 與 `DELETE /settings/agent-keys/:id`，每個外部 AI Agent（如 Claude、OpenCode、Codex、Cursor）皆可配發獨立標籤名稱的 Bearer Token。
+  - 金鑰雜湊索引採用 `agent_tok_hash:<sha256>`，管理面板清單（`user_agent_tok:<uid>:<tid>`）不保存明文金鑰；撤銷時永久保留 revoked tombstone 並寫入不可逆之單調遞增 `agent_tok_revoked:<tid>` / `agent_tok_revoked_before:<uid>`，保留對 `/settings/agent-key` 單鍵輪替與舊版金鑰的相容清除。
+- **Agent 金鑰多筆管理介面 (`travel-app.html`, `public/app.html`)**：
+  - 「設定 → Agent API」支援輸入名稱（`#agentKeyNameInput`）、新增金鑰（`#agentKeyGen`）、建立時一次性顯示明文並於複製/切換後清空（`#keyOneTimeBox`）、金鑰清單個別改名/撤銷（`#agentKeysList`），以及一鍵全部撤銷（`#agentKeyRevoke`）；通用系統提示詞改用 `<YOUR_AGENT_API_KEY>` 佔位符以避免誤複製。
+
+### Security & Hardening / Passkey、同步與離線快取強化
+- **WebAuthn Passkey 與工作階段防護 (`worker.js`, `travel-app.html`)**：
+  - Passkey 索引全面改採 `user_pk:<uid>:<credId>`、`passkey_owner:<credId>` 與 `passkey_revoked_before:<credId>`，登入驗證強制檢核 `userVerification: "required"` 與 `purpose === "login"`、限制挑戰重放快取大小並支援註冊冪等重試；區分 `sessionTagged` 與 `user_legacy_cutoff` `[min, max]` 區間避免誤踢舊版密碼/OTP 工作階段，且僅在確定非重試之 4xx 錯誤（排除 `409` 與 `already used`）時呼叫 `signalUnknownCredential`。
+- **雲端同步與未定草稿邊界修正 (`worker.js`, `travel-app.html`)**：
+  - `runSync` 改於外部 Gmail / Google Calendar 請求完成後對最新儲存庫重新 Rebase 合併，保留同步期間使用者編輯與新建立行程的 `calEventId`，並尊重 `/gmail/rescan`（`seenResetAt`）與 `/plans/reset`（`plansResetAt`），同時限制 `unfiled` 清單上限為 20 筆。
+  - `/plans/reset` 與 `/gcal/test` 補齊 `usr_admin` 管理員權限檢查；`PUT /api/v1/trips/:id` 清空行程日期時先轉換既有細項為相對天數；修正手動跨夜退房時間、整數 `day`/`endDay` 驗證、Copilot 提案去重及草稿渲染天數上限（90 天）。
+- **Service Worker 快取邊界收緊 (`sw.js`, `public/sw.js`)**：
+  - 升級快取命名空間至 `travel-v8`，僅允許靜態殼與 `/screenshots/*` 寫入快取且排入 `e.waitUntil(...)`；離線時僅針對 `navigate` 請求回退 `/app`，非頁面靜態資源不再誤回傳 HTML。
+
 ## [2.9.0] - 2026-12-29
 
 ### Added / Passkey 無密碼登入與管理功能 (WebAuthn Passkeys Support)

@@ -66,7 +66,7 @@ export default {
           shared_ai_pool: false,
           version: 2
         });
-        const token = await createSession(env, adminUser);
+        const token = await createSession(env, adminUser, { authMethod: "password" });
         ctx.waitUntil(pingInstallCount(env));
         return okLogin(token, adminUser);
       }
@@ -93,7 +93,7 @@ export default {
       if (user.passwordHash !== hash) return cors(json({ error: "wrong email or password" }, 401));
       if (user.status === "disabled") return cors(json({ error: "account is suspended" }, 403));
 
-      const token = await createSession(env, user);
+      const token = await createSession(env, user, { authMethod: "password" });
       return okLogin(token, user);
     }
 
@@ -142,7 +142,7 @@ export default {
       await saveUser(env, newUser);
       await saveTenantStore(env, uid, { trips: {}, seenEmails: {}, deletedSegs: {} });
 
-      const token = await createSession(env, newUser);
+      const token = await createSession(env, newUser, { authMethod: "password" });
       return okLogin(token, newUser, 201);
     }
 
@@ -274,7 +274,7 @@ export default {
           shared_ai_pool: false,
           version: 2
         });
-        const token = await createSession(env, adminUser);
+        const token = await createSession(env, adminUser, { authMethod: "otp" });
         ctx.waitUntil(pingInstallCount(env));
         return okLogin(token, adminUser);
       }
@@ -313,7 +313,7 @@ export default {
         }
       }
 
-      const token = await createSession(env, user);
+      const token = await createSession(env, user, { authMethod: "otp" });
       return okLogin(token, user);
     }
 
@@ -339,10 +339,10 @@ export default {
         challenge,
         rpId,
         purpose: "login",
-        userVerification: "preferred",
+        userVerification: "required",
         createdAt: Date.now()
       }), { expirationTtl: 300 });
-      return cors(json({
+      return noStore(cors(json({
         ok: true,
         challengeId,
         options: {
@@ -350,9 +350,9 @@ export default {
           rpId,
           timeout: 60000,
           allowCredentials: [],
-          userVerification: "preferred"
+          userVerification: "required"
         }
-      }));
+      })));
     }
 
     if (url.pathname === "/auth/passkeys/login/verify" && request.method === "POST") {
@@ -360,72 +360,131 @@ export default {
       const challengeId = String(body.challengeId || "").trim();
       const credential = body.credential;
       if (!challengeId || !credential || !credential.id || !credential.response) {
-        return cors(json({ error: "Invalid passkey assertion payload" }, 400));
+        return noStore(cors(json({ error: "Invalid passkey assertion payload" }, 400)));
       }
-      const chalRaw = await env.TRIPS.get("pk_chal:" + challengeId);
-      if (!chalRaw) {
-        return cors(json({ error: "Passkey challenge expired, please try again / 驗證挑戰已過期，請重試" }, 400));
+      if (isChallengeMarkedUsed(challengeId)) {
+        return noStore(cors(json({ error: "Passkey challenge already used" }, 400)));
       }
-      await env.TRIPS.delete("pk_chal:" + challengeId);
+
+      const [chalRaw, chalUsed] = await Promise.all([
+        env.TRIPS.get("pk_chal:" + challengeId),
+        env.TRIPS.get("pk_chal_used:" + challengeId)
+      ]);
+      if (!chalRaw || chalUsed) {
+        return noStore(cors(json({ error: "Passkey challenge expired, please try again / 驗證挑戰已過期，請重試" }, 400)));
+      }
       let chalData;
       try { chalData = JSON.parse(chalRaw); } catch (e) { chalData = null; }
       if (!chalData || chalData.purpose !== "login") {
-        return cors(json({ error: "Invalid passkey challenge state" }, 400));
+        return noStore(cors(json({ error: "Invalid passkey challenge state" }, 400)));
       }
+      if (!markChallengeUsed(challengeId)) {
+        return noStore(cors(json({ error: "Passkey challenge already used" }, 400)));
+      }
+      await Promise.all([
+        env.TRIPS.put("pk_chal_used:" + challengeId, "1", { expirationTtl: 360 }),
+        env.TRIPS.delete("pk_chal:" + challengeId)
+      ]);
 
       const credId = String(credential.id).trim();
       if (!isValidB64Url(credId)) {
-        return cors(json({ error: "Malformed credential ID" }, 400));
+        return noStore(cors(json({ error: "Malformed credential ID" }, 400)));
       }
-      const credRaw = await env.TRIPS.get("passkey:" + credId);
+      const [revBefore, credRaw] = await Promise.all([
+        env.TRIPS.get("passkey_revoked_before:" + credId),
+        env.TRIPS.get("passkey:" + credId)
+      ]);
       if (!credRaw) {
-        return cors(json({ error: "Passkey not found on server / 伺服器查無此 Passkey，可能已被移除" }, 404));
+        return noStore(cors(json({ error: "Passkey not found on server / 伺服器查無此 Passkey，可能已被移除" }, 404)));
       }
       let storedCred;
       try { storedCred = JSON.parse(credRaw); } catch (e) { storedCred = null; }
       if (!storedCred || !storedCred.uid || !storedCred.credentialPublicKey) {
-        return cors(json({ error: "Corrupted passkey record" }, 404));
+        return noStore(cors(json({ error: "Corrupted passkey record" }, 404)));
       }
+      if (revBefore && (storedCred.registeredAt || 0) <= Number(revBefore)) {
+        return noStore(cors(json({ error: "Passkey not found on server / 伺服器查無此 Passkey，可能已被移除" }, 404)));
+      }
+      const [pkLink, userIds] = await Promise.all([
+        env.TRIPS.get("user_pk:" + storedCred.uid + ":" + credId),
+        getUserPasskeyIds(env, storedCred.uid)
+      ]);
+      if (!pkLink && !userIds.includes(credId)) {
+        return noStore(cors(json({ error: "Passkey registration incomplete or syncing, please retry / Passkey 尚未完成綁定或正在同步，請重試" }, 503)));
+      }
+
+      let usage = null;
+      try {
+        usage = await getPasskeyUsage(env, credId);
+      } catch (e) {
+        return noStore(cors(json({ error: "Temporary storage error verifying passkey, please retry" }, 503)));
+      }
+      const effectiveCounter = usage && typeof usage.counter === "number" ? usage.counter : (storedCred.counter || 0);
 
       const verification = await verifyPasskeyAssertion({
         credential,
-        storedCred,
+        storedCred: { ...storedCred, counter: effectiveCounter },
         expectedChallenge: chalData.challenge,
         expectedOrigin: getPasskeyOrigin(url, env),
         expectedRpId: chalData.rpId,
         requireUserVerification: chalData.userVerification === "required"
       });
       if (!verification.ok) {
-        return cors(json({ error: verification.error || "Passkey verification failed" }, 401));
+        return noStore(cors(json({ error: verification.error || "Passkey verification failed" }, 401)));
       }
 
       const user = await getUserById(env, storedCred.uid);
       if (!user) {
-        return cors(json({ error: "Associated user account not found" }, 404));
+        return noStore(cors(json({ error: "Associated user account not found" }, 404)));
       }
       if (user.status === "disabled") {
-        return cors(json({ error: "account is suspended" }, 403));
+        return noStore(cors(json({ error: "account is suspended" }, 403)));
       }
 
-      storedCred.counter = verification.newCounter;
-      storedCred.lastUsedAt = Date.now();
-      await env.TRIPS.put("passkey:" + credId, JSON.stringify(storedCred));
+      const revBeforeMid = await env.TRIPS.get("passkey_revoked_before:" + credId);
+      if (revBeforeMid && (storedCred.registeredAt || 0) <= Number(revBeforeMid)) {
+        return noStore(cors(json({ error: "Passkey has been revoked" }, 404)));
+      }
 
-      const token = await createSession(env, user);
-      return okLogin(token, user);
+      const nextUsage = {
+        counter: verification.newCounter,
+        lastUsedAt: Date.now()
+      };
+      if (verification.newCounter > effectiveCounter) {
+        try {
+          await savePasskeyUsage(env, credId, nextUsage);
+        } catch (e) {
+          return noStore(cors(json({ error: "Temporary storage error updating passkey usage, please retry" }, 503)));
+        }
+      } else {
+        const bgUsage = savePasskeyUsage(env, credId, nextUsage).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bgUsage);
+      }
+
+      const token = await createSession(env, user, {
+        authMethod: "passkey",
+        passkeyId: credId,
+        passkeyRegisteredAt: storedCred.registeredAt || 0
+      });
+      const revBeforePost = await env.TRIPS.get("passkey_revoked_before:" + credId);
+      if (revBeforePost && (storedCred.registeredAt || 0) <= Number(revBeforePost)) {
+        await env.TRIPS.delete("session:" + token);
+        return noStore(cors(json({ error: "Passkey has been revoked" }, 404)));
+      }
+      return noStore(okLogin(token, user));
     }
 
     if (url.pathname.startsWith("/auth/passkeys")) {
       const blocked = await authGuard(request, env);
-      if (blocked) return cors(blocked);
+      if (blocked) return noStore(cors(blocked));
       const session = request.session;
       const user = await ensurePasskeyUserId(env, await getUserById(env, session.uid));
-      if (!user) return cors(json({ error: "User record not found" }, 404));
+      if (!user) return noStore(cors(json({ error: "User record not found" }, 404)));
       const rpId = getPasskeyRpId(url, env);
 
       if (url.pathname === "/auth/passkeys/register/options" && request.method === "GET") {
         const promotion = url.searchParams.get("promotion") === "1";
-        const existingCreds = await listUserPasskeys(env, user.uid);
+        const { creds: existingCreds } = await listUserPasskeys(env, user.uid);
         const challenge = toB64Url(crypto.getRandomValues(new Uint8Array(32)));
         const challengeId = randHex(16);
         await env.TRIPS.put("pk_chal:" + challengeId, JSON.stringify({
@@ -433,18 +492,18 @@ export default {
           rpId,
           uid: user.uid,
           purpose: "register",
-          userVerification: "preferred",
+          userVerification: "required",
           createdAt: Date.now()
         }), { expirationTtl: 300 });
 
         const authenticatorSelection = {
           residentKey: "required",
           requireResidentKey: true,
-          userVerification: "preferred"
+          userVerification: "required"
         };
         if (promotion) authenticatorSelection.authenticatorAttachment = "platform";
 
-        return cors(json({
+        return noStore(cors(json({
           ok: true,
           challengeId,
           options: {
@@ -469,7 +528,7 @@ export default {
             attestation: "none",
             timeout: 60000
           }
-        }));
+        })));
       }
 
       if (url.pathname === "/auth/passkeys/register/verify" && request.method === "POST") {
@@ -478,135 +537,264 @@ export default {
         const credential = body.credential;
         const customName = body.name ? String(body.name).trim() : "";
         if (!challengeId || !credential || !credential.id || !credential.response) {
-          return cors(json({ error: "Invalid passkey registration payload" }, 400));
+          return noStore(cors(json({ error: "Invalid passkey registration payload" }, 400)));
         }
-        const chalRaw = await env.TRIPS.get("pk_chal:" + challengeId);
-        if (!chalRaw) {
-          return cors(json({ error: "Registration challenge expired, please retry" }, 400));
+        if (inFlightRegisterChallenges.has(challengeId)) {
+          return noStore(cors(json({ error: "Registration verification already in progress" }, 409)));
         }
-        await env.TRIPS.delete("pk_chal:" + challengeId);
-        let chalData;
-        try { chalData = JSON.parse(chalRaw); } catch (e) { chalData = null; }
-        if (!chalData || chalData.purpose !== "register" || chalData.uid !== user.uid) {
-          return cors(json({ error: "Registration challenge mismatch" }, 400));
-        }
-
-        const reg = await verifyPasskeyRegistration({
-          credential,
-          expectedChallenge: chalData.challenge,
-          expectedOrigin: getPasskeyOrigin(url, env),
-          expectedRpId: chalData.rpId,
-          requireUserVerification: chalData.userVerification === "required",
-          allowedAlgs: [-8, -7, -257]
-        });
-        if (!reg.ok) {
-          return cors(json({ error: reg.error || "Failed to verify passkey registration" }, 400));
-        }
-
-        const existingGlobal = await env.TRIPS.get("passkey:" + reg.credId);
-        if (existingGlobal) {
-          let prev;
-          try { prev = JSON.parse(existingGlobal); } catch (e) {}
-          if (prev && prev.uid !== user.uid) {
-            return cors(json({ error: "Credential already bound to another account" }, 409));
+        inFlightRegisterChallenges.add(challengeId);
+        try {
+          const [chalRaw, chalUsed, revBeforePrev, ownerPrev] = await Promise.all([
+            env.TRIPS.get("pk_chal:" + challengeId),
+            env.TRIPS.get("pk_chal_used:" + challengeId),
+            env.TRIPS.get("passkey_revoked_before:" + String(credential.id || "").trim()),
+            env.TRIPS.get("passkey_owner:" + String(credential.id || "").trim())
+          ]);
+          if (chalUsed) {
+            try {
+              const usedMeta = JSON.parse(chalUsed);
+              const reqCredId = String(credential.id || "").trim();
+              if (usedMeta && usedMeta.ok && usedMeta.uid === user.uid && usedMeta.credId && usedMeta.credId === reqCredId) {
+                const [existingRaw, existingLink] = await Promise.all([
+                  env.TRIPS.get("passkey:" + reqCredId),
+                  env.TRIPS.get("user_pk:" + user.uid + ":" + reqCredId)
+                ]);
+                if (existingRaw && existingLink) {
+                  const existingCred = JSON.parse(existingRaw);
+                  const isRevokedCred = Boolean(revBeforePrev && (existingCred.registeredAt || 0) <= Number(revBeforePrev));
+                  if (existingCred && existingCred.uid === user.uid && !isRevokedCred) {
+                    return noStore(cors(json({
+                      ok: true,
+                      idempotentRetry: true,
+                      rpId,
+                      userId: user.passkeyUserId,
+                      credential: toPublicPasskeySummary(existingCred)
+                    }, 200)));
+                  }
+                }
+              }
+            } catch (e) {}
+            return noStore(cors(json({ error: "Registration challenge already used" }, 400)));
           }
-          return cors(json({ error: "This passkey is already registered" }, 409));
-        }
+          if (isChallengeMarkedUsed(challengeId) || !chalRaw) {
+            return noStore(cors(json({ error: "Registration challenge expired, please retry" }, 400)));
+          }
+          let chalData;
+          try { chalData = JSON.parse(chalRaw); } catch (e) { chalData = null; }
+          if (!chalData || chalData.purpose !== "register" || chalData.uid !== user.uid) {
+            await consumePasskeyChallenge(env, challengeId);
+            return noStore(cors(json({ error: "Registration challenge mismatch" }, 400)));
+          }
 
-        const uaLabel = inferDevicePasskeyName(request.headers.get("User-Agent") || "");
-        const providerInfo = resolveAaguidProvider(reg.aaguid, uaLabel);
-        const now = Date.now();
-        const storedCred = {
-          id: reg.credId,
-          uid: user.uid,
-          passkeyUserId: user.passkeyUserId,
-          credentialPublicKey: reg.cosePublicKeyB64Url,
-          alg: reg.alg,
-          credentialType: "public-key",
-          credentialDeviceType: reg.credentialDeviceType,
-          credentialBackedUp: reg.credentialBackedUp,
-          aaguid: reg.aaguid,
-          name: customName || providerInfo.name,
-          providerIcon: providerInfo.icon || "",
-          transports: Array.isArray(credential.response.transports) ? credential.response.transports.map(String) : [],
-          counter: reg.counter,
-          registeredAt: now,
-          lastUsedAt: null
-        };
-        await env.TRIPS.put("passkey:" + reg.credId, JSON.stringify(storedCred));
-        const ids = await getUserPasskeyIds(env, user.uid);
-        if (!ids.includes(reg.credId)) {
-          ids.push(reg.credId);
-          await env.TRIPS.put("user_passkeys:" + user.uid, JSON.stringify(ids));
+          const reg = await verifyPasskeyRegistration({
+            credential,
+            expectedChallenge: chalData.challenge,
+            expectedOrigin: getPasskeyOrigin(url, env),
+            expectedRpId: chalData.rpId,
+            requireUserVerification: chalData.userVerification === "required",
+            allowedAlgs: [-8, -7, -257]
+          });
+          if (!reg.ok) {
+            await consumePasskeyChallenge(env, challengeId);
+            return noStore(cors(json({ error: reg.error || "Failed to verify passkey registration" }, 400)));
+          }
+
+          const ids = await getUserPasskeyIds(env, user.uid);
+          const [existingGlobal, revBeforeReg, ownerReg] = await Promise.all([
+            env.TRIPS.get("passkey:" + reg.credId),
+            env.TRIPS.get("passkey_revoked_before:" + reg.credId),
+            env.TRIPS.get("passkey_owner:" + reg.credId)
+          ]);
+          const effectiveOwner = ownerReg || ownerPrev;
+          const effectiveRevBefore = revBeforeReg || revBeforePrev;
+          if (effectiveOwner && effectiveOwner !== user.uid) {
+            await consumePasskeyChallenge(env, challengeId);
+            return noStore(cors(json({ error: "Credential already bound to another account" }, 409)));
+          }
+          if (existingGlobal) {
+            let prev;
+            try { prev = JSON.parse(existingGlobal); } catch (e) {}
+            if (prev && prev.uid && prev.uid !== user.uid) {
+              await consumePasskeyChallenge(env, challengeId);
+              return noStore(cors(json({ error: "Credential already bound to another account" }, 409)));
+            }
+            const prevValid = prev && prev.uid && prev.credentialPublicKey && (!effectiveRevBefore || (prev.registeredAt || 0) > Number(effectiveRevBefore));
+            if (prevValid && prev.uid === user.uid && ids.includes(reg.credId)) {
+              await consumePasskeyChallenge(env, challengeId);
+              return noStore(cors(json({ error: "This passkey is already registered" }, 409)));
+            }
+          }
+
+          const uaLabel = inferDevicePasskeyName(request.headers.get("User-Agent") || "");
+          const providerInfo = resolveAaguidProvider(reg.aaguid, uaLabel);
+          const now = Math.max(Date.now(), (Number(effectiveRevBefore) || 0) + 1);
+          const storedCred = {
+            id: reg.credId,
+            uid: user.uid,
+            passkeyUserId: user.passkeyUserId,
+            credentialPublicKey: reg.cosePublicKeyB64Url,
+            alg: reg.alg,
+            credentialType: "public-key",
+            credentialDeviceType: reg.credentialDeviceType,
+            credentialBackedUp: reg.credentialBackedUp,
+            aaguid: reg.aaguid,
+            name: customName || providerInfo.name,
+            providerIcon: providerInfo.icon || "",
+            transports: Array.isArray(credential.response.transports) ? credential.response.transports.map(String) : [],
+            counter: reg.counter,
+            registeredAt: now,
+            lastUsedAt: null,
+            sessionTagged: true
+          };
+          // Write user_pk index, durable owner lock, and metadata BEFORE passkey:<id>.
+          await Promise.all([
+            savePasskeyUsage(env, reg.credId, { counter: reg.counter, lastUsedAt: null }),
+            savePasskeyName(env, reg.credId, storedCred.name),
+            env.TRIPS.put("passkey_owner:" + reg.credId, user.uid),
+            env.TRIPS.put("user_pk:" + user.uid + ":" + reg.credId, "1")
+          ]);
+          await env.TRIPS.put("passkey:" + reg.credId, JSON.stringify(storedCred));
+          await consumePasskeyChallenge(env, challengeId, { ok: true, uid: user.uid, credId: reg.credId });
+          return noStore(cors(json({
+            ok: true,
+            rpId,
+            userId: user.passkeyUserId,
+            credential: toPublicPasskeySummary(storedCred)
+          }, 201)));
+        } finally {
+          inFlightRegisterChallenges.delete(challengeId);
         }
-        return cors(json({
-          ok: true,
-          rpId,
-          userId: user.passkeyUserId,
-          credential: toPublicPasskeySummary(storedCred)
-        }, 201));
       }
 
       if (url.pathname === "/auth/passkeys" && request.method === "GET") {
-        const creds = await listUserPasskeys(env, user.uid);
-        return cors(json({
+        const { creds, complete } = await listUserPasskeys(env, user.uid);
+        return noStore(cors(json({
           ok: true,
           rpId,
           userId: user.passkeyUserId,
           name: user.email,
           displayName: user.displayName || user.email,
+          complete,
           credentials: creds.map(toPublicPasskeySummary)
-        }));
+        })));
       }
 
       if (url.pathname === "/auth/passkeys/profile" && request.method === "PUT") {
         const body = await request.json().catch(() => ({}));
         const displayName = String(body.displayName || "").trim();
-        if (!displayName) return cors(json({ error: "Display name cannot be empty" }, 400));
+        if (!displayName) return noStore(cors(json({ error: "Display name cannot be empty" }, 400)));
         user.displayName = displayName.slice(0, 80);
         await saveUser(env, user);
-        return cors(json({
+        return noStore(cors(json({
           ok: true,
           rpId,
           userId: user.passkeyUserId,
           name: user.email,
           displayName: user.displayName
-        }));
+        })));
       }
 
       const pkItemMatch = url.pathname.match(/^\/auth\/passkeys\/([A-Za-z0-9_-]+)\/?$/);
       if (pkItemMatch && request.method === "PUT") {
         const credId = pkItemMatch[1];
-        const raw = await env.TRIPS.get("passkey:" + credId);
-        if (!raw) return cors(json({ error: "Credential not found." }, 404));
+        const [raw, revBefore] = await Promise.all([
+          env.TRIPS.get("passkey:" + credId),
+          env.TRIPS.get("passkey_revoked_before:" + credId)
+        ]);
+        if (!raw) return noStore(cors(json({ error: "Credential not found." }, 404)));
         const cred = JSON.parse(raw);
-        if (cred.uid !== user.uid) return cors(json({ error: "Credential not found." }, 404));
+        if (cred.uid !== user.uid || (revBefore && (cred.registeredAt || 0) <= Number(revBefore))) {
+          return noStore(cors(json({ error: "Credential not found." }, 404)));
+        }
         const body = await request.json().catch(() => ({}));
         const newName = String(body.name || "").trim();
-        if (!newName) return cors(json({ error: "Name cannot be empty" }, 400));
-        cred.name = newName.slice(0, 80);
-        await env.TRIPS.put("passkey:" + credId, JSON.stringify(cred));
-        return cors(json({ ok: true, credential: toPublicPasskeySummary(cred) }));
+        if (!newName) return noStore(cors(json({ error: "Name cannot be empty" }, 400)));
+        const cleanName = newName.slice(0, 80);
+        await savePasskeyName(env, credId, cleanName);
+        const usage = await getPasskeyUsage(env, credId);
+        return noStore(cors(json({ ok: true, credential: toPublicPasskeySummary({ ...cred, ...(usage || {}), name: cleanName }) })));
       }
 
       if (pkItemMatch && request.method === "DELETE") {
         const credId = pkItemMatch[1];
-        const raw = await env.TRIPS.get("passkey:" + credId);
-        if (!raw) return cors(json({ error: "Credential not found." }, 404));
-        const cred = JSON.parse(raw);
-        if (cred.uid !== user.uid) return cors(json({ error: "Credential not found." }, 404));
-        await env.TRIPS.delete("passkey:" + credId);
-        const ids = (await getUserPasskeyIds(env, user.uid)).filter((x) => x !== credId);
-        await env.TRIPS.put("user_passkeys:" + user.uid, JSON.stringify(ids));
-        return cors(json({
+        const [raw, revBefore, pkLink, legacyIds] = await Promise.all([
+          env.TRIPS.get("passkey:" + credId),
+          env.TRIPS.get("passkey_revoked_before:" + credId),
+          env.TRIPS.get("user_pk:" + user.uid + ":" + credId),
+          getLegacyUserPasskeyIds(env, user.uid)
+        ]);
+        let cred = null;
+        if (raw) { try { cred = JSON.parse(raw); } catch (e) { cred = null; } }
+        if (raw && (!cred || cred.uid !== user.uid)) {
+          return noStore(cors(json({ error: "Credential not found." }, 404)));
+        }
+        if (!raw && !pkLink && !legacyIds.includes(credId)) {
+          return noStore(cors(json({ error: "Credential not found." }, 404)));
+        }
+        const callerHeader = request.headers.get("X-Auth") || "";
+        const callerCookie = ((request.headers.get("Cookie") || "").match(/(?:^|;\s*)tk=([^;]+)/) || [])[1] || "";
+        const callerToken = callerHeader || callerCookie;
+        // Only preserve callers that explicitly authenticated with a non-passkey session;
+        // untagged pre-upgrade sessions must never be promoted or exempted from revocation.
+        const preserveCaller = (session.authMethod === "password" || session.authMethod === "otp") ? callerToken : "";
+        const revTs = String(Math.max(Number(revBefore) || 0, Date.now(), (cred && cred.registeredAt) || 0));
+        // 1. Write durable watermark, owner lock, and legacy cutoff FIRST, then complete all
+        // credential/index deletions in O(1) KV ops so large session namespaces never block cleanup.
+        const writes = [
+          env.TRIPS.put("passkey_revoked_before:" + credId, revTs),
+          env.TRIPS.put("passkey_owner:" + credId, user.uid)
+        ];
+        // Only pre-upgrade passkeys (without sessionTagged) can have issued untagged sessions;
+        // post-upgrade passkeys always tag sessions with passkeyId so password/OTP sessions stay safe.
+        if (!cred || !cred.sessionTagged) {
+          const prevCutRaw = await env.TRIPS.get("user_legacy_cutoff:" + user.uid);
+          let prevMin = Infinity, prevMax = 0;
+          if (prevCutRaw) {
+            try {
+              const p = JSON.parse(prevCutRaw);
+              if (p && typeof p === "object") {
+                if (typeof p.min === "number") prevMin = p.min;
+                if (typeof p.max === "number") prevMax = p.max;
+              }
+            } catch (e) { prevMax = Number(prevCutRaw) || 0; prevMin = 0; }
+          }
+          const curMin = (cred && cred.registeredAt) || 0;
+          const nextMin = Math.min(prevMin, curMin);
+          const nextMax = Math.max(prevMax, Number(revTs));
+          writes.push(env.TRIPS.put("user_legacy_cutoff:" + user.uid, JSON.stringify({
+            min: Number.isFinite(nextMin) ? nextMin : curMin,
+            max: nextMax
+          })));
+        }
+        await Promise.all(writes);
+        await Promise.all([
+          env.TRIPS.delete("passkey:" + credId),
+          env.TRIPS.delete("passkey_usage:" + credId),
+          env.TRIPS.delete("passkey_name:" + credId),
+          env.TRIPS.delete("user_pk:" + user.uid + ":" + credId)
+        ]);
+        if (legacyIds.includes(credId)) {
+          const nextLegacy = legacyIds.filter((x) => x !== credId);
+          await env.TRIPS.put("user_passkeys:" + user.uid, JSON.stringify(nextLegacy));
+        }
+        // Best-effort bounded session key cleanup in background; resolveSessionToken already
+        // enforces passkey_revoked_before and legacyCutoff deterministically on every request.
+        const legacyRange = (!cred || !cred.sessionTagged)
+          ? { min: (cred && cred.registeredAt) || 0, max: Number(revTs) }
+          : null;
+        const sweepPromise = revokeActivePasskeySessions(env, user.uid, credId, Number(revTs), preserveCaller, 25, legacyRange).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(sweepPromise);
+        else await sweepPromise;
+        const remainingIds = (await getUserPasskeyIds(env, user.uid)).filter((x) => x !== credId);
+        return noStore(cors(json({
           ok: true,
           rpId,
           userId: user.passkeyUserId,
-          remainingIds: ids
-        }));
+          remainingIds
+        })));
       }
 
-      return cors(json({ error: "Not found" }, 404));
+      return noStore(cors(json({ error: "Not found" }, 404)));
     }
 
     // --- Admin: System Configuration (Registration Toggle & Shared AI Pool)
@@ -656,13 +844,7 @@ export default {
       const cm = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)tk=([^;]+)/);
       const token = t || (cm ? cm[1] : "");
 
-      let session = await resolveSession(request, env);
-      if (!session && token && token.startsWith("s_")) {
-        const raw = await env.TRIPS.get("session:" + token);
-        if (raw) {
-          try { session = JSON.parse(raw); } catch(e) {}
-        }
-      }
+      const session = (await resolveSession(request, env)) || (t ? await resolveSessionToken(t, env) : null);
 
       const isLegacyAuth = stored && (token === stored);
       if (!session && !isLegacyAuth)
@@ -818,7 +1000,7 @@ export default {
           .sort(segCmp);
 
         const maxSegDay = initialSegs.reduce((mx, s) => Math.max(mx, s.endDay || s.day || 0), 0);
-        const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || maxSegDay || 1);
+        const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || 0, maxSegDay || 0);
 
         store.trips[id] = {
           id,
@@ -888,13 +1070,27 @@ export default {
         if (body.note !== undefined) s.note = String(body.note).trim();
         if (body.start !== undefined) s.start = String(body.start).slice(0, 16);
         if (body.end !== undefined) s.end = String(body.end).slice(0, 16);
-        if (body.day !== undefined) s.day = Math.max(1, parseInt(body.day, 10) || 1);
-        if (body.endDay !== undefined) {
-          const ed = parseInt(body.endDay, 10);
-          if (ed >= 1) s.endDay = ed; else delete s.endDay;
+        if (body.day !== undefined) {
+          const pd = Number(body.day);
+          if (!Number.isInteger(pd) || pd < 1) {
+            return cors(json({ error: "Invalid 'day' value (integer >= 1 required)" }, 400));
+          }
+          s.day = pd;
+          if (s.endDay && s.endDay <= s.day) delete s.endDay;
         }
-        if (body.startTime !== undefined) s.startTime = String(body.startTime || "").slice(0, 5);
-        if (body.endTime !== undefined) s.endTime = String(body.endTime || "").slice(0, 5);
+        if (body.endDay !== undefined) {
+          if (body.endDay === null || body.endDay === "") {
+            delete s.endDay;
+          } else {
+            const ed = Number(body.endDay);
+            if (!Number.isInteger(ed) || ed < 1) {
+              return cors(json({ error: "Invalid 'endDay' value (integer >= 1 required)" }, 400));
+            }
+            if (ed > (s.day || 1)) s.endDay = ed; else delete s.endDay;
+          }
+        }
+        if (body.startTime !== undefined) s.startTime = normTime(body.startTime);
+        if (body.endTime !== undefined) s.endTime = normTime(body.endTime);
         if (body.conf !== undefined) s.conf = String(body.conf).trim();
         if (body.rating !== undefined) s.rating = body.rating;
         if (body.userRatingsTotal !== undefined) s.userRatingsTotal = body.userRatingsTotal;
@@ -985,27 +1181,64 @@ export default {
           if (body.timezone !== undefined) t.timezone = String(body.timezone).trim();
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
+          let pendingCalDelete = "";
           if (body.dateUndecided === true) {
-            convertTripToUndecided(t, body.days);
+            if (!isUndecidedTrip(t)) {
+              pendingCalDelete = t.calEventId || "";
+              delete t.calEventId;
+              convertTripToUndecided(t, body.days);
+            } else if (body.days !== undefined) {
+              const d = Math.max(1, parseInt(body.days, 10) || 1);
+              t.days = d;
+              clampDraftSegments(t, d);
+            }
           } else if (body.start !== undefined || body.end !== undefined) {
             const ns = body.start !== undefined ? norm(body.start) : t.start;
             const ne = body.end !== undefined ? norm(body.end) : t.end;
+            if (body.start !== undefined && ns !== "" && !isDate(ns)) {
+              return cors(json({ error: "Invalid 'start' date (YYYY-MM-DD required)" }, 400));
+            }
+            if (body.end !== undefined && ne !== "" && !isDate(ne)) {
+              return cors(json({ error: "Invalid 'end' date (YYYY-MM-DD required)" }, 400));
+            }
             if (isDate(ns) && isDate(ne)) {
+              if (ne < ns) return cors(json({ error: "'end' date must be on or after 'start'" }, 400));
               if (isUndecidedTrip(t)) applyStartDateToTrip(t, ns, ne);
               else { t.start = ns; t.end = ne; t.dateUndecided = false; t.days = dayCountISO(ns, ne); }
             } else if (isDate(ns) && isUndecidedTrip(t)) {
               applyStartDateToTrip(t, ns, "");
             } else {
+              pendingCalDelete = t.calEventId || "";
+              delete t.calEventId;
+              if (!isUndecidedTrip(t) && (!isDate(ns) || !isDate(ne))) {
+                convertTripToUndecided(t, body.days);
+              }
               t.start = ns;
               t.end = ne;
               t.dateUndecided = !isDate(ns) || !isDate(ne);
             }
           } else if (body.days !== undefined) {
             const d = parseInt(body.days, 10);
-            if (d >= 1) t.days = d;
+            if (d >= 1) {
+              t.days = d;
+              if (isUndecidedTrip(t)) clampDraftSegments(t, d);
+            }
           }
           t.updatedAt = Date.now();
-          await saveStore(env, store, currentUid);
+          if (pendingCalDelete && currentUid === "usr_admin") {
+            await queueCalendarDeleteBeforeSave(env, pendingCalDelete);
+          }
+          try {
+            await saveStore(env, store, currentUid);
+          } catch (saveErr) {
+            if (pendingCalDelete && currentUid === "usr_admin") {
+              await rollbackCalendarQueueIfStillDated(env, currentUid, pendingCalDelete).catch(() => {});
+            }
+            throw saveErr;
+          }
+          if (pendingCalDelete && currentUid === "usr_admin") {
+            ctx.waitUntil(deleteCalendarEventQueued(env, pendingCalDelete));
+          }
           return cors(json({ ok: true, trip: t }));
         }
 
@@ -1240,8 +1473,7 @@ export default {
       if (!homeTz) homeTz = (await env.TRIPS.get("home_tz")) || "";
       if (!units) units = (await env.TRIPS.get("units")) || "";
 
-      const userAgentKey = await env.TRIPS.get("user:" + currentUid + ":agent_key");
-      const agentKey = userAgentKey || (currentUid === "usr_admin" ? (await env.TRIPS.get("agent_api_key")) : "");
+      const agentTokens = await listUserAgentKeys(env, currentUid);
       return cors(json({
         home,
         homeTz,
@@ -1273,47 +1505,128 @@ export default {
         // Google Places Configuration
         googlePlacesConfigured: places.configured,
         googlePlacesSource: places.source,
-        // AI Agent Key Configuration
-        agentKeyConfigured: !!agentKey,
+        // AI Agent Key Configuration (multi-token aware)
+        agentKeyConfigured: agentTokens.length > 0,
+        agentKeyCount: agentTokens.length,
       }));
     }
 
-    // Agent API Key Management (Per-tenant isolated key generation, status, and revocation)
-    if (url.pathname === "/settings/agent-key" && request.method === "GET") {
-      const userKey = await env.TRIPS.get("user:" + currentUid + ":agent_key");
-      const key = userKey || (currentUid === "usr_admin" ? (await env.TRIPS.get("agent_api_key")) : null);
-      const mask = key ? (key.slice(0, 11) + "..." + key.slice(-4)) : null;
-      return cors(json({ configured: !!key, keyMask: mask }));
+    // Agent API Multi-Key Management (Singular /settings/agent-key rotates; plural /settings/agent-keys is additive)
+    if ((url.pathname === "/settings/agent-keys" || url.pathname === "/settings/agent-key") && request.method === "GET") {
+      const keys = await listUserAgentKeys(env, currentUid);
+      return noStore(cors(json({
+        configured: keys.length > 0,
+        count: keys.length,
+        keyMask: keys[0] ? keys[0].mask : null,
+        keys
+      })));
     }
-    if (url.pathname === "/settings/agent-key" && request.method === "POST") {
-      const oldKey = await env.TRIPS.get("user:" + currentUid + ":agent_key");
-      if (oldKey) {
-        await env.TRIPS.delete("agent_token:" + oldKey);
-      }
+    if ((url.pathname === "/settings/agent-keys" || url.pathname === "/settings/agent-key") && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const isSingularRotate = url.pathname === "/settings/agent-key";
+      const prevRevBefore = await env.TRIPS.get("agent_tok_revoked_before:" + currentUid);
+      const prevCutoff = Number(prevRevBefore) || 0;
+      const existingKeys = isSingularRotate ? [] : await listUserAgentKeys(env, currentUid);
+      const rawName = body && body.name ? String(body.name).trim() : "";
+      const cleanName = (rawName || `Agent #${existingKeys.length + 1}`).slice(0, 60);
       const newKey = "rr_agent_" + randHex(24);
-      await env.TRIPS.put("user:" + currentUid + ":agent_key", newKey);
-      await env.TRIPS.put("agent_token:" + newKey, JSON.stringify({
+      const tid = "tok_" + randHex(10);
+      const tokenHash = await sha256(newKey);
+      const mask = newKey.slice(0, 11) + "..." + newKey.slice(-4);
+      // Ensure replacement sits strictly above prevCutoff (and rotateCutoff = now - 1 when rotating)
+      // and persist the replacement BEFORE committing revocation so failed writes never cause an outage.
+      const now = Math.max(Date.now(), prevCutoff + 2);
+      const rotateCutoff = now - 1;
+      const meta = { id: tid, uid: currentUid, name: cleanName, mask, createdAt: now, tokenHash };
+      const sessPayload = {
+        tid,
         uid: currentUid,
         email: (request.session && request.session.email) || "",
-        role: (request.session && request.session.role) || "user"
-      }));
-      if (currentUid === "usr_admin") {
-        await env.TRIPS.put("agent_api_key", newKey);
+        role: (request.session && request.session.role) || "user",
+        name: cleanName,
+        createdAt: now
+      };
+      await Promise.all([
+        env.TRIPS.put("agent_tok_hash:" + tokenHash, JSON.stringify(sessPayload)),
+        env.TRIPS.put("user_agent_tok:" + currentUid + ":" + tid, JSON.stringify(meta))
+      ]);
+      if (isSingularRotate) {
+        const latestRevBefore = Number(await env.TRIPS.get("agent_tok_revoked_before:" + currentUid)) || 0;
+        if (latestRevBefore >= now) {
+          await env.TRIPS.put("agent_tok_hash:" + tokenHash, JSON.stringify({ tid, uid: currentUid, revoked: true, createdAt: now })).catch(() => {});
+          await env.TRIPS.delete("user_agent_tok:" + currentUid + ":" + tid).catch(() => {});
+          return noStore(cors(json({ error: "Concurrent key revocation occurred; please retry" }, 409)));
+        }
+        const effectiveCutoff = Math.max(latestRevBefore, rotateCutoff);
+        await env.TRIPS.put("agent_tok_revoked_before:" + currentUid, String(effectiveCutoff));
+        await revokeLegacyAgentKeys(env, currentUid).catch(() => {
+          if (ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(revokeLegacyAgentKeys(env, currentUid).catch(() => {}));
+          }
+        });
+        const bgCleanup = cleanupRevokedUserAgentKeys(env, currentUid, effectiveCutoff, tid, 15).catch(() => {});
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bgCleanup);
       }
-      return cors(json({ ok: true, key: newKey }));
+      return noStore(cors(json({ ok: true, key: newKey, token: { id: tid, name: cleanName, mask, createdAt: now } }, 201)));
     }
-    if (url.pathname === "/settings/agent-key" && request.method === "DELETE") {
-      const oldKey = await env.TRIPS.get("user:" + currentUid + ":agent_key");
-      if (oldKey) {
-        await env.TRIPS.delete("agent_token:" + oldKey);
-        await env.TRIPS.delete("user:" + currentUid + ":agent_key");
+    const agentKeyItemMatch = url.pathname.match(/^\/settings\/agent-keys\/([a-zA-Z0-9_-]+)\/?$/);
+    if (agentKeyItemMatch && request.method === "PUT") {
+      const tid = agentKeyItemMatch[1];
+      const body = await request.json().catch(() => ({}));
+      const cleanName = String(body && body.name ? body.name : "").trim().slice(0, 60);
+      if (!cleanName) return noStore(cors(json({ error: "Token name cannot be empty" }, 400)));
+      const [rawMeta, revBefore] = await Promise.all([
+        env.TRIPS.get("user_agent_tok:" + currentUid + ":" + tid),
+        env.TRIPS.get("agent_tok_revoked_before:" + currentUid)
+      ]);
+      if (!rawMeta) return noStore(cors(json({ error: "Token not found" }, 404)));
+      const meta = JSON.parse(rawMeta);
+      if (revBefore && (meta.createdAt || 0) <= Number(revBefore)) {
+        return noStore(cors(json({ error: "Token not found" }, 404)));
       }
-      if (currentUid === "usr_admin") {
-        const legacyKey = await env.TRIPS.get("agent_api_key");
-        if (legacyKey) await env.TRIPS.delete("agent_token:" + legacyKey);
-        await env.TRIPS.delete("agent_api_key");
+      meta.name = cleanName;
+      await env.TRIPS.put("user_agent_tok:" + currentUid + ":" + tid, JSON.stringify(meta));
+      if (meta.tokenHash) {
+        const hashRaw = await env.TRIPS.get("agent_tok_hash:" + meta.tokenHash);
+        if (hashRaw) {
+          try {
+            const hp = JSON.parse(hashRaw);
+            hp.name = cleanName;
+            await env.TRIPS.put("agent_tok_hash:" + meta.tokenHash, JSON.stringify(hp));
+          } catch (e) {}
+        }
       }
-      return cors(json({ ok: true, cleared: true }));
+      return noStore(cors(json({ ok: true, token: { id: meta.id, name: meta.name, mask: meta.mask, createdAt: meta.createdAt } })));
+    }
+    if (agentKeyItemMatch && request.method === "DELETE") {
+      const tid = agentKeyItemMatch[1];
+      if (tid === "legacy") {
+        await revokeLegacyAgentKeys(env, currentUid);
+        return noStore(cors(json({ ok: true, deletedId: tid })));
+      }
+      const rawMeta = await env.TRIPS.get("user_agent_tok:" + currentUid + ":" + tid);
+      if (!rawMeta) return noStore(cors(json({ error: "Token not found" }, 404)));
+      const meta = JSON.parse(rawMeta);
+      // Persist durable revocation markers BEFORE deleting the user index pointer;
+      // keep the revoked hash tombstone intact so agentAuthGuard never falls through
+      // to legacy token lookups after cleanup.
+      await Promise.all([
+        env.TRIPS.put("agent_tok_revoked:" + tid, String(Date.now())),
+        ...(meta.tokenHash ? [env.TRIPS.put("agent_tok_hash:" + meta.tokenHash, JSON.stringify({ tid, uid: currentUid, revoked: true, createdAt: meta.createdAt || 0 }))] : []),
+      ]);
+      await env.TRIPS.delete("user_agent_tok:" + currentUid + ":" + tid);
+      return noStore(cors(json({ ok: true, deletedId: tid })));
+    }
+    if ((url.pathname === "/settings/agent-keys" || url.pathname === "/settings/agent-key") && request.method === "DELETE") {
+      // Bounded O(1) bulk revocation via per-user cutoff timestamp; KV auth immediately rejects
+      // all keys with createdAt <= cutoff regardless of total token count, then cleans up async.
+      const prevRevBefore = await env.TRIPS.get("agent_tok_revoked_before:" + currentUid);
+      const cutoff = Math.max(Date.now(), (Number(prevRevBefore) || 0) + 1);
+      await env.TRIPS.put("agent_tok_revoked_before:" + currentUid, String(cutoff));
+      await revokeLegacyAgentKeys(env, currentUid);
+      const bgCleanup = cleanupRevokedUserAgentKeys(env, currentUid, cutoff, "", 15).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bgCleanup);
+      return noStore(cors(json({ ok: true, cleared: true })));
     }
 
 
@@ -1613,9 +1926,9 @@ export default {
     // What can the Google connection actually see? Split by stage, so "no travel
     // info appeared" points at the exact culprit.
     if (url.pathname === "/google/test" && request.method === "GET") {
-      if (currentUid !== "usr_admin") return cors(json({ ok: false, error: "Google connection is restricted to administrator" }, 403));
+      if (currentUid !== "usr_admin") return noStore(cors(json({ ok: false, error: "Google connection is restricted to administrator" }, 403)));
       const token = await googleToken(env);
-      if (!token) return cors(json({ ok: false, error: "Not connected - no refresh token yet." }));
+      if (!token) return noStore(cors(json({ ok: false, error: "Not connected - no refresh token yet." })));
       const out = { ok: true, anthropicKeySet: !!(await anthropicKey(env)) };
       const calId = env.GOOGLE_CALENDAR_ID || "primary";
       try {
@@ -1637,7 +1950,7 @@ export default {
       out.trips = Object.values(store.trips).filter((t) => t.start && t.end).length;
       out.seenEmails = Object.keys(store.seenEmails || {}).length;
       out.unfiled = (store.unfiled || []).slice(-5);
-      return cors(json(out));
+      return noStore(cors(json(out)));
     }
     // Forget which emails were already scanned (e.g. after adding the
     // ANTHROPIC_API_KEY). Deliberately does NOT kick a sync: the app follows up
@@ -1647,6 +1960,7 @@ export default {
       if (currentUid !== "usr_admin") return cors(json({ error: "Gmail rescan is restricted to administrator" }, 403));
       const store = await loadStore(env);
       store.seenEmails = {};
+      store.seenResetAt = Math.max(Date.now(), (store.seenResetAt || 0) + 1);
       await saveStore(env, store);
       return cors(json({ ok: true }));
     }
@@ -1654,9 +1968,9 @@ export default {
     // Answers "where exactly does my email die" in one call, without marking
     // anything as seen.
     if (url.pathname === "/gmail/trace" && request.method === "GET") {
-      if (currentUid !== "usr_admin") return cors(json({ ok: false, error: "Gmail trace is restricted to administrator" }, 403));
+      if (currentUid !== "usr_admin") return noStore(cors(json({ ok: false, error: "Gmail trace is restricted to administrator" }, 403)));
       const token = await googleToken(env);
-      if (!token) return cors(json({ ok: false, error: "Google not connected." }));
+      if (!token) return noStore(cors(json({ ok: false, error: "Google not connected." })));
       const out = { ok: true };
       try {
         const em = (await env.TRIPS.get("g_email")) || "";
@@ -1675,18 +1989,18 @@ export default {
           list = await r.json().catch(() => ({}));
         }
         const m = (list.messages || [])[0];
-        if (!m) { out.step = "search"; out.result = "No matching email found at all - the search sees nothing."; return cors(json(out)); }
+        if (!m) { out.step = "search"; out.result = "No matching email found at all - the search sees nothing."; return noStore(cors(json(out))); }
         out.messageId = m.id;
         const store = await loadStore(env);
         out.alreadySeen = !!((store.seenEmails || {})[m.id]);
         const gm = await gmailMessage(token, m.id);
         const text = gm.text;
         out.textLength = text.length;
-        if (!text) { out.step = "extract"; out.result = "Found the email but could not read any text from it."; return cors(json(out)); }
+        if (!text) { out.step = "extract"; out.result = "Found the email but could not read any text from it."; return noStore(cors(json(out))); }
         const segs = await extractSegments(env, text, gm.plus);
-        if (segs === undefined) { out.step = "parse"; out.result = "Could not reach the Anthropic API (key missing or API down)."; return cors(json(out)); }
+        if (segs === undefined) { out.step = "parse"; out.result = "Could not reach the Anthropic API (key missing or API down)."; return noStore(cors(json(out))); }
         const seg = segs.find((s) => s.start) || (gm.plus && segs[0]) || null;
-        if (!seg) { out.step = "parse"; out.result = "The model judged this email is not a real booking."; return cors(json(out)); }
+        if (!seg) { out.step = "parse"; out.result = "The model judged this email is not a real booking."; return noStore(cors(json(out))); }
         out.parsed = { type: seg.type, name: seg.name, start: seg.start, end: seg.end, note: seg.note };
         if (segs.length > 1) out.parsedCount = segs.length;
         out.step = "done";
@@ -1695,7 +2009,7 @@ export default {
           out.result = byCity
             ? "No dates in this email - sync will file it into your \"" + (byCity.label || byCity.to) + "\" trip by destination."
             : "No dates in this email and no trip matches \"" + (seg.city || seg.name) + "\" - add that trip and re-scan.";
-          return cors(json(out));
+          return noStore(cors(json(out)));
         }
         const trip = await findTripForSeg(store, seg, seg.city || "");
         out.result = (trip
@@ -1706,13 +2020,14 @@ export default {
               ? "No trip covers these dates - the next sync will CREATE a trip spanning these flights."
               : "Parsed fine but NO trip covers " + seg.start + " - create or widen a trip around that date.")))
           + (segs.length > 1 ? " (this email holds " + segs.length + " plans - all are imported on sync)" : "");
-        return cors(json(out));
-      } catch (e) { out.ok = false; out.error = String((e && e.message) || e); return cors(json(out)); }
+        return noStore(cors(json(out)));
+      } catch (e) { out.ok = false; out.error = String((e && e.message) || e); return noStore(cors(json(out))); }
     }
     // One-time broom: drop every auto-imported plan (calendar/gmail) from every
     // trip and forget scanned emails, then re-import fresh through the current
     // relevance filter. Manual plans are untouched - house rule.
     if (url.pathname === "/plans/reset" && request.method === "POST") {
+      if (currentUid !== "usr_admin") return cors(json({ error: "Plans reset is restricted to administrator" }, 403));
       // destructive: keep an automatic copy first, restorable from Settings
       const cur = await env.TRIPS.get("store");
       if (cur) await env.TRIPS.put("backup:pre", JSON.stringify({ at: Date.now(), raw: cur }));
@@ -1724,6 +2039,9 @@ export default {
         removed += before - t.segments.length;
       }
       store.seenEmails = {};
+      const resetTs = Math.max(Date.now(), (store.seenResetAt || 0) + 1, (store.plansResetAt || 0) + 1);
+      store.seenResetAt = resetTs;
+      store.plansResetAt = resetTs;
       await saveStore(env, store);
       // No background sync kick here either - the app runs the re-import passes
       // itself right after this call and reports progress on screen.
@@ -1745,11 +2063,12 @@ export default {
     // and does any of it land inside a trip? Answers "why didn't my hotel
     // show up" without dashboard access.
     if (url.pathname === "/gcal/test" && request.method === "GET") {
+      if (currentUid !== "usr_admin") return cors(json({ error: "Calendar test is restricted to administrator" }, 403));
       const icsUrl = (await env.TRIPS.get("g_ics")) || "";
-      if (!icsUrl) return cors(json({ ok: false, error: "No calendar linked yet." }));
+      if (!icsUrl) return noStore(cors(json({ ok: false, error: "No calendar linked yet." })));
       let res;
-      try { res = await fetch(icsUrl); } catch (e) { return cors(json({ ok: false, error: "Could not reach that address." })); }
-      if (!res.ok) return cors(json({ ok: false, error: "Google said " + res.status + " for " + maskIcs(icsUrl) + " - re-copy the Secret address (a reset invalidates old links)." }));
+      try { res = await fetch(icsUrl); } catch (e) { return noStore(cors(json({ ok: false, error: "Could not reach that address." }))); }
+      if (!res.ok) return noStore(cors(json({ ok: false, error: "Google said " + res.status + " for " + maskIcs(icsUrl) + " - re-copy the Secret address (a reset invalidates old links)." })));
       const text = await res.text();
       const events = parseICS(text);
       const calName = ((text.match(/^X-WR-CALNAME[^:]*:(.*)$/m) || [])[1] || "").trim();
@@ -1757,10 +2076,10 @@ export default {
       const trips = Object.values(store.trips).filter((t) => t.start && t.end);
       const inTrip = events.filter((ev) => ev.start && !/^Trip: /.test(ev.summary || "")
         && trips.some((t) => ev.start <= t.end && (ev.end || ev.start) >= t.start));
-      return cors(json({
+      return noStore(cors(json({
         ok: true, events: events.length, trips: trips.length, matching: inTrip.length, calName,
         sample: inTrip.slice(0, 5).map((ev) => (ev.summary || "Event") + " (" + ev.start + ")"),
-      }));
+      })));
     }
 
     // Your app reads the consolidated, segment-enriched trips from here.
@@ -1778,28 +2097,65 @@ export default {
       const start = norm(body.start);
       const end = norm(body.end);
       const undecided = Boolean(body.dateUndecided || !isDate(start) || !isDate(end));
+      const rawSegs = Array.isArray(body.segments) ? body.segments : [];
+      const maxSegDay = rawSegs.reduce((mx, s) => Math.max(mx, parseInt(s && (s.endDay || s.day), 10) || 0), 0);
+      const explicitDays = parseInt(body.days, 10);
       const days = undecided
-        ? Math.max(1, parseInt(body.days, 10) || (existing && parseInt(existing.days, 10)) || 1)
+        ? (explicitDays >= 1 ? explicitDays : Math.max(1, (existing && parseInt(existing.days, 10)) || 0, maxSegDay))
         : dayCountISO(start, end);
       const versionTag = body.versionTag !== undefined ? String(body.versionTag || "").trim() : ((existing && existing.versionTag) || "");
       if (existing) {
-        const ingested = (existing.segments || []).filter((s) => s.source && s.source !== "manual");
-        const manual = (body.segments || []).filter((s) => !s.source || s.source === "manual");
+        const wasUndecided = isUndecidedTrip(existing);
+        let ingested = (existing.segments || []).filter((s) => s.source && s.source !== "manual");
+        if (!wasUndecided && undecided && isDate(existing.start)) {
+          ingested = ingested.map((s) => convertSegToUndecided({ ...s }, existing.start, days));
+        } else if (wasUndecided && undecided) {
+          ingested = ingested.map((s) => convertSegToUndecided({ ...s }, "", days));
+        } else if (wasUndecided && !undecided && isDate(start)) {
+          ingested = ingested.map((s) => mapSegToDate({ ...s }, start, days));
+        }
+        const manualRaw = rawSegs.filter((s) => !s.source || s.source === "manual");
+        const manual = undecided
+          ? manualRaw.map((s) => convertSegToUndecided({ ...s }, !wasUndecided && isDate(existing.start) ? existing.start : "", days))
+          : (wasUndecided && isDate(start)
+              ? manualRaw.map((s) => (!s.start && s.day ? mapSegToDate({ ...s }, start, days) : s))
+              : manualRaw);
+        const staleCalId = (!wasUndecided && undecided && existing.calEventId) ? existing.calEventId : "";
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
+          calEventId: staleCalId ? "" : (existing.calEventId || ""),
           label: body.label, notes: body.notes || "", timezone: body.timezone !== undefined ? body.timezone : (existing.timezone || ""),
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
+        if (undecided) clampDraftSegments(store.trips[id], days);
+        if (staleCalId && currentUid === "usr_admin") {
+          await queueCalendarDeleteBeforeSave(env, staleCalId);
+        }
+        try {
+          await saveStore(env, store, currentUid);
+        } catch (saveErr) {
+          if (staleCalId && currentUid === "usr_admin") {
+            await rollbackCalendarQueueIfStillDated(env, currentUid, staleCalId).catch(() => {});
+          }
+          throw saveErr;
+        }
+        if (staleCalId && currentUid === "usr_admin") {
+          ctx.waitUntil(deleteCalendarEventQueued(env, staleCalId));
+        }
       } else {
+        const initSegs = undecided
+          ? rawSegs.map((s) => convertSegToUndecided({ ...s }, "", days))
+          : rawSegs;
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
           label: body.label || "", notes: body.notes || "",
-          timezone: body.timezone || "", segments: body.segments || [],
+          timezone: body.timezone || "", segments: initSegs,
           photo: body.photo || "", updatedAt: Date.now() };
+        if (undecided) clampDraftSegments(store.trips[id], days);
+        await saveStore(env, store, currentUid);
       }
-      await saveStore(env, store, currentUid);
       if (currentUid === "usr_admin" && !undecided && isDate(start) && isDate(end)) {
         ctx.waitUntil(debouncedEditSync(env)); // enrich from calendar/email, coalescing rapid edits
       }
@@ -1949,6 +2305,23 @@ async function debouncedEditSync(env) {
 
 async function runSync(env, only) {
   const store = await loadStore(env);
+  const origSeenResetAt = store.seenResetAt || 0;
+  const origPlansResetAt = store.plansResetAt || 0;
+  store._newlySeenEmails = {};
+  const origTripMeta = {};
+  const segSigKey = (s) => s.conf || (s.type + "|" + s.name + "|" + (s.start || ("D" + (s.day || "") + ":" + (s.startTime || ""))));
+  const segContentSnap = (s) => JSON.stringify([s.name || "", s.address || "", s.note || "", s.start || "", s.end || ""]);
+  for (const [id, tr] of Object.entries(store.trips || {})) {
+    const snaps = {};
+    for (const s of ((tr && tr.segments) || [])) {
+      if (s) snaps[segSigKey(s)] = segContentSnap(s);
+    }
+    origTripMeta[id] = {
+      updatedAt: (tr && tr.updatedAt) || 0,
+      calEventId: (tr && tr.calEventId) || "",
+      segSnaps: snaps
+    };
+  }
   const stats = { gmail: null };
   const full = only !== "gmail";
   // Email runs BEFORE the calendar work. A Worker request has a hard cap on
@@ -1961,9 +2334,119 @@ async function runSync(env, only) {
   try { stats.gmail = await ingestFromGmail(store, env, full ? 10 : 20); } catch (e) { console.error("gmail", e); }
   if (full) {
     try { await ingestFromCalendar(store, env); } catch (e) { console.error("calendar", e); }
-    try { await writeTripsToCalendar(store, env); } catch (e) { console.error("cal write", e); }
   }
-  await saveStore(env, store);
+  const mergeSyncIntoBaseStore = (syncStore, baseStore, calMap) => {
+    const droppedEmailIds = new Set();
+    const calDeletes = [];
+    if (Array.isArray(syncStore.unfiled) && syncStore.unfiled.length) {
+      const seenUnfiled = new Set((baseStore.unfiled || []).map((u) => JSON.stringify(u)));
+      baseStore.unfiled = baseStore.unfiled || [];
+      for (const u of syncStore.unfiled) {
+        const cleanU = u && u._emailId ? (() => { const c = { ...u }; delete c._emailId; return c; })() : u;
+        const k = JSON.stringify(cleanU);
+        if (!seenUnfiled.has(k)) { seenUnfiled.add(k); baseStore.unfiled.push(cleanU); }
+      }
+      if (baseStore.unfiled.length > 20) baseStore.unfiled = baseStore.unfiled.slice(-20);
+    }
+    const emailTargets = syncStore._emailToTrips || {};
+    for (const [id, st] of Object.entries(syncStore.trips || {})) {
+      const meta = origTripMeta[id];
+      const origCalId = (meta && meta.calEventId) || "";
+      const calIdCreated = calMap && calMap[id] ? calMap[id] : "";
+      const lt = baseStore.trips[id];
+      if (!lt) {
+        if (!Object.prototype.hasOwnProperty.call(origTripMeta, id)) {
+          const clonedNew = JSON.parse(JSON.stringify(st));
+          if (calIdCreated) clonedNew.calEventId = calIdCreated;
+          baseStore.trips[id] = clonedNew;
+        } else {
+          if (calIdCreated) calDeletes.push(calIdCreated);
+          for (const [eid, tids] of Object.entries(emailTargets)) {
+            if (tids.includes(id)) droppedEmailIds.add(eid);
+          }
+        }
+        continue;
+      }
+      if (isUndecidedTrip(lt)) {
+        if (calIdCreated) calDeletes.push(calIdCreated);
+        for (const [eid, tids] of Object.entries(emailTargets)) {
+          if (tids.includes(id)) droppedEmailIds.add(eid);
+        }
+        continue;
+      }
+      const liveWasUnchanged = Boolean(meta && (lt.updatedAt || 0) === meta.updatedAt);
+      const origSnaps = (meta && meta.segSnaps) || {};
+      const segEmailMap = syncStore._segEmailMap || {};
+      for (const s of (st.segments || [])) {
+        if (!s || !s.source || s.source === "manual") continue;
+        const sk = segSigKey(s);
+        const isNewOrUpdated = !Object.prototype.hasOwnProperty.call(origSnaps, sk) || origSnaps[sk] !== segContentSnap(s);
+        if (!isNewOrUpdated) continue;
+        const srcEid = segEmailMap[sk];
+        const segDate = s.start ? s.start.slice(0, 10) : "";
+        if (!liveWasUnchanged && !Object.prototype.hasOwnProperty.call(origSnaps, sk) && isDate(segDate) && isDate(lt.start) && isDate(lt.end)) {
+          const coversLive = segDate >= lt.start && segDate <= lt.end;
+          if (!coversLive && !(syncStore._datelessSegSigs && syncStore._datelessSegSigs.has(sk))) {
+            if (srcEid) droppedEmailIds.add(srcEid);
+            continue;
+          }
+        }
+        addSegment(lt, s, baseStore);
+      }
+      if (calIdCreated) {
+        if ((lt.calEventId || "") === origCalId && !isUndecidedTrip(lt)) {
+          lt.calEventId = calIdCreated;
+          lt.updatedAt = Math.max(Date.now(), (lt.updatedAt || 0) + 1);
+        } else {
+          calDeletes.push(calIdCreated);
+        }
+      }
+    }
+    return { droppedEmailIds, calDeletes };
+  };
+
+  // Re-load current store before merging or writing Google Calendar so user edits
+  // (draft conversions, deletions, resets) are respected BEFORE creating external events.
+  const preCalStore = await loadStore(env);
+  if ((preCalStore.plansResetAt || 0) !== origPlansResetAt) {
+    return stats;
+  }
+  let calCreatedMap = {};
+  if (full) {
+    const calInputStore = JSON.parse(JSON.stringify(preCalStore));
+    mergeSyncIntoBaseStore(store, calInputStore, null);
+    let createdCalIds = [];
+    try { createdCalIds = (await writeTripsToCalendar(calInputStore, env, { useProvidedStore: true })) || []; } catch (e) { console.error("cal write", e); }
+    for (const item of createdCalIds) {
+      if (item && item.tripId && item.calEventId) calCreatedMap[item.tripId] = item.calEventId;
+    }
+  }
+  // Re-load post-calendar store and rebase sync results + created calendar IDs onto it
+  // so edits made during external Google Calendar calls are never overwritten.
+  const finalBase = full ? await loadStore(env) : preCalStore;
+  if ((finalBase.plansResetAt || 0) !== origPlansResetAt) {
+    for (const cid of Object.values(calCreatedMap)) {
+      await queueCalendarDeleteBeforeSave(env, cid);
+    }
+    return stats;
+  }
+  const { droppedEmailIds, calDeletes } = mergeSyncIntoBaseStore(store, finalBase, calCreatedMap);
+  for (const cid of calDeletes) {
+    await queueCalendarDeleteBeforeSave(env, cid);
+  }
+  finalBase.seenEmails = finalBase.seenEmails || {};
+  if ((finalBase.seenResetAt || 0) === origSeenResetAt) {
+    for (const [eid, val] of Object.entries(store._newlySeenEmails || {})) {
+      // Do not mark an email as seen if ANY booking in that email was dropped because its
+      // target trip became a draft or was deleted mid-sync; retryable addSegment is idempotent.
+      if (droppedEmailIds.has(eid)) continue;
+      finalBase.seenEmails[eid] = val;
+    }
+  }
+  if (stats.gmail && Array.isArray(store._fetchedEmailIds)) {
+    stats.gmail.remaining = store._fetchedEmailIds.filter((eid) => !finalBase.seenEmails[eid]).length;
+  }
+  await saveStore(env, finalBase);
   return stats;
 }
 
@@ -2138,15 +2621,17 @@ async function ingestFromGmail(store, env, maxEmails) {
     if (!pageToken) break;
   }
   store.seenEmails = store.seenEmails || {};
+  store._newlySeenEmails = store._newlySeenEmails || {};
   let budget = maxEmails || 10;   // new emails parsed per sync; the rest drain on later syncs (keeps total fetches inside Workers limits)
   for (const id of ids) {
     if (store.seenEmails[id]) continue;
     if (budget-- <= 0) break;
     const gm = await gmailMessage(token, id);
-    if (!gm.text) { store.seenEmails[id] = 1; continue; }
+    if (!gm.text) { store.seenEmails[id] = 1; store._newlySeenEmails[id] = 1; continue; }
     const segs = await extractSegments(env, gm.text, gm.plus);
     if (segs === undefined) { out.failed++; continue; }   // extractor unavailable (no key / API down): leave unseen so a later sync retries
     store.seenEmails[id] = 1;
+    store._newlySeenEmails[id] = 1;
     out.parsed++;
     // Hotels first, so a stay can create its trip and the flights/transfers in
     // the same email file straight into it instead of landing in "unfiled".
@@ -2159,7 +2644,14 @@ async function ingestFromGmail(store, env, maxEmails) {
       const city = seg.city || ""; delete seg.city;   // trip-level info, not part of the segment shape
       if (!seg.start) { if (gm.plus) dateless.push({ seg, city }); continue; }
       const trip = await findTripForSeg(store, seg, city);
-      if (trip) { addSegment(trip, seg, store); out.filed++; }
+      if (trip) {
+        addSegment(trip, seg, store);
+        store._emailToTrips = store._emailToTrips || {};
+        (store._emailToTrips[id] = store._emailToTrips[id] || []).push(trip.id);
+        store._segEmailMap = store._segEmailMap || {};
+        store._segEmailMap[seg.conf || (seg.type + "|" + seg.name + "|" + (seg.start || ""))] = id;
+        out.filed++;
+      }
       else if (seg.type === "hotel" && seg.end && seg.end > seg.start) {
         // A hotel stay with no covering trip IS a trip. Parking it in
         // "unfiled" purgatory was why forwarded bookings kept "never
@@ -2189,17 +2681,29 @@ async function ingestFromGmail(store, env, maxEmails) {
       // parsed fine but no trip covers the date - keep a visible trace so
       // "why isn't my hotel showing" is answerable from Test connection
       store.unfiled = (store.unfiled || []).slice(-19);
-      store.unfiled.push({ name: p.seg.name || "Booking", start: p.seg.start, end: p.seg.end || "" });
+      store.unfiled.push({ name: p.seg.name || "Booking", start: p.seg.start, end: p.seg.end || "", _emailId: id });
       out.unfiled++;
     }
     // Deliberate forwards without dates (a hotel's chat message, a note): file
     // by destination so the info still lands inside the right trip.
     for (const p of dateless) {
       const trip = await findTripByCity(store, p.city || p.seg.name);
-      if (trip) { p.seg.start = trip.start; addSegment(trip, p.seg, store); out.filed++; }
-      else { store.unfiled = (store.unfiled || []).slice(-19); store.unfiled.push({ name: p.seg.name || "Forwarded note", start: "", end: "" }); out.unfiled++; }
+      if (trip) {
+        p.seg.start = trip.start;
+        addSegment(trip, p.seg, store);
+        const dKey = p.seg.conf || (p.seg.type + "|" + p.seg.name + "|" + (p.seg.start || ""));
+        store._emailToTrips = store._emailToTrips || {};
+        (store._emailToTrips[id] = store._emailToTrips[id] || []).push(trip.id);
+        store._segEmailMap = store._segEmailMap || {};
+        store._segEmailMap[dKey] = id;
+        store._datelessSegSigs = store._datelessSegSigs || new Set();
+        store._datelessSegSigs.add(dKey);
+        out.filed++;
+      }
+      else { store.unfiled = (store.unfiled || []).slice(-19); store.unfiled.push({ name: p.seg.name || "Forwarded note", start: "", end: "", _emailId: id }); out.unfiled++; }
     }
   }
+  store._fetchedEmailIds = ids;
   out.remaining = ids.filter((id) => !store.seenEmails[id]).length;
   return out;
 }
@@ -2889,31 +3393,126 @@ async function extractSegments(env, emailText, deliberate) {
 /* --------------------------- Calendar write ---------------------------- */
 // One tidy "Trip: X" event per trip, so the trip shows up on your calendar as a single block.
 
-async function writeTripsToCalendar(store, env) {
+async function writeTripsToCalendar(store, env, opts) {
   const token = await googleToken(env);
-  if (!token) return;                                          // Google not connected yet
+  if (!token) return [];                                       // Google not connected yet
   const calId = env.GOOGLE_CALENDAR_ID || "primary";
+  await drainCalendarDeleteQueue(env, token, calId);
+  const liveStore = (opts && opts.useProvidedStore) ? store : await loadStore(env, "usr_admin");
+  const createdCalIds = [];
+  const buildCalBody = (trip) => ({
+    summary: `Trip: ${trip.label || (trip.to || "Travel")}`,
+    start: { date: trip.start },
+    end: { date: addDay(trip.end) }, // all-day end is exclusive
+    description: (trip.segments || []).map((s) => `${s.type}: ${s.name}`).join("\n"),
+    extendedProperties: { private: { travelSyncTrip: trip.id } },
+  });
   for (const t of Object.values(store.trips)) {
-    if (!isDate(t.start) || !isDate(t.end)) continue;   // never hand Google (or addDay) a garbage date
-    const body = {
-      summary: `Trip: ${t.label || (t.to || "Travel")}`,
-      start: { date: t.start },
-      end: { date: addDay(t.end) }, // all-day end is exclusive
-      description: (t.segments || []).map((s) => `${s.type}: ${s.name}`).join("\n"),
-      extendedProperties: { private: { travelSyncTrip: t.id } },
-    };
-    const method = t.calEventId ? "PATCH" : "POST";
-    const u = t.calEventId
-      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${t.calEventId}`
+    const liveTrip = liveStore && liveStore.trips ? liveStore.trips[t.id] : null;
+    if (!liveTrip || isUndecidedTrip(liveTrip) || !isDate(liveTrip.start) || !isDate(liveTrip.end) || (t.calEventId && liveTrip.calEventId !== t.calEventId)) continue;
+    const body = buildCalBody(liveTrip);
+    const origCalId = t.calEventId;
+    const method = origCalId ? "PATCH" : "POST";
+    const u = origCalId
+      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${origCalId}`
       : `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events`;
-    const res = await fetch(u, {
+    let res = await fetch(u, {
       method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    if (res.ok) { const ev = await res.json(); t.calEventId = ev.id; }
+    if ((res.status === 404 || res.status === 410) && origCalId) {
+      const freshStore = await loadStore(env, "usr_admin");
+      const freshTrip = freshStore && freshStore.trips ? freshStore.trips[t.id] : null;
+      const pendingDel = await env.TRIPS.get("cal_del:" + origCalId);
+      if (!freshTrip || isUndecidedTrip(freshTrip) || !isDate(freshTrip.start) || !isDate(freshTrip.end) || freshTrip.calEventId !== origCalId || pendingDel) {
+        continue;
+      }
+      delete t.calEventId;
+      res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(buildCalBody(freshTrip)),
+      });
+    }
+    if (res.ok) {
+      const ev = await res.json();
+      t.calEventId = ev.id;
+      if (!origCalId || ev.id !== origCalId) createdCalIds.push({ tripId: t.id, calEventId: ev.id });
+    }
   }
+  return createdCalIds;
 }
 
-/* ----------------------------- Calendly (optional) --------------------- */
+async function deleteCalendarEventOnGoogle(token, calId, calEventId) {
+  try {
+    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(calEventId)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return res.ok || res.status === 404 || res.status === 410;
+  } catch (e) { return false; }
+}
+async function rollbackCalendarQueueIfStillDated(env, uid, calEventId) {
+  if (!calEventId) return;
+  const fresh = await loadStore(env, uid || "usr_admin");
+  const stillDated = Object.values((fresh && fresh.trips) || {}).some((t) => !isUndecidedTrip(t) && t.calEventId === calEventId);
+  if (stillDated) await env.TRIPS.delete("cal_del:" + calEventId);
+}
+async function drainCalendarDeleteQueue(env, token, calId) {
+  // Migrate legacy array queue BEFORE deleting it so interruptions never lose IDs.
+  const raw = await env.TRIPS.get("cal_delete_queue");
+  if (raw) {
+    let list = [];
+    try { list = JSON.parse(raw); } catch (e) { list = []; }
+    if (Array.isArray(list) && list.length) {
+      await Promise.all(list.filter(Boolean).map((evId) => queueCalendarDeleteBeforeSave(env, evId)));
+    }
+    await env.TRIPS.delete("cal_delete_queue");
+  }
+
+  const activeStore = await loadStore(env, "usr_admin");
+  const liveCalIds = new Set(
+    Object.values((activeStore && activeStore.trips) || {})
+      .filter((t) => !isUndecidedTrip(t) && t.calEventId)
+      .map((t) => t.calEventId)
+  );
+
+  let cursor;
+  do {
+    const listed = await env.TRIPS.list({ prefix: "cal_del:", ...(cursor ? { cursor } : {}) });
+    for (const k of listed.keys || []) {
+      const evId = k.name.slice("cal_del:".length);
+      if (!evId) { await env.TRIPS.delete(k.name); continue; }
+      let queuedAt = 0;
+      try {
+        const itemRaw = await env.TRIPS.get(k.name);
+        if (itemRaw) queuedAt = Number(JSON.parse(itemRaw).queuedAt) || 0;
+      } catch (e) {}
+      if (liveCalIds.has(evId)) {
+        // Wait past KV propagation window before assuming a store save failed; if recent, skip & keep entry.
+        if (queuedAt && Date.now() - queuedAt > 60000) {
+          await env.TRIPS.delete(k.name);
+        }
+        continue;
+      }
+      const ok = await deleteCalendarEventOnGoogle(token, calId, evId);
+      if (ok) await env.TRIPS.delete(k.name);
+    }
+    cursor = listed.list_complete ? undefined : listed.cursor;
+  } while (cursor);
+}
+async function queueCalendarDeleteBeforeSave(env, calEventId) {
+  if (!calEventId) return;
+  await env.TRIPS.put("cal_del:" + calEventId, JSON.stringify({ id: calEventId, queuedAt: Date.now() }));
+}
+async function deleteCalendarEventQueued(env, calEventId) {
+  if (!calEventId) return;
+  let token = "";
+  try { token = await googleToken(env); } catch (e) { token = ""; }
+  const calId = env.GOOGLE_CALENDAR_ID || "primary";
+  if (token && await deleteCalendarEventOnGoogle(token, calId, calEventId)) {
+    await env.TRIPS.delete("cal_del:" + calEventId);
+    return;
+  }
+  await queueCalendarDeleteBeforeSave(env, calEventId);
+}
 // If you meant Calendly rather than Google Calendar, finish this and call it inside runSync.
 // async function ingestFromCalendly(store, env) {
 //   const res = await fetch("https://api.calendly.com/scheduled_events?user=YOUR_USER_URI",
@@ -3004,10 +3603,12 @@ function buildManualSegment(s) {
   }
   if (s.endDay !== undefined && s.endDay !== null && s.endDay !== "") {
     const ed = parseInt(s.endDay, 10);
-    if (ed >= 1) segObj.endDay = ed;
+    if (ed > (segObj.day || 1)) segObj.endDay = ed;
   }
-  if (s.startTime) segObj.startTime = String(s.startTime).slice(0, 5);
-  if (s.endTime) segObj.endTime = String(s.endTime).slice(0, 5);
+  const st = normTime(s.startTime);
+  const et = normTime(s.endTime);
+  if (st) segObj.startTime = st;
+  if (et) segObj.endTime = et;
   if (s.fallback && s.fallback.name) {
     segObj.fallback = {
       name: String(s.fallback.name).trim(),
@@ -3027,7 +3628,8 @@ function dedupeSegs(segs) {
   const seen = {}, out = [];
   for (const s of segs) {
     const whenKey = s.start || ("D" + (s.day || "") + ":" + (s.startTime || ""));
-    const key = s.conf || (s.type + "|" + s.name + "|" + whenKey);
+    const sig = s.type + "|" + s.name + "|" + whenKey;
+    const key = (s.source && s.source !== "manual") ? (s.conf || sig) : (s.conf || s.sid || sig);
     if (seen[key]) continue;
     seen[key] = 1; out.push(s);
   }
@@ -3038,14 +3640,43 @@ function addSegment(trip, seg, store) {
   // it, whatever source is trying (calendar, Gmail, re-import).
   if (seg.conf && store && store.deletedSegs && store.deletedSegs[seg.conf]) return;
   trip.segments = trip.segments || [];
-  const ex = seg.conf ? trip.segments.find((s) => s.conf === seg.conf) : null;
+  const segSig = (s) => s.type + "|" + s.name + "|" + (s.start || ("D" + (s.day || "") + ":" + (s.startTime || "")));
+  const incomingSig = segSig(seg);
+  const ex = seg.conf
+    ? trip.segments.find((s) => s.conf === seg.conf)
+    : trip.segments.find((s) => !s.conf && s.source && s.source !== "manual" && segSig(s) === incomingSig);
   if (ex) {
     // same booking seen again: refresh the ingested copy with the richer
-    // details (note, cleaned address) - manual plans are NEVER touched
+    // details (note, cleaned address, authoritative dates) - manual plans are NEVER touched
     if (ex.source !== "manual") {
-      if (seg.note) ex.note = seg.note;
-      if (seg.address) ex.address = seg.address;
-      if (seg.name) ex.name = seg.name;
+      let changed = false;
+      if (seg.note && seg.note !== ex.note) { ex.note = seg.note; changed = true; }
+      if (seg.address && seg.address !== ex.address) { ex.address = seg.address; changed = true; }
+      if (seg.name && seg.name !== ex.name) { ex.name = seg.name; changed = true; }
+      if (seg.start && seg.start !== ex.start) {
+        ex.start = seg.start;
+        if (!seg.day && /^\d{4}-\d{2}-\d{2}/.test(seg.start)) {
+          delete ex.day;
+          delete ex.endDay;
+          delete ex.startTime;
+          delete ex.endTime;
+        }
+        changed = true;
+      }
+      if (seg.end && seg.end !== ex.end) {
+        ex.end = seg.end;
+        if (!seg.day && /^\d{4}-\d{2}-\d{2}/.test(seg.end)) {
+          delete ex.endDay;
+          delete ex.endTime;
+        }
+        changed = true;
+      } else if (!seg.end && seg.start && ex.end && ex.end < ex.start) {
+        delete ex.end; changed = true;
+      }
+      if (changed) {
+        trip.segments.sort(segCmp);
+        trip.updatedAt = Date.now();
+      }
     }
     return;
   }
@@ -3155,10 +3786,18 @@ function evNote(ev) {
 // A real YYYY-MM-DD, not just a non-empty string. The app validates dates,
 // but POST /trips stores whatever it is handed, so anything reading dates back
 // out (ICS feed, calendar write) must not assume they parse.
-function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || "") && !isNaN(new Date(s + "T00:00:00Z").getTime()); }
+function normTime(t) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(t || "").trim());
+  return m ? `${m[1]}:${m[2]}` : "";
+}
+function isDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || "")) return false;
+  const dt = new Date(s + "T00:00:00Z");
+  return !isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === s;
+}
 function addDaysISO(iso, delta) {
+  if (!isDate(iso)) return iso;
   const dt = new Date(iso + "T00:00:00Z");
-  if (isNaN(dt.getTime())) return iso;
   dt.setUTCDate(dt.getUTCDate() + delta);
   return dt.toISOString().slice(0, 10);
 }
@@ -3172,7 +3811,7 @@ function tripDayCount(t) {
   if (!t) return 1;
   if (!isUndecidedTrip(t)) return dayCountISO(t.start, t.end);
   const segMax = (t.segments || []).reduce((mx, s) => Math.max(mx, s.endDay || s.day || 0), 0);
-  return Math.max(1, parseInt(t.days, 10) || segMax || 1);
+  return Math.max(1, parseInt(t.days, 10) || 0, segMax || 0);
 }
 function cmpTripsByDate(a, b) {
   const au = isUndecidedTrip(a), bu = isUndecidedTrip(b);
@@ -3180,52 +3819,102 @@ function cmpTripsByDate(a, b) {
   if (au && bu) return (b.updatedAt || 0) - (a.updatedAt || 0);
   return (a.start || "") < (b.start || "") ? -1 : (a.start || "") > (b.start || "") ? 1 : 0;
 }
+function clampDraftSegments(t, maxDays) {
+  const limit = Math.max(1, parseInt(maxDays, 10) || 1);
+  t.segments = (t.segments || []).map((s) => {
+    if (s.day) s.day = Math.min(limit, Math.max(1, parseInt(s.day, 10) || 1));
+    if (s.endDay) {
+      const clampedEnd = Math.min(limit, Math.max(s.day || 1, parseInt(s.endDay, 10) || 1));
+      if (clampedEnd > (s.day || 1)) {
+        s.endDay = clampedEnd;
+      } else {
+        delete s.endDay;
+      }
+    }
+    return s;
+  }).sort(segCmp);
+}
+function mapSegToDate(s, startISO, maxDays) {
+  if (s.source && s.source !== "manual" && s.origStart) {
+    s.start = s.origStart;
+    s.end = s.origEnd || "";
+    if (isDate(s.start.slice(0, 10)) && isDate(startISO)) {
+      s.day = Math.max(1, dayCountISO(startISO, s.start.slice(0, 10)));
+    }
+    if (s.end && isDate(s.end.slice(0, 10)) && isDate(startISO)) {
+      const origEd = Math.max(s.day || 1, dayCountISO(startISO, s.end.slice(0, 10)));
+      if (origEd > (s.day || 1)) s.endDay = origEd; else delete s.endDay;
+    } else {
+      delete s.endDay;
+    }
+    delete s.origStart;
+    delete s.origEnd;
+    return s;
+  }
+  const limit = Math.max(1, parseInt(maxDays, 10) || 1);
+  const d = Math.min(limit, Math.max(1, parseInt(s.day, 10) || 1));
+  const sDate = addDaysISO(startISO, d - 1);
+  const st = normTime(s.startTime) || (/[T\s]([01]\d|2[0-3]):([0-5]\d)/.test(s.start || "") ? s.start.slice(11, 16) : "");
+  const ed = s.endDay ? Math.min(limit, Math.max(d, parseInt(s.endDay, 10) || d)) : d;
+  const et = normTime(s.endTime) || (/[T\s]([01]\d|2[0-3]):([0-5]\d)/.test(s.end || "") ? s.end.slice(11, 16) : "");
+  s.day = d;
+  if (ed > d) s.endDay = ed; else delete s.endDay;
+  s.start = st ? `${sDate}T${st}` : sDate;
+  if (ed > d || et) {
+    // Overnight time on same date (e.g., 22:00 -> 08:00) rolls checkout cleanly to next morning.
+    const eDate = (ed === d && st && et && et < st) ? addDaysISO(sDate, 1) : addDaysISO(startISO, ed - 1);
+    s.end = et ? `${eDate}T${et}` : eDate;
+  } else {
+    s.end = "";
+  }
+  return s;
+}
+function convertSegToUndecided(s, oldStart, maxDays) {
+  const limit = Math.max(1, parseInt(maxDays, 10) || 1);
+  if (s.source && s.source !== "manual") {
+    if (s.start && !s.origStart) s.origStart = s.start;
+    if (s.end && !s.origEnd) s.origEnd = s.end;
+  }
+  if (s.start && isDate(s.start.slice(0, 10)) && isDate(oldStart)) {
+    s.day = Math.min(limit, Math.max(1, dayCountISO(oldStart, s.start.slice(0, 10))));
+  } else {
+    s.day = Math.min(limit, Math.max(1, parseInt(s.day, 10) || 1));
+  }
+  const st = normTime((/[T\s](\d{2}:\d{2})/.exec(s.start || "") || [])[1] || s.startTime);
+  const et = normTime((/[T\s](\d{2}:\d{2})/.exec(s.end || "") || [])[1] || s.endTime);
+  if (s.end && isDate(s.end.slice(0, 10)) && isDate(oldStart)) {
+    const ed = Math.min(limit, Math.max(s.day, dayCountISO(oldStart, s.end.slice(0, 10))));
+    if (ed > s.day) s.endDay = ed; else delete s.endDay;
+  } else if (s.endDay) {
+    const ed = Math.min(limit, Math.max(s.day, parseInt(s.endDay, 10) || s.day));
+    if (ed > s.day) s.endDay = ed; else delete s.endDay;
+  }
+  if (st) s.startTime = st; else delete s.startTime;
+  if (et) s.endTime = et; else delete s.endTime;
+  s.start = "";
+  s.end = "";
+  return s;
+}
 function applyStartDateToTrip(t, startISO, customEndISO) {
+  const oldStart = t.start;
+  const wasDated = !isUndecidedTrip(t) && isDate(oldStart);
   const days = tripDayCount(t);
   t.start = startISO;
   t.end = (customEndISO && isDate(customEndISO) && customEndISO >= startISO) ? customEndISO : addDaysISO(startISO, days - 1);
   t.dateUndecided = false;
   t.days = dayCountISO(t.start, t.end);
   t.segments = (t.segments || []).map((s) => {
-    const d = Math.max(1, parseInt(s.day, 10) || 1);
-    const sDate = addDaysISO(startISO, d - 1);
-    const st = s.startTime || (/[T\s](\d{2}:\d{2})/.exec(s.start || "") || [])[1] || "";
-    const ed = s.endDay && parseInt(s.endDay, 10) >= d ? parseInt(s.endDay, 10) : d;
-    const et = s.endTime || (/[T\s](\d{2}:\d{2})/.exec(s.end || "") || [])[1] || "";
-    s.day = d;
-    s.start = st ? `${sDate}T${st}` : sDate;
-    if ((s.endDay && ed > d) || et) {
-      const eDate = addDaysISO(startISO, ed - 1);
-      s.end = et ? `${eDate}T${et}` : eDate;
-    } else {
-      s.end = "";
-    }
-    return s;
+    if (wasDated) convertSegToUndecided(s, oldStart, t.days);
+    return mapSegToDate(s, startISO, t.days);
   }).sort(segCmp);
   t.updatedAt = Date.now();
   return t;
 }
 function convertTripToUndecided(t, daysVal) {
   const oldStart = t.start;
-  const days = Math.max(1, parseInt(daysVal, 10) || (isDate(t.start) && isDate(t.end) ? dayCountISO(t.start, t.end) : 1));
-  t.segments = (t.segments || []).map((s) => {
-    if (s.start && isDate(s.start.slice(0, 10)) && isDate(oldStart)) {
-      s.day = Math.max(1, dayCountISO(oldStart, s.start.slice(0, 10)));
-    } else {
-      s.day = Math.max(1, parseInt(s.day, 10) || 1);
-    }
-    const st = (/[T\s](\d{2}:\d{2})/.exec(s.start || "") || [])[1] || s.startTime || "";
-    const et = (/[T\s](\d{2}:\d{2})/.exec(s.end || "") || [])[1] || s.endTime || "";
-    if (st) s.startTime = st;
-    if (et) s.endTime = et;
-    if (s.end && isDate(s.end.slice(0, 10)) && isDate(oldStart)) {
-      const ed = Math.max(s.day, dayCountISO(oldStart, s.end.slice(0, 10)));
-      if (ed > s.day) s.endDay = ed; else delete s.endDay;
-    }
-    s.start = "";
-    s.end = "";
-    return s;
-  }).sort(segCmp);
+  const prevDays = tripDayCount(t);
+  const days = Math.max(1, parseInt(daysVal, 10) || prevDays);
+  t.segments = (t.segments || []).map((s) => convertSegToUndecided(s, oldStart, days)).sort(segCmp);
   t.start = "";
   t.end = "";
   t.dateUndecided = true;
@@ -3431,12 +4120,15 @@ async function listAllUsers(env) {
 }
 
 // --- Dynamic Session Management ---
-async function createSession(env, user) {
+async function createSession(env, user, extra = {}) {
   const token = "s_" + crypto.randomUUID().replace(/-/g, "") + randHex(12);
   const sessionData = {
     uid: user.uid,
     email: user.email,
     role: user.role || "user",
+    ...(extra && extra.authMethod ? { authMethod: extra.authMethod } : {}),
+    ...(extra && extra.passkeyId ? { passkeyId: extra.passkeyId } : {}),
+    ...(extra && typeof extra.passkeyRegisteredAt === "number" ? { passkeyRegisteredAt: extra.passkeyRegisteredAt } : {}),
     createdAt: Date.now(),
     expiresAt: Date.now() + 2592000000 // 30 days
   };
@@ -3444,11 +4136,7 @@ async function createSession(env, user) {
   return token;
 }
 
-async function resolveSession(request, env) {
-  const header = request.headers.get("X-Auth") || "";
-  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)tk=([^;]+)/);
-  const cookie = m ? m[1] : "";
-  const token = header || cookie;
+async function resolveSessionToken(token, env) {
   if (!token) return null;
 
   // 1. Dynamic multi-tenant session token
@@ -3457,7 +4145,28 @@ async function resolveSession(request, env) {
     if (raw) {
       try {
         const s = JSON.parse(raw);
-        if (s && s.uid) return s;
+        if (s && s.uid) {
+          if (s.passkeyId) {
+            const revBefore = await env.TRIPS.get("passkey_revoked_before:" + s.passkeyId);
+            const sessionGen = typeof s.passkeyRegisteredAt === "number" ? s.passkeyRegisteredAt : (s.createdAt || 0);
+            if (revBefore && sessionGen <= Number(revBefore)) return null;
+          } else if (!s.authMethod) {
+            const rawCutoff = await env.TRIPS.get("user_legacy_cutoff:" + s.uid);
+            if (rawCutoff) {
+              let minTs = 0, maxTs = Number(rawCutoff) || 0;
+              try {
+                const parsed = JSON.parse(rawCutoff);
+                if (parsed && typeof parsed === "object") {
+                  minTs = Number(parsed.min) || 0;
+                  maxTs = Number(parsed.max) || 0;
+                }
+              } catch (e) {}
+              const ct = s.createdAt || 0;
+              if (maxTs && ct >= minTs && ct <= maxTs) return null;
+            }
+          }
+          return s;
+        }
       } catch(e) {}
     }
   }
@@ -3482,6 +4191,14 @@ async function resolveSession(request, env) {
   }
 
   return null;
+}
+
+async function resolveSession(request, env) {
+  const header = request.headers.get("X-Auth") || "";
+  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)tk=([^;]+)/);
+  const cookie = m ? m[1] : "";
+  const token = header || cookie;
+  return resolveSessionToken(token, env);
 }
 
 // --- Auto Migration for Existing Single-User Installations ---
@@ -3560,6 +4277,88 @@ function okLogin(token, user, status = 200) {
   const r = cors(json(payload, status));
   r.headers.append("Set-Cookie", `tk=${token}; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax`);
   return r;
+}
+
+const usedPasskeyChallenges = new Map();
+const inFlightRegisterChallenges = new Set();
+function isChallengeMarkedUsed(challengeId) {
+  const now = Date.now();
+  for (const [k, exp] of usedPasskeyChallenges) {
+    if (exp <= now) usedPasskeyChallenges.delete(k);
+  }
+  return usedPasskeyChallenges.has(challengeId);
+}
+function markChallengeUsed(challengeId) {
+  if (isChallengeMarkedUsed(challengeId)) return false;
+  while (usedPasskeyChallenges.size >= 2048) {
+    const oldest = usedPasskeyChallenges.keys().next().value;
+    if (oldest === undefined) break;
+    usedPasskeyChallenges.delete(oldest);
+  }
+  usedPasskeyChallenges.set(challengeId, Date.now() + 310000);
+  return true;
+}
+async function revokeActivePasskeySessions(env, uid, credId, revTs, callerToken, maxReads = 25, legacyRange = null) {
+  let cursor;
+  let reads = 0;
+  do {
+    const listed = await env.TRIPS.list({ prefix: "session:", ...(cursor ? { cursor } : {}) });
+    for (const k of listed.keys || []) {
+      const tok = k.name.slice("session:".length);
+      if (callerToken && tok === callerToken) continue;
+      if (++reads > maxReads) return;
+      const raw = await env.TRIPS.get(k.name);
+      if (!raw) continue;
+      let s = null;
+      try { s = JSON.parse(raw); } catch (e) { s = null; }
+      if (!s) continue;
+      const gen = typeof s.passkeyRegisteredAt === "number" ? s.passkeyRegisteredAt : (s.createdAt || 0);
+      const isMatchingPasskey = s.passkeyId === credId && gen <= revTs;
+      const ct = s.createdAt || 0;
+      const isLegacyUntagged = legacyRange && s.uid === uid && !s.passkeyId && !s.authMethod && ct >= legacyRange.min && ct <= legacyRange.max;
+      if (isMatchingPasskey || isLegacyUntagged) {
+        await env.TRIPS.delete(k.name);
+      }
+    }
+    cursor = listed.list_complete ? undefined : listed.cursor;
+  } while (cursor);
+}
+async function consumePasskeyChallenge(env, challengeId, usedMeta = null) {
+  markChallengeUsed(challengeId);
+  await Promise.all([
+    env.TRIPS.put("pk_chal_used:" + challengeId, usedMeta ? JSON.stringify(usedMeta) : "1", { expirationTtl: 360 }),
+    env.TRIPS.delete("pk_chal:" + challengeId)
+  ]);
+}
+function noStore(res) {
+  const h = new Headers(res.headers);
+  h.set("Cache-Control", "no-store, max-age=0");
+  return new Response(res.body, { status: res.status, headers: h });
+}
+async function getPasskeyUsage(env, credId) {
+  const raw = await env.TRIPS.get("passkey_usage:" + credId);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+async function savePasskeyUsage(env, credId, usage) {
+  const prev = await getPasskeyUsage(env, credId).catch(() => null);
+  const nextCounter = Math.max(
+    (prev && typeof prev.counter === "number") ? prev.counter : 0,
+    (usage && typeof usage.counter === "number") ? usage.counter : 0
+  );
+  const nextLastUsed = Math.max(
+    (prev && prev.lastUsedAt) || 0,
+    (usage && usage.lastUsedAt) || 0
+  ) || null;
+  await env.TRIPS.put("passkey_usage:" + credId, JSON.stringify({ counter: nextCounter, lastUsedAt: nextLastUsed }));
+}
+async function getPasskeyName(env, credId) {
+  const raw = await env.TRIPS.get("passkey_name:" + credId);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+async function savePasskeyName(env, credId, name) {
+  await env.TRIPS.put("passkey_name:" + credId, JSON.stringify({ name }));
 }
 
 // --- WebAuthn / Passkey Cryptographic Helpers ---
@@ -3805,6 +4604,9 @@ function parseAuthDataHeader(authData) {
 
 async function verifyPasskeyRegistration({ credential, expectedChallenge, expectedOrigin, expectedRpId, requireUserVerification, allowedAlgs }) {
   try {
+    if (!credential || credential.type !== "public-key") {
+      return { ok: false, error: "Invalid credential type" };
+    }
     const resp = credential.response || {};
     if (!resp.clientDataJSON || !resp.attestationObject) {
       return { ok: false, error: "Missing attestationObject or clientDataJSON" };
@@ -3829,6 +4631,10 @@ async function verifyPasskeyRegistration({ credential, expectedChallenge, expect
     if (authData.length <= credEnd) return { ok: false, error: "Truncated credential ID" };
     const credIdBytes = authData.subarray(credStart, credEnd);
     const credId = toB64Url(credIdBytes);
+    if (String(credential.id || "") !== credId) return { ok: false, error: "Credential ID mismatch" };
+    if (credential.rawId && toB64Url(fromB64Url(credential.rawId)) !== credId) {
+      return { ok: false, error: "Credential rawId mismatch" };
+    }
 
     const coseSlice = authData.subarray(credEnd);
     const decodedCose = cborDecodeAt(coseSlice, 0);
@@ -3855,9 +4661,25 @@ async function verifyPasskeyRegistration({ credential, expectedChallenge, expect
 
 async function verifyPasskeyAssertion({ credential, storedCred, expectedChallenge, expectedOrigin, expectedRpId, requireUserVerification }) {
   try {
+    if (!credential || credential.type !== "public-key") {
+      return { ok: false, error: "Invalid credential type" };
+    }
+    const credId = String(credential.id || "").trim();
+    if (!credId || credId !== storedCred.id) {
+      return { ok: false, error: "Credential ID mismatch" };
+    }
+    if (!credential.rawId || toB64Url(fromB64Url(credential.rawId)) !== storedCred.id) {
+      return { ok: false, error: "Credential rawId mismatch" };
+    }
     const resp = credential.response || {};
     if (!resp.clientDataJSON || !resp.authenticatorData || !resp.signature) {
       return { ok: false, error: "Missing WebAuthn assertion fields" };
+    }
+    if (resp.userHandle) {
+      const uhB64 = toB64Url(fromB64Url(resp.userHandle));
+      if (uhB64 && storedCred.passkeyUserId && uhB64 !== storedCred.passkeyUserId) {
+        return { ok: false, error: "Passkey userHandle mismatch" };
+      }
     }
     const { bytes: clientDataBytes } = parseClientData(resp.clientDataJSON, "webauthn.get", expectedChallenge, expectedOrigin);
     const authDataBytes = fromB64Url(resp.authenticatorData);
@@ -3906,23 +4728,56 @@ async function ensurePasskeyUserId(env, user) {
   }
   return user;
 }
-async function getUserPasskeyIds(env, uid) {
+async function getLegacyUserPasskeyIds(env, uid) {
   const raw = await env.TRIPS.get("user_passkeys:" + uid);
   if (!raw) return [];
   try { const arr = JSON.parse(raw); return Array.isArray(arr) ? arr.filter(isValidB64Url) : []; } catch (e) { return []; }
 }
+async function getUserPasskeyIds(env, uid) {
+  const prefix = "user_pk:" + uid + ":";
+  const set = new Set(await getLegacyUserPasskeyIds(env, uid));
+  let cursor;
+  do {
+    const listed = await env.TRIPS.list({ prefix, ...(cursor ? { cursor } : {}) });
+    for (const k of listed.keys || []) {
+      const id = k.name.slice(prefix.length);
+      if (isValidB64Url(id)) set.add(id);
+    }
+    cursor = listed.list_complete ? undefined : listed.cursor;
+  } while (cursor);
+  return Array.from(set);
+}
 async function listUserPasskeys(env, uid) {
   const ids = await getUserPasskeyIds(env, uid);
   const out = [];
+  let complete = true;
   for (const id of ids) {
-    const raw = await env.TRIPS.get("passkey:" + id);
-    if (!raw) continue;
-    try {
-      const c = JSON.parse(raw);
-      if (c && c.uid === uid && isValidB64Url(c.id)) out.push(c);
-    } catch (e) {}
+    const [raw, revBefore] = await Promise.all([
+      env.TRIPS.get("passkey:" + id),
+      env.TRIPS.get("passkey_revoked_before:" + id)
+    ]);
+    if (!raw) {
+      if (!revBefore) complete = false;
+      continue;
+    }
+    let c = null;
+    try { c = JSON.parse(raw); } catch (e) { c = null; }
+    if (!c || c.uid !== uid || !isValidB64Url(c.id)) {
+      complete = false;
+      continue;
+    }
+    if (revBefore && (c.registeredAt || 0) <= Number(revBefore)) continue;
+    const [usage, nameObj] = await Promise.all([
+      getPasskeyUsage(env, id).catch(() => null),
+      getPasskeyName(env, id).catch(() => null)
+    ]);
+    out.push({
+      ...c,
+      ...(usage || {}),
+      ...(nameObj && nameObj.name ? { name: nameObj.name } : {})
+    });
   }
-  return out;
+  return { creds: out, complete };
 }
 function toPublicPasskeySummary(c) {
   return {
@@ -3949,13 +4804,105 @@ async function authGuard(request, env) {
   return json({ error: "unauthorized" }, 401);
 }
 
+async function listUserAgentKeys(env, uid, includeHash = false) {
+  const prefix = "user_agent_tok:" + uid + ":";
+  const revBeforeRaw = await env.TRIPS.get("agent_tok_revoked_before:" + uid);
+  const revBefore = Number(revBeforeRaw) || 0;
+  const out = [];
+  let cursor;
+  do {
+    const listed = await env.TRIPS.list({ prefix, ...(cursor ? { cursor } : {}) });
+    for (const k of listed.keys || []) {
+      const raw = await env.TRIPS.get(k.name);
+      if (!raw) continue;
+      try {
+        const m = JSON.parse(raw);
+        if (m && m.id && m.uid === uid && (m.createdAt || 0) > revBefore) {
+          out.push(includeHash
+            ? { id: m.id, name: m.name || "Agent", mask: m.mask || "", createdAt: m.createdAt || 0, tokenHash: m.tokenHash || "" }
+            : { id: m.id, name: m.name || "Agent", mask: m.mask || "", createdAt: m.createdAt || 0 });
+        }
+      } catch (e) {}
+    }
+    cursor = listed.list_complete ? undefined : listed.cursor;
+  } while (cursor);
+  // Include legacy single-key fallback if present so existing integrations keep visibility & revocation.
+  const userKey = await env.TRIPS.get("user:" + uid + ":agent_key");
+  const legacyKey = userKey || (uid === "usr_admin" ? (await env.TRIPS.get("agent_api_key")) : null);
+  if (legacyKey) {
+    out.push({
+      id: "legacy",
+      name: "Legacy Agent Key",
+      mask: legacyKey.slice(0, 11) + "..." + legacyKey.slice(-4),
+      createdAt: 0
+    });
+  }
+  return out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+async function cleanupRevokedUserAgentKeys(env, uid, cutoffTs, keepTid = "", maxOps = 15) {
+  const prefix = "user_agent_tok:" + uid + ":";
+  let ops = 0;
+  let cursor;
+  do {
+    const listed = await env.TRIPS.list({ prefix, ...(cursor ? { cursor } : {}) });
+    for (const k of listed.keys || []) {
+      if (ops >= maxOps) return;
+      const raw = await env.TRIPS.get(k.name);
+      ops++;
+      if (!raw) continue;
+      try {
+        const m = JSON.parse(raw);
+        if (m && m.id && m.id !== keepTid && (m.createdAt || 0) <= cutoffTs) {
+          if (m.tokenHash) { await env.TRIPS.delete("agent_tok_hash:" + m.tokenHash); ops++; }
+          await env.TRIPS.delete(k.name); ops++;
+        }
+      } catch (e) {}
+    }
+    cursor = listed.list_complete ? undefined : listed.cursor;
+  } while (cursor);
+}
+async function revokeLegacyAgentKeys(env, uid) {
+  const oldKey = await env.TRIPS.get("user:" + uid + ":agent_key");
+  if (oldKey) {
+    // Delete token lookup record BEFORE removing pointer so transient delete errors remain retryable.
+    await env.TRIPS.delete("agent_token:" + oldKey);
+    await env.TRIPS.delete("user:" + uid + ":agent_key");
+  }
+  if (uid === "usr_admin") {
+    const legacyKey = await env.TRIPS.get("agent_api_key");
+    if (legacyKey) await env.TRIPS.delete("agent_token:" + legacyKey);
+    await env.TRIPS.delete("agent_api_key");
+  }
+}
+
 async function agentAuthGuard(request, env) {
   const authHeader = request.headers.get("Authorization") || "";
   const storedAgentKey = await env.TRIPS.get("agent_api_key");
 
   if (authHeader.toLowerCase().startsWith("bearer ")) {
     const token = authHeader.slice(7).trim();
-    // 1. Check user-scoped agent token
+    // 1. Check multi-token hashed bearer index + per-token and per-user revocation watermarks
+    const tokenHash = await sha256(token);
+    const hashRaw = await env.TRIPS.get("agent_tok_hash:" + tokenHash);
+    if (hashRaw) {
+      let sess = null;
+      try { sess = JSON.parse(hashRaw); } catch (e) { sess = null; }
+      if (sess && sess.tid) {
+        if (sess.revoked) {
+          return json({ error: "Unauthorized: Agent API token has been revoked" }, 401);
+        }
+        const [tokRev, userRevBefore] = await Promise.all([
+          env.TRIPS.get("agent_tok_revoked:" + sess.tid),
+          sess.uid ? env.TRIPS.get("agent_tok_revoked_before:" + sess.uid) : Promise.resolve(null)
+        ]);
+        if (tokRev || (userRevBefore && (sess.createdAt || 0) <= Number(userRevBefore))) {
+          return json({ error: "Unauthorized: Agent API token has been revoked" }, 401);
+        }
+        request.session = sess;
+        return null;
+      }
+    }
+    // 2. Fallback to legacy user-scoped plaintext agent_token
     const tokenSessionRaw = await env.TRIPS.get("agent_token:" + token);
     if (tokenSessionRaw) {
       try {
@@ -3964,7 +4911,7 @@ async function agentAuthGuard(request, env) {
         return null;
       } catch(e) {}
     }
-    // 2. Fallback to legacy instance-wide agent key (maps to usr_admin)
+    // 3. Fallback to legacy instance-wide agent key (maps to usr_admin)
     if (storedAgentKey && token === storedAgentKey) {
       request.session = { uid: "usr_admin", role: "admin", email: (await env.TRIPS.get("auth_email")) || "admin@local" };
       return null;

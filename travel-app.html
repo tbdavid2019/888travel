@@ -1227,7 +1227,15 @@
     }
     if(s===e)return sd+" "+sm+" "+sy; if(sy===ey&&ds.getMonth()===de.getMonth())return sd+"-"+ed+" "+sm+" "+sy;
     if(sy===ey)return sd+" "+sm+" - "+ed+" "+em+" "+sy; return sd+" "+sm+" "+sy+" - "+ed+" "+em+" "+ey;}
-  function isDateISO(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||"")&&!isNaN(new Date(s+"T00:00:00Z").getTime());}
+  function normTime(t){
+    var m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(t||"").trim());
+    return m?(m[1]+":"+m[2]):"";
+  }
+  function isDateISO(s){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(s||""))return false;
+    var dt=new Date(s+"T00:00:00Z");
+    return !isNaN(dt.getTime())&&dt.toISOString().slice(0,10)===s;
+  }
   function addDaysISO(iso,delta){
     if(!isDateISO(iso))return "";
     var dt=new Date(iso+"T00:00:00Z");
@@ -1240,33 +1248,67 @@
     if(!isUndecided(tr))return Math.max(1,duration(tr.start,tr.end));
     var maxSegDay=0;
     (tr.segments||[]).forEach(function(s){
-      var d=parseInt(s.endDay||s.day,10)||0;
+      var d=Math.min(90, parseInt(s.endDay||s.day,10)||0);
       if(d>maxSegDay)maxSegDay=d;
     });
-    return Math.max(1,parseInt(tr.days,10)||maxSegDay||1);
+    return Math.min(90, Math.max(1,parseInt(tr.days,10)||0,maxSegDay||0));
   }
   function fmtNightsLabel(days){
     var d=Math.max(1,parseInt(days,10)||1);
     if(d===1)return isZH()?"1 天（當日來回）":"1 day (day trip)";
     return isZH()?(d+" 天 "+(d-1)+" 夜"):(d+" days · "+(d-1)+" night"+(d-1===1?"":"s"));
   }
+  function clampDraftSegments(tr,maxDays){
+    var limit=Math.max(1,parseInt(maxDays,10)||1);
+    tr.segments=(tr.segments||[]).map(function(s){
+      if(s.day)s.day=Math.min(limit,Math.max(1,parseInt(s.day,10)||1));
+      if(s.endDay){
+        var ce=Math.min(limit,Math.max(s.day||1,parseInt(s.endDay,10)||1));
+        if(ce>(s.day||1)){
+          s.endDay=ce;
+        }else{
+          delete s.endDay;
+        }
+      }
+      return s;
+    }).sort(segCmp);
+  }
   function applyStartDateToTrip(tr,startISO,customEndISO){
     if(!tr||!isDateISO(startISO))return tr;
+    var oldStart=tr.start;
+    var wasDated=!isUndecided(tr)&&isDateISO(oldStart);
     var days=tripDays(tr);
     tr.start=startISO;
     tr.end=(customEndISO&&isDateISO(customEndISO)&&customEndISO>=startISO)?customEndISO:addDaysISO(startISO,days-1);
     tr.dateUndecided=false;
     tr.days=duration(tr.start,tr.end);
+    var maxDays=tr.days;
     tr.segments=(tr.segments||[]).map(function(s){
-      var d=Math.max(1,parseInt(s.day,10)||1);
+      if(s.source&&s.source!=="manual"&&s.origStart){
+        s.start=s.origStart;
+        s.end=s.origEnd||"";
+        if(isDateISO(s.start.slice(0,10)))s.day=Math.max(1,dayDiff(startISO,s.start.slice(0,10))+1);
+        if(s.end&&isDateISO(s.end.slice(0,10))){
+          var oed=Math.max(s.day||1,dayDiff(startISO,s.end.slice(0,10))+1);
+          if(oed>(s.day||1))s.endDay=oed;else delete s.endDay;
+        }else{
+          delete s.endDay;
+        }
+        delete s.origStart;delete s.origEnd;
+        return s;
+      }
+      if(wasDated)convertSegToUndecided(s,oldStart,maxDays);
+      var d=Math.min(maxDays,Math.max(1,parseInt(s.day,10)||1));
       var sDate=addDaysISO(startISO,d-1);
-      var st=s.startTime||getSegTime(s.start)||"";
-      var ed=(s.endDay&&parseInt(s.endDay,10)>=d)?parseInt(s.endDay,10):d;
-      var et=s.endTime||getSegTime(s.end)||"";
+      var st=normTime(s.startTime||getSegTime(s.start));
+      var rawEd=s.endDay?parseInt(s.endDay,10):d;
+      var ed=Math.min(maxDays,Math.max(d,isNaN(rawEd)?d:rawEd));
+      var et=normTime(s.endTime||getSegTime(s.end));
       s.day=d;
+      if(ed>d)s.endDay=ed;else delete s.endDay;
       s.start=st?(sDate+"T"+st):sDate;
-      if((s.endDay&&ed>d)||et){
-        var eDate=addDaysISO(startISO,ed-1);
+      if(ed>d||et){
+        var eDate=(ed===d&&st&&et&&et<st)?addDaysISO(sDate,1):addDaysISO(startISO,ed-1);
         s.end=et?(eDate+"T"+et):eDate;
       }else{
         s.end="";
@@ -1276,28 +1318,37 @@
     tr.updatedAt=Date.now();
     return tr;
   }
+  function convertSegToUndecided(s,oldStart,maxDays){
+    var limit=Math.max(1,parseInt(maxDays,10)||1);
+    if(s.source&&s.source!=="manual"){
+      if(s.start&&!s.origStart)s.origStart=s.start;
+      if(s.end&&!s.origEnd)s.origEnd=s.end;
+    }
+    if(s.start&&isDateISO(s.start.slice(0,10))&&isDateISO(oldStart)){
+      s.day=Math.min(limit,Math.max(1,dayDiff(oldStart,s.start.slice(0,10))+1));
+    }else{
+      s.day=Math.min(limit,Math.max(1,parseInt(s.day,10)||1));
+    }
+    var st=normTime(getSegTime(s.start)||s.startTime);
+    var et=normTime(getSegTime(s.end)||s.endTime);
+    if(s.end&&isDateISO(s.end.slice(0,10))&&isDateISO(oldStart)){
+      var ed=Math.min(limit,Math.max(s.day,dayDiff(oldStart,s.end.slice(0,10))+1));
+      if(ed>s.day)s.endDay=ed;else delete s.endDay;
+    }else if(s.endDay){
+      var ed2=Math.min(limit,Math.max(s.day,parseInt(s.endDay,10)||s.day));
+      if(ed2>s.day)s.endDay=ed2;else delete s.endDay;
+    }
+    if(st)s.startTime=st;else delete s.startTime;
+    if(et)s.endTime=et;else delete s.endTime;
+    s.start="";
+    s.end="";
+    return s;
+  }
   function convertTripToUndecided(tr,daysVal){
     if(!tr)return tr;
     var oldStart=tr.start;
     var days=Math.max(1,parseInt(daysVal,10)||tripDays(tr));
-    tr.segments=(tr.segments||[]).map(function(s){
-      if(s.start&&isDateISO(s.start.slice(0,10))&&isDateISO(oldStart)){
-        s.day=Math.max(1,dayDiff(oldStart,s.start.slice(0,10))+1);
-      }else{
-        s.day=Math.max(1,parseInt(s.day,10)||1);
-      }
-      var st=getSegTime(s.start)||s.startTime||"";
-      var et=getSegTime(s.end)||s.endTime||"";
-      if(st)s.startTime=st;else delete s.startTime;
-      if(et)s.endTime=et;else delete s.endTime;
-      if(s.end&&isDateISO(s.end.slice(0,10))&&isDateISO(oldStart)){
-        var ed=Math.max(s.day,dayDiff(oldStart,s.end.slice(0,10))+1);
-        if(ed>s.day)s.endDay=ed;else delete s.endDay;
-      }
-      s.start="";
-      s.end="";
-      return s;
-    }).sort(segCmp);
+    tr.segments=(tr.segments||[]).map(function(s){return convertSegToUndecided(s,oldStart,days);}).sort(segCmp);
     tr.start="";
     tr.end="";
     tr.dateUndecided=true;
@@ -1311,10 +1362,11 @@
     if(s.day||(tr&&isUndecided(tr))){
       var d=Math.max(1,parseInt(s.day,10)||1);
       var dStr=isZH()?("第 "+d+" 天"):("Day "+d);
-      var st=s.startTime||getSegTime(s.start)||"";
-      var et=s.endTime||getSegTime(s.end)||"";
-      if(s.endDay&&parseInt(s.endDay,10)>d){
-        var edStr=isZH()?("第 "+s.endDay+" 天"):("Day "+s.endDay);
+      var st=normTime(s.startTime||getSegTime(s.start));
+      var et=normTime(s.endTime||getSegTime(s.end));
+      var ed=parseInt(s.endDay,10);
+      if(ed&&ed>d){
+        var edStr=isZH()?("第 "+ed+" 天"):("Day "+ed);
         return dStr+(st?" "+st:"")+" – "+edStr+(et?" "+et:"");
       }
       if(st&&et)return dStr+" · "+st+" – "+et;
@@ -1850,7 +1902,7 @@
     for(var i=0; i<segs.length; i++){
       var s=segs[i];
       var whenKey=s.start || ("D" + (s.day || "") + ":" + (s.startTime || ""));
-      var key=s.conf || (s.type + "|" + s.name + "|" + whenKey);
+      var key=s.conf || s.sid || (s.type + "|" + s.name + "|" + whenKey);
       if(seen[key]) continue;
       seen[key]=1;
       out.push(s);
@@ -1873,7 +1925,7 @@
         (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
         (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
       '</div>'+
-      '<div class="pmeta">'+(when?'<span class="when">'+when+'</span>':'')+
+      '<div class="pmeta">'+(when?'<span class="when">'+esc(when)+'</span>':'')+
         '<button class="mini" data-editseg="'+t.id+'|'+s.sid+'">'+(isZH()?"編輯":"Edit")+'</button>'+
         '<button class="x" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
     '</div>';
@@ -2381,7 +2433,7 @@
     }
 
     openModal('<h3 style="margin-bottom:6px">'+esc(s.name||(isZH()?"規劃項目":"Plan"))+'</h3>'+
-      '<div class="chips" style="margin-bottom:10px">'+segTypeBadge(s.type)+(when?'<span class="c-date">'+when+'</span>':'')+ratingHtml+'</div>'+
+      '<div class="chips" style="margin-bottom:10px">'+segTypeBadge(s.type)+(when?'<span class="c-date">'+esc(when)+'</span>':'')+ratingHtml+'</div>'+
       (s.note?'<div class="pd-row"><div class="pd-k">'+(isZH()?"詳細內容":"Details")+'</div><div class="pd-v">'+esc(s.note)+'</div></div>':'')+
       (addrText?'<div class="pd-row"><div class="pd-k">'+(isZH()?"地址地點":"Address")+'</div><div class="pd-v">'+esc(addrText)+'</div></div>':'')+
       (showConf?'<div class="pd-row"><div class="pd-k">'+(isZH()?"確認代碼":"Confirmation")+'</div><div class="pd-v mono">'+esc(showConf)+'</div></div>':'')+
@@ -2593,11 +2645,11 @@
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var type=val("g_type"),name=val("g_name"),addr=val("g_addr"),conf=val("g_conf"),note=val("g_note");
     var undecided=isUndecided(tr);
-    var start="", end="", segDay=null, segEndDay=null, startTime=val("g_start_time"), endTime=val("g_end_time");
+    var start="", end="", segDay=null, segEndDay=null, startTime=normTime(val("g_start_time")), endTime=normTime(val("g_end_time"));
     if(undecided){
       segDay=Math.max(1, parseInt(val("g_start_day"),10)||1);
       var rawEndDay=parseInt(val("g_end_day"),10);
-      segEndDay=(rawEndDay && rawEndDay>=segDay) ? rawEndDay : null;
+      segEndDay=(rawEndDay && rawEndDay>segDay) ? rawEndDay : null;
     }else{
       var startDate=val("g_start_date");
       var endDate=val("g_end_date");
@@ -2799,7 +2851,7 @@
         t.from=from;t.to=to;t.label=label;t.timezone=tz;t.notes=notes;t.versionTag=verTag;
         if(undecided){
           if(!wasUndecided)convertTripToUndecided(t,daysVal);
-          else{t.start="";t.end="";t.dateUndecided=true;t.days=daysVal;t.updatedAt=Date.now();}
+          else{t.start="";t.end="";t.dateUndecided=true;t.days=daysVal;clampDraftSegments(t,daysVal);t.updatedAt=Date.now();}
         }else{
           if(wasUndecided)applyStartDateToTrip(t,s,e);
           else{t.start=s;t.end=e;t.dateUndecided=false;t.days=duration(s,e);t.updatedAt=Date.now();}
@@ -2901,7 +2953,8 @@
     function checkTrimWarn(n){
       var overCount=(tr.segments||[]).filter(function(s){
         var d=s.day||(s.start&&isDateISO(tr.start)&&isDateISO(s.start.slice(0,10))?dayDiff(tr.start,s.start.slice(0,10))+1:1);
-        return d>n;
+        var ed=s.endDay||(s.end&&isDateISO(tr.start)&&isDateISO(s.end.slice(0,10))?dayDiff(tr.start,s.end.slice(0,10))+1:d);
+        return d>n||ed>n;
       }).length;
       if(overCount>0){
         wr.style.display="block";
@@ -2939,6 +2992,7 @@
         s.conf="man:"+uid();
         if(s.day>nDays)s.day=nDays;
         if(s.endDay&&s.endDay>nDays)s.endDay=nDays;
+        if(s.endDay&&s.endDay<=s.day)delete s.endDay;
         return s;
       });
       trips.push(cloned);
@@ -3245,18 +3299,18 @@
 
       '<!-- Pane 3: Agent API -->'+
       '<div class="set-tab-pane" id="pane_agent">'+
-        '<div class="hint" style="margin-bottom:14px">'+(isZH()?"產生專屬的 Agent API Key，提供給外部 AI Agent 工具（Claude Code、Antigravity、Cursor、ChatGPT 等）直接透過 RESTful API 為您全自動化規劃行程、新增細項與查詢資料。":"Generate a dedicated Agent API Key for external AI agents (Claude Code, Antigravity, Cursor, ChatGPT) to autonomously manage trips and itineraries via RESTful API.")+'</div>'+
+        '<div class="hint" style="margin-bottom:14px">'+(isZH()?"為不同的外部 AI Agent 工具（Claude Code、Antigravity、Cursor、OpenClaw 等）分別核發獨立的 Bearer Token。各組金鑰可自由命名與個別撤銷，單一金鑰外洩時不會影響其他正在運作的 Agent！":"Issue dedicated Bearer Tokens for each external AI agent (Claude Code, Antigravity, Cursor, OpenClaw, etc.). Name and revoke individual keys without disrupting other agents.")+'</div>'+
 
         '<!-- One-Time Generated Key Notification Box -->'+
         '<div id="keyOneTimeBox" style="display:none;background:rgba(255,90,53,.07);border:1.5px solid rgba(255,90,53,.35);border-radius:14px;padding:16px;margin-bottom:18px">'+
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">'+
             '<div style="font-weight:700;font-size:14.5px;color:var(--coral);display:flex;align-items:center;gap:6px">'+
-              lucideIcon('shield-alert', 18, 2.2, '', 'color:var(--coral)') + ' <span>'+(isZH()?"請立即複製並保存您的 API 金鑰":"Save Your Agent API Key Now")+'</span>'+
+              lucideIcon('shield-alert', 18, 2.2, '', 'color:var(--coral)') + ' <span id="keyOneTimeTitle">'+(isZH()?"請立即複製並保存您的 API 金鑰":"Save Your Agent API Key Now")+'</span>'+
             '</div>'+
             '<span style="font-family:var(--mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,90,53,.15);color:var(--coral)">'+(isZH()?"僅顯示一次":"Shown Once")+'</span>'+
           '</div>'+
           '<p style="font-size:13px;line-height:1.55;color:var(--ink);margin:6px 0 10px">'+
-            (isZH()?"⚠️ <b>基於安全原則，此金鑰只會完整顯示這一次！</b>關閉此提示後系統將永久遮罩，不再顯示明文。若您遺失金鑰，必須點擊「重新產生金鑰」。":"⚠️ <b>For security, this key is only displayed in full this once!</b> It will be permanently masked afterwards. If lost, you must regenerate it.")+
+            (isZH()?"⚠️ <b>基於安全原則，此金鑰只會完整顯示這一次！</b>關閉後系統將永久遮罩，不再顯示明文。若遺失可撤銷該組後重新新增一組。":"⚠️ <b>For security, this key is only displayed in full this once!</b> It will be permanently masked afterwards. If lost, revoke this entry and create a new one.")+
           '</p>'+
           '<div style="display:flex;gap:8px;align-items:center">'+
             '<input type="text" readonly id="keyOneTimeInput" class="mono" style="flex:1;background:var(--card);font-size:14px;font-weight:700;color:var(--coral);letter-spacing:.5px;padding:9px 12px;border:1px solid rgba(255,90,53,.4);border-radius:10px">'+
@@ -3267,21 +3321,24 @@
           '</div>'+
         '</div>'+
 
-        '<!-- Persistent Key Status -->'+
+        '<!-- Multi-Token Creation Row -->'+
         '<div class="field" style="margin-top:4px">'+
           '<label style="display:flex;justify-content:space-between;align-items:center">'+
-            '<span>'+(isZH()?"Agent API 金鑰 (Bearer Token)":"Agent API Key")+'</span>'+
+            '<span>'+(isZH()?"新增 Agent API 金鑰 (支援多組獨立授權)":"Issue Agent API Token (Multi-Key)")+'</span>'+
             '<span id="agent_key_badge" style="font-size:12px;font-weight:normal;color:var(--muted)"></span>'+
           '</label>'+
-          '<div style="display:flex;gap:8px;align-items:center">'+
-            '<input id="s_agent_key_disp" type="text" readonly class="mono" style="flex:1;background:var(--bg-card);font-size:14px;letter-spacing:1px" placeholder="'+(isZH()?"尚未產生金鑰":"Not generated yet")+'">'+
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
+            '<input id="agentKeyNameInput" type="text" maxlength="60" style="flex:1;min-width:180px;background:var(--bg-card);font-size:14px" placeholder="'+(isZH()?"輸入用途名稱（例如 Cursor、OpenClaw、Claude Code）":"Label (e.g. Cursor, OpenClaw, Claude Code)")+'">'+
+            '<button class="btn solid" id="agentKeyGen" type="button" style="font-size:14.5px;padding:10px 18px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增一組金鑰":"Create New Key")+'</span></button>'+
           '</div>'+
         '</div>'+
-        '<div class="modal-actions act-row" style="margin-top:8px">'+
-          '<button class="btn solid" id="agentKeyGen" type="button" style="font-size:14.5px;padding:10px 18px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('key', 15)+' <span>'+(isZH()?"產生 / 重新產生金鑰":"Generate / Regenerate Key")+'</span></button>'+
-          '<button class="btn" id="agentKeyRevoke" type="button" style="border-color:rgba(255,90,53,.4);color:var(--coral);font-size:14.5px;padding:10px 18px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('trash-2', 15)+' <span>'+(isZH()?"撤銷金鑰":"Revoke")+'</span></button>'+
+
+        '<!-- Active Multi-Token List -->'+
+        '<div id="agentKeysList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div>'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">'+
+          '<div id="agentKeyStatus" class="hint" style="margin:0;flex:1"></div>'+
+          '<button class="btn" id="agentKeyRevoke" type="button" style="display:none;border-color:rgba(255,90,53,.4);color:var(--coral);font-size:13.5px;padding:6px 12px;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"全部撤銷":"Revoke All")+'</span></button>'+
         '</div>'+
-        '<div id="agentKeyStatus" class="hint" style="margin-top:8px"></div>'+
 
         '<!-- Independent Canonical URLs -->'+
         '<div style="background:var(--bg-card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px">'+
@@ -3802,28 +3859,119 @@
       };
     }
 
-    // --- AI Agent Integration Key Management & Prompt Generation ---
+    // --- AI Agent Integration Multi-Key Management & Prompt Generation ---
     var currentAgentKey = "";
-    async function loadAgentKeyStatus() {
+    var currentAgentKeyId = "";
+    function renderAgentKeysList(keys) {
+      var listEl = document.getElementById("agentKeysList");
+      var revAllBtn = document.getElementById("agentKeyRevoke");
+      if (revAllBtn) revAllBtn.style.display = (keys && keys.length > 0) ? "inline-flex" : "none";
+      if (!listEl) return;
+      if (!keys || !keys.length) {
+        listEl.innerHTML = "";
+        return;
+      }
+      listEl.innerHTML = keys.map(function(k) {
+        var dtStr = k.createdAt ? new Date(k.createdAt).toLocaleDateString() : (isZH() ? "舊版金鑰" : "Legacy");
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg-card)">' +
+          '<div style="min-width:0;flex:1">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<span style="font-weight:700;font-size:14px;color:var(--ink)">' + esc(k.name || "Agent") + '</span>' +
+              '<span style="font-size:12px;color:var(--muted)">' + esc(dtStr) + '</span>' +
+            '</div>' +
+            '<div class="mono" style="font-size:13px;color:var(--muted);margin-top:2px">' + esc(k.mask || "") + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-shrink:0">' +
+            (k.id !== "legacy" ? '<button class="btn" type="button" data-ak-rename="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:12.5px;padding:5px 10px">' + (isZH() ? "改名" : "Rename") + '</button>' : '') +
+            '<button class="btn" type="button" data-ak-del="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:12.5px;padding:5px 10px;border-color:rgba(255,90,53,.35);color:var(--coral)">' + (isZH() ? "撤銷" : "Revoke") + '</button>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+      listEl.querySelectorAll("[data-ak-rename]").forEach(function(btn) {
+        btn.onclick = async function() {
+          var tid = btn.dataset.akRename, cur = btn.dataset.akName || "";
+          var nxt = prompt(isZH() ? "輸入此 Agent 金鑰的新名稱：" : "New token label:", cur);
+          if (nxt === null) return;
+          nxt = nxt.trim();
+          if (!nxt) { toast(isZH() ? "名稱不可為空" : "Name cannot be empty"); return; }
+          try {
+            var res = await fetch(apiBase() + "/settings/agent-keys/" + encodeURIComponent(tid), {
+              method: "PUT",
+              headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+              body: JSON.stringify({ name: nxt })
+            });
+            var dd = await res.json().catch(function(){ return {}; });
+            if (!res.ok || !dd.ok) { toast(dd.error || (isZH() ? "重新命名失敗" : "Rename failed")); return; }
+            await loadAgentKeyStatus();
+            toast(isZH() ? "已更新金鑰名稱 ✓" : "Token renamed ✓");
+          } catch (e) { toast(isZH() ? "連線至 Worker 失敗" : "Failed to connect to Worker"); }
+        };
+      });
+      listEl.querySelectorAll("[data-ak-del]").forEach(function(btn) {
+        btn.onclick = async function() {
+          var tid = btn.dataset.akDel, nm = btn.dataset.akName || tid;
+          if (!confirm(isZH() ? ("確定要撤銷「" + nm + "」嗎？僅此金鑰會立即失效，其他 Agent 不受影響。") : ("Revoke \"" + nm + "\"? Only this token will stop working."))) return;
+          try {
+            var res = await fetch(apiBase() + "/settings/agent-keys/" + encodeURIComponent(tid), {
+              method: "DELETE",
+              headers: authHeaders()
+            });
+            var dd = await res.json().catch(function(){ return {}; });
+            if (!res.ok || !dd.ok) { toast(dd.error || (isZH() ? "撤銷失敗" : "Revoke failed")); return; }
+            if (tid === currentAgentKeyId) {
+              currentAgentKey = "";
+              currentAgentKeyId = "";
+              var box = document.getElementById("keyOneTimeBox");
+              var inp = document.getElementById("keyOneTimeInput");
+              if (box) box.style.display = "none";
+              if (inp) inp.value = "";
+            }
+            await loadAgentKeyStatus();
+            toast(isZH() ? ("已撤銷「" + nm + "」") : ("Revoked " + nm));
+          } catch (e) { toast(isZH() ? "連線至 Worker 失敗" : "Failed to connect to Worker"); }
+        };
+      });
+    }
+
+    var agentKeyListSeq = 0;
+    async function loadAgentKeyStatus(opts) {
+      var keepPendingReveal = Boolean(opts && opts.keepPendingReveal);
+      var mySeq = ++agentKeyListSeq;
       try {
-        var r = await fetch(apiBase() + "/settings/agent-key", { headers: authHeaders() });
-        var akd = document.getElementById("s_agent_key_disp"),
-            akb = document.getElementById("agent_key_badge"),
+        var r = await fetch(apiBase() + "/settings/agent-keys", { headers: authHeaders() });
+        if (mySeq !== agentKeyListSeq) return;
+        var akb = document.getElementById("agent_key_badge"),
             aks = document.getElementById("agentKeyStatus");
         if (!r.ok) {
-          if (aks) aks.innerHTML = '<span style="color:var(--coral)">' + (isZH() ? "無法讀取 Agent Key 狀態" : "Could not fetch Agent Key") + '</span>';
+          if (aks) aks.innerHTML = '<span style="color:var(--coral)">' + (isZH() ? "無法讀取 Agent Key 清單" : "Could not fetch Agent Keys") + '</span>';
           return;
         }
         var d = await r.json();
-        if (d.configured && d.keyMask) {
-          if (akd) akd.value = d.keyMask;
-          if (akb) akb.innerHTML = '<span style="color:var(--green)">● ' + (isZH() ? "已就緒" : "Active") + '</span>';
-          if (aks) aks.innerHTML = '<span style="color:var(--green)">● ' + (isZH() ? "金鑰已受保護配置。基於安全考量，明文僅於產生時顯示一次。若忘記請點擊重新產生。" : "Key active and masked. Plaintext is only shown once at generation. Regenerate if lost.") + '</span>';
-        } else {
+        if (mySeq !== agentKeyListSeq) return;
+        var keys = Array.isArray(d.keys) ? d.keys : [];
+        if (!keepPendingReveal && currentAgentKeyId && !keys.some(function(k){ return k && k.id === currentAgentKeyId; })) {
           currentAgentKey = "";
-          if (akd) akd.value = "";
+          currentAgentKeyId = "";
+          var staleBox = document.getElementById("keyOneTimeBox");
+          var staleInp = document.getElementById("keyOneTimeInput");
+          if (staleBox) staleBox.style.display = "none";
+          if (staleInp) staleInp.value = "";
+        }
+        renderAgentKeysList(keys);
+        if (keys.length > 0) {
+          if (akb) akb.innerHTML = '<span style="color:var(--green)">● ' + (isZH() ? ("已啟用 " + keys.length + " 組") : ("Active (" + keys.length + ")")) + '</span>';
+          if (aks) aks.innerHTML = '<span style="color:var(--green)">● ' + (isZH() ? "各組金鑰互相獨立；明文僅於建立時顯示一次，可隨時個別改名或撤銷。" : "Tokens are independent; plaintext is shown once at creation.") + '</span>';
+        } else {
+          if (!keepPendingReveal) {
+            currentAgentKey = "";
+            currentAgentKeyId = "";
+            var emptyBox = document.getElementById("keyOneTimeBox");
+            var emptyInp = document.getElementById("keyOneTimeInput");
+            if (emptyBox) emptyBox.style.display = "none";
+            if (emptyInp) emptyInp.value = "";
+          }
           if (akb) akb.innerHTML = '<span style="color:var(--muted)">○ ' + (isZH() ? "未設定" : "None") + '</span>';
-          if (aks) aks.innerHTML = '<span style="color:var(--muted)">○ ' + (isZH() ? "尚未產生 Agent API Key，請點擊上方按鈕產生。" : "No key generated yet. Click Generate Key above.") + '</span>';
+          if (aks) aks.innerHTML = '<span style="color:var(--muted)">○ ' + (isZH() ? "尚未新增任何 Agent API Key，輸入名稱並點擊上方按鈕建立。" : "No tokens yet. Create one above.") + '</span>';
         }
       } catch (e) {
         var aks = document.getElementById("agentKeyStatus");
@@ -3834,35 +3982,41 @@
     var genKeyBtn = document.getElementById("agentKeyGen");
     if (genKeyBtn) {
       genKeyBtn.onclick = async function() {
-        var akd = document.getElementById("s_agent_key_disp");
-        var hasExisting = akd && Boolean(akd.value);
-        if (hasExisting) {
-          if (!confirm(isZH() ? "確定要重新產生 Agent API Key 嗎？先前的金鑰將立即失效！" : "Regenerate Agent API Key? The previous key will stop working immediately!")) return;
-        }
+        var nameInp = document.getElementById("agentKeyNameInput");
+        var customName = nameInp ? nameInp.value.trim() : "";
+        genKeyBtn.disabled = true;
         try {
-          var r = await fetch(apiBase() + "/settings/agent-key", {
+          var r = await fetch(apiBase() + "/settings/agent-keys", {
             method: "POST",
             headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-            body: JSON.stringify({})
+            body: JSON.stringify(customName ? { name: customName } : {})
           });
           var d = await r.json();
           if (!r.ok || !d.ok) {
             toast(d.error || (isZH() ? "產生金鑰失敗" : "Failed to generate key"));
+            genKeyBtn.disabled = false;
             return;
           }
           currentAgentKey = d.key; // One-time plain key in memory
+          currentAgentKeyId = (d.token && d.token.id) || "";
+          if (nameInp) nameInp.value = "";
           var box = document.getElementById("keyOneTimeBox");
           var inp = document.getElementById("keyOneTimeInput");
+          var titleEl = document.getElementById("keyOneTimeTitle");
+          if (titleEl && d.token && d.token.name) {
+            titleEl.textContent = isZH() ? ("請立即保存「" + d.token.name + "」金鑰") : ("Save \"" + d.token.name + "\" Key Now");
+          }
           if (box && inp) {
             inp.value = d.key;
             box.style.display = "block";
             box.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }
-          await loadAgentKeyStatus();
-          toast(isZH() ? "✅ 已成功產生新的 Agent API Key！請立即複製保存" : "✅ New Agent API Key generated! Copy and save it now.");
+          await loadAgentKeyStatus({ keepPendingReveal: true });
+          toast(isZH() ? "✅ 已建立新的 Agent API Key！請立即複製保存" : "✅ New Agent API Key created!");
         } catch (e) {
           toast(isZH() ? "連線至 Worker 失敗" : "Failed to connect to Worker");
         }
+        genKeyBtn.disabled = false;
       };
     }
 
@@ -3893,28 +4047,26 @@
     var revokeKeyBtn = document.getElementById("agentKeyRevoke");
     if (revokeKeyBtn) {
       revokeKeyBtn.onclick = async function() {
-        var akd = document.getElementById("s_agent_key_disp");
-        if (!akd || !akd.value) {
-          toast(isZH() ? "目前沒有啟用的金鑰可撤銷。" : "No active key to revoke.");
-          return;
-        }
-        if (!confirm(isZH() ? "確定要撤銷此 Agent API Key 嗎？撤銷後，所有已設定此金鑰的外部 Agent 將立即無法存取。" : "Revoke Agent API Key? All external agents using this key will immediately lose access.")) return;
+        if (!confirm(isZH() ? "確定要「全部撤銷」所有 Agent API 金鑰嗎？所有已連線的外部 Agent 將立即失去存取權。" : "Revoke ALL Agent API Keys? Every connected agent will lose access immediately.")) return;
         try {
-          var r = await fetch(apiBase() + "/settings/agent-key", {
+          var r = await fetch(apiBase() + "/settings/agent-keys", {
             method: "DELETE",
             headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
             body: JSON.stringify({})
           });
           var d = await r.json();
           if (!r.ok || !d.ok) {
-            toast(d.error || (isZH() ? "撤銷金鑰失敗" : "Failed to revoke key"));
+            toast(d.error || (isZH() ? "撤銷金鑰失敗" : "Failed to revoke keys"));
             return;
           }
           currentAgentKey = "";
+          currentAgentKeyId = "";
           var box = document.getElementById("keyOneTimeBox");
+          var inp = document.getElementById("keyOneTimeInput");
           if (box) box.style.display = "none";
+          if (inp) inp.value = "";
           await loadAgentKeyStatus();
-          toast(isZH() ? "已成功撤銷 Agent API Key" : "Agent API Key revoked");
+          toast(isZH() ? "已撤銷所有 Agent API 金鑰" : "All Agent API Keys revoked");
         } catch (e) {
           toast(isZH() ? "連線至 Worker 失敗" : "Failed to connect to Worker");
         }
@@ -3932,7 +4084,7 @@
     if (copyPromptBtn) {
       copyPromptBtn.onclick = function() {
         var origin = apiBase();
-        var bearer = currentAgentKey || "<YOUR_AGENT_API_KEY>";
+        var bearer = "<YOUR_AGENT_API_KEY>";
         var promptText = "# 888travel (888漫步旅遊) AI Agent Instructions\n\n" +
           "You are an autonomous travel planner and assistant integrating directly with the user's 888travel hub.\n\n" +
           "## Environment & Authentication\n" +
@@ -4330,7 +4482,7 @@
   };
   function doImport(raw){var err=document.getElementById("imperr");if(err)err.textContent="";var data;try{data=JSON.parse(raw);}catch(e){if(err)err.textContent=isZH()?"無效的 JSON 格式。":"Not valid JSON.";return;}
     var inT=Array.isArray(data)?data:(data.trips||[]);var have={};trips.forEach(function(t){have[tripSig(t)]=1;});
-    inT.forEach(function(t){if(!t)return;var s=norm(t.start||t.startDate||t.arrival),e=norm(t.end||t.endDate||t.departure);var undecided=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));var dCount=parseInt(t.days,10)||0;if(undecided&&!(dCount>=1))return;var nt={id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?dCount:duration(s,e),versionTag:t.versionTag||"",label:t.label||t.title||t.name||"",notes:t.notes||"",timezone:t.timezone||"",segments:t.segments||[],updatedAt:t.updatedAt||Date.now()};if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
+    inT.forEach(function(t){if(!t)return;var s=norm(t.start||t.startDate||t.arrival),e=norm(t.end||t.endDate||t.departure);var undecided=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));var dCount=Math.min(90,parseInt(t.days,10)||0);if(undecided&&!(dCount>=1))return;var cleanSegs=(Array.isArray(t.segments)?t.segments:[]).map(function(sg){if(!sg||typeof sg!=="object")return null;var out=Object.assign({},sg);if(out.day!==undefined){var pd=parseInt(out.day,10);if(pd>=1)out.day=Math.min(90,pd);else delete out.day;}if(out.endDay!==undefined){var ped=parseInt(out.endDay,10);if(ped>(out.day||1))out.endDay=Math.min(90,ped);else delete out.endDay;}if(out.startTime){var st=normTime(out.startTime);if(st)out.startTime=st;else delete out.startTime;}if(out.endTime){var et=normTime(out.endTime);if(et)out.endTime=et;else delete out.endTime;}return out;}).filter(Boolean);var nt={id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?dCount:duration(s,e),versionTag:t.versionTag||"",label:t.label||t.title||t.name||"",notes:t.notes||"",timezone:t.timezone||"",segments:cleanSegs,updatedAt:t.updatedAt||Date.now()};if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
     if(!Array.isArray(data)&&data.wishes)data.wishes.forEach(function(w){if(w)wishes.push({id:uid(),from:w.from||"",dest:w.dest||"",days:w.days||"",month:w.month||"",budget:w.budget||"",note:w.note||""});});
     ensureIds();save("trips",trips);save("wishes",wishes);}
 
@@ -4563,9 +4715,9 @@
             var d = await r.json().catch(function(){ return {}; });
             if(r.ok){
               toast(isZH() ? "Passkey 已移除" : "Passkey deleted");
-              var updatedData = await loadPasskeysList(false);
-              if(updatedData){
-                await syncAcceptedPasskeys(updatedData.rpId, updatedData.userId, updatedData.credentials);
+              await loadPasskeysList(false);
+              if(d.rpId){
+                await signalUnknownPasskey(d.rpId, cid);
               }
             } else {
               toast(d.error || (isZH() ? "刪除失敗" : "Delete failed"));
@@ -4584,9 +4736,6 @@
         }
         var d = await r.json();
         renderPasskeyList(d);
-        if(doSync){
-          await syncAcceptedPasskeys(d.rpId, d.userId, d.credentials);
-        }
         return d;
       }catch(e){
         if(listEl) listEl.innerHTML = '<div class="hint">' + (isZH() ? "無法連線至伺服器" : "Worker unreachable") + '</div>';
@@ -4652,23 +4801,64 @@
           }
 
           var encodedResponse = credentialToJSON(credential);
-          try{
-            var verifyRes = await fetch(base + "/auth/passkeys/register/verify", {
+          var resolveUnpersistedRegistration = async function(status, isDeterministicRejection, errMsg){
+            try{
+              var chkRes = await fetch(base + "/auth/passkeys", { headers: authHeaders() });
+              if(!chkRes.ok) return false;
+              var chkData = await chkRes.json().catch(function(){ return null; });
+              if(!chkData || !Array.isArray(chkData.credentials)) return false;
+              var exists = chkData.credentials.some(function(c){ return c && c.id === encodedResponse.id; });
+              if(exists){
+                await loadPasskeysList(true);
+                return true;
+              }
+              // Only signalUnknownPasskey when initial request received deterministic non-409 4xx;
+              // never wipe on ambiguous 5xx/network retries or challenge-already-used errors where server state may lag.
+              if(isDeterministicRejection && status >= 400 && status < 500 && status !== 409 && !/already used/i.test(String(errMsg || ""))){
+                await signalUnknownPasskey(publicKey.rp && publicKey.rp.id, encodedResponse.id);
+              }
+            }catch(chkErr){}
+            return false;
+          };
+          var sendRegisterVerify = function(){
+            return fetch(base + "/auth/passkeys/register/verify", {
               method: "POST",
               headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
               body: JSON.stringify({ challengeId: optData.challengeId, credential: encodedResponse })
             });
+          };
+          var retriedAmbiguous = false;
+          try{
+            var verifyRes;
+            try{
+              verifyRes = await sendRegisterVerify();
+              if(!verifyRes.ok && verifyRes.status >= 500){
+                retriedAmbiguous = true;
+                verifyRes = await sendRegisterVerify();
+              }
+            }catch(netErr){
+              retriedAmbiguous = true;
+              verifyRes = await sendRegisterVerify();
+            }
             if(!verifyRes.ok){
               var vErr = await verifyRes.json().catch(function(){ return {}; });
-              await signalUnknownPasskey(publicKey.rp && publicKey.rp.id, encodedResponse.id);
-              toast(vErr.error || (isZH() ? "Passkey 伺服器驗證失敗" : "Server verification failed"));
+              var alreadySaved = await resolveUnpersistedRegistration(verifyRes.status, !retriedAmbiguous, vErr.error || "");
+              if(alreadySaved){
+                toast(isZH() ? "✓ Passkey 已成功建立並綁定帳號！" : "✓ Passkey created!");
+              } else {
+                toast(vErr.error || (isZH() ? "Passkey 伺服器驗證失敗" : "Server verification failed"));
+              }
             } else {
               toast(isZH() ? "✓ Passkey 已成功建立並綁定帳號！" : "✓ Passkey created!");
-              await loadPasskeysList(true);
+              await loadPasskeysList(false);
             }
           }catch(serverErr){
-            await signalUnknownPasskey(publicKey.rp && publicKey.rp.id, encodedResponse.id);
-            toast(isZH() ? "伺服器驗證連線異常" : "Server verification network failure");
+            var savedOnServer = await resolveUnpersistedRegistration(0, false);
+            if(savedOnServer){
+              toast(isZH() ? "✓ Passkey 已成功建立並綁定帳號！" : "✓ Passkey created!");
+            } else {
+              toast(isZH() ? "伺服器驗證連線異常" : "Server verification network failure");
+            }
           }
         }catch(e){
           toast(isZH() ? "建立 Passkey 時發生錯誤" : "Error creating passkey");
@@ -5697,9 +5887,9 @@
           if(dm) parsedDay = parseInt(dm[1], 10);
         }
         newSeg.day = Math.max(1, parsedDay || 1);
-        if(s.endDay && parseInt(s.endDay, 10) >= newSeg.day) newSeg.endDay = parseInt(s.endDay, 10);
-        var st = s.startTime || getSegTime(s.start);
-        var et = s.endTime || getSegTime(s.end);
+        if(s.endDay && parseInt(s.endDay, 10) > newSeg.day) newSeg.endDay = parseInt(s.endDay, 10);
+        var st = normTime(s.startTime || getSegTime(s.start));
+        var et = normTime(s.endTime || getSegTime(s.end));
         if(st) newSeg.startTime = st;
         if(et) newSeg.endTime = et;
         if(newSeg.endDay || newSeg.day > tripDays(targetTrip)){
@@ -5717,7 +5907,12 @@
           note: s.fallback.note || ""
         };
       }
-      targetTrip.segments.push(newSeg);
+      var proposalSig = function(sg){ return sg.conf || (sg.type + "|" + sg.name + "|" + (sg.start || ("D" + (sg.day || "") + ":" + (sg.startTime || "")))); };
+      var targetSig = proposalSig(newSeg);
+      var alreadyExists = targetTrip.segments.some(function(ex){ return proposalSig(ex) === targetSig; });
+      if(!alreadyExists){
+        targetTrip.segments.push(newSeg);
+      }
     });
 
     targetTrip.segments = dedupeSegs(targetTrip.segments);
