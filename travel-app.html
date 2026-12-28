@@ -175,9 +175,7 @@
   .toggle .caret{font-size:12px}
   .itin{padding:8px 26px 22px;display:none}
   .trip.open .itin{display:block}
-  .plan{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
-  .plan .dotwrap{position:relative;display:flex;justify-content:center}
-  .plan .dot{width:8px;height:8px;border-radius:50%}
+  .plan{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
   .plan .ttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .plan .nm{font-family:var(--display);font-weight:700;font-size:17px}
   .plan .type{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px}
@@ -471,6 +469,7 @@
     --muted: #5e5648; /* Strengthen contrast for Chinese ideogram strokes: 5.4:1 WCAG AA compliant */
   }
   html[lang*="zh"] body {
+    font-size: 16px;
     line-height: 1.65;
     letter-spacing: 0.015em;
   }
@@ -480,7 +479,7 @@
     letter-spacing: 0;
   }
   html[lang*="zh"] .brand p {
-    font-size: 15.5px;
+    font-size: 16px;
     line-height: 1.65;
     max-width: 540px;
     letter-spacing: 0.01em;
@@ -508,8 +507,7 @@
     text-transform: none !important;
   }
 
-  /* 🛡️ CJK IMPECCABLE QUALITY FLOOR: Chinese Characters (方塊字) Stroke Density Protection */
-  /* Badges, Pills, Tags & Meta Badges: 13.5px Minimum for CJK ideograms */
+  /* Apple HIG CJK Minimum Floor: >= 14px for all Chinese labels, pills, chips, tables & controls */
   html[lang*="zh"] .plan .type,
   html[lang*="zh"] .fb-badge,
   html[lang*="zh"] .rating-badge,
@@ -518,6 +516,7 @@
   html[lang*="zh"] .places-rating,
   html[lang*="zh"] .c-dur,
   html[lang*="zh"] .c-badge,
+  html[lang*="zh"] .c-ver,
   html[lang*="zh"] .pill-next,
   html[lang*="zh"] .status,
   html[lang*="zh"] .wchip,
@@ -533,11 +532,42 @@
   html[lang*="zh"] .ig-dates,
   html[lang*="zh"] .ig-foot .meta,
   html[lang*="zh"] .ig-foot .handle,
+  html[lang*="zh"] .gpx-pill,
+  html[lang*="zh"] .gpx-trip-chip,
+  html[lang*="zh"] .gpx-stat .k,
+  html[lang*="zh"] .gpx-stat .s,
+  html[lang*="zh"] .gpx-map-btn,
+  html[lang*="zh"] .gpx-ele-head,
+  html[lang*="zh"] .gpx-ele-readout,
+  html[lang*="zh"] .gpx-pace-btn,
+  html[lang*="zh"] .gpx-start-ctrl,
+  html[lang*="zh"] .gpx-splits th,
+  html[lang*="zh"] .gpx-splits td,
+  html[lang*="zh"] .att-chip,
+  html[lang*="zh"] .lnk-chip,
+  html[lang*="zh"] .lnk-chip .by,
+  html[lang*="zh"] .seg-mpill,
+  html[lang*="zh"] .menu-item-name,
+  html[lang*="zh"] .menu-item-orig,
+  html[lang*="zh"] .menu-item-note,
+  html[lang*="zh"] .menu-summary-bar,
+  html[lang*="zh"] .menu-qnum,
+  html[lang*="zh"] .menu-who-inp,
+  html[lang*="zh"] .waiter-sub,
+  html[lang*="zh"] .ingest-tab,
+  html[lang*="zh"] .day-hdr-ttl,
+  html[lang*="zh"] .day-hdr-cnt,
+  html[lang*="zh"] .day-add-btn,
+  html[lang*="zh"] .day-empty,
+  html[lang*="zh"] .card-menu button,
+  html[lang*="zh"] .auth-badge,
+  html[lang*="zh"] .auth-field-lbl,
   html[lang*="zh"] #llm_models_badge,
+  html[lang*="zh"] #llm_fallback_badge,
   html[lang*="zh"] #agent_key_badge {
-    font-size: 13.5px !important;
-    line-height: 1.45 !important;
-    letter-spacing: 0.02em !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.015em !important;
   }
 
   html[lang*="zh"] .plan .type {
@@ -813,8 +843,8 @@
     .copilot-input{font-size:16px} /* Prevents iOS Safari auto-zoom */
     .trip-head{grid-template-columns:1fr}
     .trip-photo{height:170px;min-height:0}
-    .plan{grid-template-columns:14px 1fr;row-gap:6px}
-    .plan .pmeta{grid-column:1 / -1;justify-content:flex-start;padding-left:26px;flex-wrap:wrap}
+    .plan{grid-template-columns:1fr;row-gap:6px}
+    .plan .pmeta{justify-content:flex-start;flex-wrap:wrap}
     .trip.menu-open{overflow:visible;position:relative;z-index:20}
     .share-scrim{flex-direction:column;align-items:safe center;justify-content:flex-start;gap:16px;padding:16px}
     .ig-card{width:min(92vw,432px);height:auto}
@@ -828,68 +858,67 @@
     .copilot-drawer{top:auto;bottom:0;left:0;right:0;width:100%;height:86dvh;max-height:86dvh;border-radius:24px 24px 0 0;border-left:none;border-top:1px solid var(--line);transform:translateY(100%);box-shadow:0 -12px 40px rgba(22,19,12,.25);padding-bottom:env(safe-area-inset-bottom);overscroll-behavior:contain}
     .copilot-scrim.show .copilot-drawer{transform:translateY(0)}
 
-    /* Mobile Chinese RWD Adjustments - Impeccable Readability Guarantee */
+    /* Mobile Chinese RWD Adjustments - Apple HIG Readability */
     html[lang*="zh"] .brand h1{font-size:clamp(30px,8vw,46px)!important;line-height:1.24!important}
     html[lang*="zh"] .brand p{font-size:15px!important;line-height:1.6!important}
     html[lang*="zh"] .tabs .tab{font-size:15px!important;padding:10px 16px!important;font-weight:700!important;min-height:42px!important}
-    html[lang*="zh"] .card-acts .mini{font-size:14.5px!important;padding:9px 15px!important;font-weight:600!important;min-height:40px!important}
+    html[lang*="zh"] .card-acts .mini{font-size:15px!important;padding:9px 15px!important;font-weight:600!important;min-height:42px!important}
     html[lang*="zh"] .stat .n{font-size:38px!important}
     html[lang*="zh"] .stat .l{font-size:14px!important;font-weight:700!important}
     html[lang*="zh"] .trip h3{font-size:20px!important;font-weight:700!important}
     html[lang*="zh"] .plan .nm{font-size:17px!important;font-weight:700!important}
-    html[lang*="zh"] .plan .sub{font-size:14.5px!important;line-height:1.6!important}
+    html[lang*="zh"] .plan .sub{font-size:15px!important;line-height:1.6!important}
     html[lang*="zh"] .btn,
-    html[lang*="zh"] .addplan{font-size:14.5px!important;min-height:42px!important}
-    html[lang*="zh"] .set-tab-btn{font-size:15px!important;font-weight:600!important;min-height:42px!important}
+    html[lang*="zh"] .addplan{font-size:15px!important;min-height:44px!important}
+    html[lang*="zh"] .set-tab-btn{font-size:15px!important;font-weight:600!important;min-height:44px!important}
     html[lang*="zh"] .hint{font-size:14.5px!important;line-height:1.65!important}
     html[lang*="zh"] .plan .type,
     html[lang*="zh"] .fb-badge,
     html[lang*="zh"] .rating-badge,
-    html[lang*="zh"] .c-badge{font-size:13px!important;line-height:1.35!important}
+    html[lang*="zh"] .c-badge{font-size:14px!important;line-height:1.45!important}
     html[lang*="zh"] .copilot-drawer{height:88dvh;max-height:88dvh}
   }
 
   /* ===================== GPX & Hiking Integration ===================== */
   .gpx-mini-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .gpx-pill{font-family:var(--mono);font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.22);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-  .gpx-trip-chip{font-family:var(--mono);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.24)}
+  .gpx-pill{font-family:var(--mono);font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.22);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .gpx-trip-chip{font-family:var(--mono);font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F766E;border:1px solid rgba(13,148,136,.24)}
   .addplan.gpx-btn{color:#0F766E;background:rgba(13,148,136,.1)}
   .addplan.gpx-btn:hover{background:rgba(13,148,136,.18)}
-  .gpx-drop{border:2px dashed rgba(13,148,136,.38);background:rgba(13,148,136,.04);border-radius:14px;padding:14px 16px;margin:12px 0 16px;transition:all .15s ease;cursor:pointer}
+  .gpx-drop{border:2px dashed rgba(13,148,136,.38);background:rgba(13,148,136,.04);border-radius:14px;padding:12px 16px;margin:12px 0 16px;transition:all .15s ease;cursor:pointer}
   .gpx-drop:hover,.gpx-drop.drag{border-color:var(--hike);background:rgba(13,148,136,.1)}
   .gpx-drop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .gpx-drop-title{font-weight:700;font-size:14.5px;color:#0F766E;display:flex;align-items:center;gap:7px}
-  .gpx-drop-sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .gpx-drop-title{font-weight:700;font-size:15px;color:#0F766E;display:flex;align-items:center;gap:7px}
   .gpx-parsed-card{margin-top:10px;background:var(--card);border:1px solid rgba(13,148,136,.28);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .gpx-dash{margin-top:14px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:14px}
   .gpx-dash-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  .gpx-dash-title{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0F766E;display:flex;align-items:center;gap:6px}
+  .gpx-dash-title{font-family:var(--mono);font-size:14px;font-weight:700;color:#0F766E;display:flex;align-items:center;gap:6px}
   .gpx-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
   .gpx-stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
-  .gpx-stat .k{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:3px}
+  .gpx-stat .k{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:3px}
   .gpx-stat .v{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);line-height:1.2}
-  .gpx-stat .s{font-family:var(--mono);font-size:11.5px;color:#0F766E;margin-top:2px}
+  .gpx-stat .s{font-family:var(--mono);font-size:13px;color:#0F766E;margin-top:2px}
   .gpx-map-box{position:relative;width:100%;height:230px;background:#EAE5D9;background-image:linear-gradient(rgba(22,19,12,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(22,19,12,.05) 1px,transparent 1px);background-size:24px 24px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
   .gpx-map-tiles{position:absolute;inset:0;pointer-events:none;opacity:.88}
   .gpx-map-tiles img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
   .gpx-map-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
   .gpx-map-toolbar{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:3}
-  .gpx-map-btn{font-family:var(--mono);font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--ink);border:1px solid var(--line);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  .gpx-map-btn{font-family:var(--mono);font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:var(--ink);border:1px solid var(--line);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.1)}
   .gpx-map-btn:hover{background:#fff;border-color:var(--hike);color:#0F766E}
   .gpx-ele-box{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin-bottom:12px}
-  .gpx-ele-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-family:var(--mono);font-size:12px;color:var(--muted)}
-  .gpx-ele-readout{font-weight:700;color:#0F766E;font-size:12.5px}
+  .gpx-ele-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .gpx-ele-readout{font-weight:700;color:#0F766E;font-size:13.5px}
   .gpx-ele-svg{width:100%;height:132px;display:block;touch-action:none;cursor:crosshair}
   .gpx-sim-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
   .gpx-pace-pills{display:flex;gap:5px;flex-wrap:wrap}
-  .gpx-pace-btn{font-family:var(--mono);font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);cursor:pointer;transition:all .12s ease}
+  .gpx-pace-btn{font-family:var(--mono);font-size:13px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);cursor:pointer;transition:all .12s ease}
   .gpx-pace-btn.active{background:#0F766E;color:#fff;border-color:#0F766E}
-  .gpx-start-ctrl{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
-  .gpx-start-ctrl input{font-family:var(--mono);font-size:13.5px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+  .gpx-start-ctrl{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+  .gpx-start-ctrl input{font-family:var(--mono);font-size:14px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
   .gpx-splits-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
-  .gpx-splits{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
-  .gpx-splits th{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--muted);background:var(--soft);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-  .gpx-splits td{padding:8px 10px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px;color:var(--ink);white-space:nowrap}
+  .gpx-splits{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+  .gpx-splits th{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--muted);background:var(--soft);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .gpx-splits td{padding:8px 10px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13.5px;color:var(--ink);white-space:nowrap}
   .gpx-splits td.cp-name{font-family:var(--body);font-weight:600;white-space:normal;min-width:120px}
   .gpx-splits tr:last-child td{border-bottom:none}
   .gpx-splits tr.cp-auto td.cp-name{color:var(--muted);font-weight:500}
@@ -897,61 +926,49 @@
     .gpx-stats-grid{grid-template-columns:repeat(2,1fr)}
     .gpx-map-box{height:190px}
   }
-  html[lang*="zh"] .gpx-pill,html[lang*="zh"] .gpx-trip-chip{font-size:13px!important}
-  html[lang*="zh"] .gpx-stat .k{font-size:12.5px!important}
-  html[lang*="zh"] .gpx-stat .s{font-size:12.5px!important}
-  html[lang*="zh"] .gpx-splits th{font-size:12.5px!important}
-  html[lang*="zh"] .gpx-splits td.cp-name{font-size:14px!important}
-  html[lang*="zh"] .gpx-pace-btn{font-size:13px!important}
 
-  /* Trip File Vault, Reference Links, Magic Import & Restaurant Menu Pre-order */
-  .hub-strip{border-top:1px solid var(--line);background:rgba(244,239,228,.45);padding:10px 20px}
-  .hub-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .hub-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink)}
-  .hub-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .hub-btn{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-family:inherit;transition:all .14s}
-  .hub-btn:hover{border-color:var(--coral);color:var(--coral)}
-  .hub-btn.magic{background:rgba(255,90,53,.09);border-color:rgba(255,90,53,.35);color:var(--coral)}
-  .hub-body{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  /* Trip File Vault, Reference Links & Menu Pre-order */
+  .hub-strip{border-top:1px solid var(--line);background:rgba(244,239,228,.35);padding:10px 26px}
+  .hub-body{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .hub-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  .att-chip{display:inline-flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--ink);cursor:pointer;max-width:260px;transition:all .14s}
+  .att-chip{display:inline-flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px;color:var(--ink);cursor:pointer;max-width:260px;transition:all .14s}
   .att-chip:hover{border-color:var(--cobalt);color:var(--cobalt)}
   .att-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .att-chip .rm{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
   .att-chip .rm:hover{color:var(--coral)}
-  .lnk-chip{display:inline-flex;align-items:center;gap:5px;background:rgba(30,64,255,.06);border:1px solid rgba(30,64,255,.22);border-radius:10px;padding:4px 10px;font-size:12.5px;color:var(--cobalt);text-decoration:none;max-width:290px}
+  .lnk-chip{display:inline-flex;align-items:center;gap:5px;background:rgba(30,64,255,.06);border:1px solid rgba(30,64,255,.22);border-radius:10px;padding:4px 10px;font-size:14px;color:var(--cobalt);text-decoration:none;max-width:290px}
   .lnk-chip:hover{background:rgba(30,64,255,.11)}
   .lnk-chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-  .lnk-chip .by{font-size:11px;color:var(--muted);background:var(--card);padding:1px 5px;border-radius:6px}
+  .lnk-chip .by{font-size:13.5px;color:var(--muted);background:var(--card);padding:1px 5px;border-radius:6px}
   .seg-meta-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
-  .seg-mpill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(22,19,12,.06);color:var(--ink)}
+  .seg-mpill{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(22,19,12,.06);color:var(--ink)}
   .seg-mpill.menu{background:rgba(232,154,43,.14);color:#9A5B06}
   .seg-mpill.file{background:rgba(30,64,255,.09);color:var(--cobalt)}
 
   .menu-dash{margin-top:14px;border:1px solid rgba(232,154,43,.3);border-radius:12px;padding:12px 14px;background:rgba(232,154,43,.04)}
   .menu-dash-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  .menu-dash-title{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;color:#9A5B06}
-  .menu-summary-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;font-size:13px}
+  .menu-dash-title{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:#9A5B06}
+  .menu-summary-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;font-size:14px}
   .menu-items-list{display:flex;flex-direction:column;gap:7px;max-height:310px;overflow-y:auto}
   .menu-item-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line)}
   .menu-item-row.selected{border-color:#E89A2B;background:rgba(232,154,43,.07)}
-  .menu-item-name{font-weight:700;font-size:13.5px;color:var(--ink);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .menu-item-orig{font-size:12px;color:var(--muted);font-family:var(--mono)}
-  .menu-item-note{font-size:12px;color:var(--muted);margin-top:2px}
+  .menu-item-name{font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .menu-item-orig{font-size:14px;color:var(--muted);font-family:var(--mono)}
+  .menu-item-note{font-size:14px;color:var(--muted);margin-top:2px}
   .menu-qty-ctrl{display:flex;align-items:center;gap:4px}
   .menu-qbtn{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--paper);font-weight:700;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
   .menu-qbtn:hover{border-color:var(--coral);color:var(--coral)}
-  .menu-qnum{min-width:22px;text-align:center;font-family:var(--mono);font-weight:700;font-size:13px}
-  .menu-who-inp{width:76px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:11.5px;background:var(--paper);color:var(--ink)}
+  .menu-qnum{min-width:22px;text-align:center;font-family:var(--mono);font-weight:700;font-size:14px}
+  .menu-who-inp{width:76px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:var(--paper);color:var(--ink)}
   .waiter-board{background:#16130C;color:#F4EFE4;border-radius:14px;padding:18px;max-height:65vh;overflow-y:auto}
   .waiter-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:12px 0;border-bottom:1px dashed rgba(244,239,228,.2)}
   .waiter-row:last-child{border-bottom:0}
   .waiter-dish{font-size:21px;font-weight:800;line-height:1.35}
-  .waiter-sub{font-size:13.5px;color:rgba(244,239,228,.7);margin-top:2px}
+  .waiter-sub{font-size:14.5px;color:rgba(244,239,228,.7);margin-top:2px}
   .waiter-qty{font-size:24px;font-weight:800;font-family:var(--mono);color:#FF8B70;white-space:nowrap}
 
   .ingest-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-  .ingest-tab{flex:1;min-width:105px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-size:13px;font-weight:600;cursor:pointer;text-align:center;font-family:inherit}
+  .ingest-tab{flex:1;min-width:105px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper);font-size:14px;font-weight:600;cursor:pointer;text-align:center;font-family:inherit}
   .ingest-tab.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
   .preview-frame{width:100%;height:62vh;border:1px solid var(--line);border-radius:10px;background:#fff}
   .preview-img{max-width:100%;max-height:62vh;display:block;margin:0 auto;border-radius:10px;object-fit:contain}
@@ -2476,7 +2493,6 @@
       metaPills += '</div>';
     }
     return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
-      '<div class="dotwrap"><span class="dot" style="background:'+cc.c+'"></span></div>'+
       '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
         segTypeBadge(s.type)+
         ratingBadge+fbBadge+'</div>'+
@@ -2486,7 +2502,6 @@
         (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
       '</div>'+
       '<div class="pmeta">'+(when?'<span class="when">'+esc(when)+'</span>':'')+
-        '<button type="button" class="ico-act" data-editseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"編輯":"Edit")+'">'+lucideIcon('pencil',13)+'</button>'+
         '<button type="button" class="ico-act del" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
     '</div>';
   }
@@ -2495,7 +2510,7 @@
     var undecided=isUndecided(t);
     var addBtn='<div class="itin-acts">'+
                  '<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
-                 '<button class="addplan sub-act" data-magic="'+t.id+'">'+lucideIcon('plus',14)+' '+(isZH()?"匯入檔案 / GPX / 連結":"Import")+'</button>'+
+                 '<button class="addplan sub-act" data-magic="'+t.id+'">'+(isZH()?"+ 匯入":"+ Import")+'</button>'+
                '</div>';
     if(undecided){
       var totalDays=tripDays(t);
@@ -2524,28 +2539,19 @@
     var atts = Array.isArray(t.attachments) ? t.attachments : [];
     var lnks = Array.isArray(t.links) ? t.links : [];
     if(!atts.length && !lnks.length) return "";
-    var attRow = atts.length ? ('<div class="hub-row">' + atts.map(function(a){
+    var attChips = atts.map(function(a){
       var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : "file-text");
       return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(a.id)+'" title="'+esc(a.name)+'">'+
-        lucideIcon(iconNm, 13)+'<span class="nm">'+esc(a.name)+'</span>'+
+        lucideIcon(iconNm, 14)+'<span class="nm">'+esc(a.name)+'</span>'+
         '<button type="button" class="rm" data-delfile="'+t.id+'|'+esc(a.id)+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></span>';
-    }).join("") + '</div>') : "";
-    var lnkRow = lnks.length ? ('<div class="hub-row">' + lnks.map(function(l){
+    }).join("");
+    var lnkChips = lnks.map(function(l){
       return '<span class="lnk-chip" title="'+esc(l.summary||l.url)+'">'+
-        lucideIcon('link', 12)+'<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">'+esc(l.title||l.url)+'</a>'+
+        lucideIcon('link', 13)+'<a href="'+esc(l.url)+'" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">'+esc(l.title||l.url)+'</a>'+
         (l.recommendedBy ? '<span class="by">'+esc(l.recommendedBy)+'</span>' : '')+
-        '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px" title="'+(isZH()?"移除":"Remove")+'">&times;</button></span>';
-    }).join("") + '</div>') : "";
-    return '<div class="hub-strip">'+
-      '<div class="hub-head">'+
-        '<div class="hub-title">'+lucideIcon('paperclip',13)+' <span>'+(isZH()?"附件與連結":"Files &amp; Links")+'</span></div>'+
-        '<div class="hub-acts">'+
-          '<button type="button" class="hub-btn" data-upfile="'+t.id+'">+ '+(isZH()?"檔案":"File")+'</button>'+
-          '<button type="button" class="hub-btn" data-addlink="'+t.id+'">+ '+(isZH()?"連結":"Link")+'</button>'+
-        '</div>'+
-      '</div>'+
-      '<div class="hub-body">' + attRow + lnkRow + '</div>'+
-    '</div>';
+        '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:0 2px" title="'+(isZH()?"移除":"Remove")+'">&times;</button></span>';
+    }).join("");
+    return '<div class="hub-strip"><div class="hub-body">' + attChips + lnkChips + '</div></div>';
   }
   function tripCard(t){
     var undecided=isUndecided(t);
@@ -2567,18 +2573,19 @@
       var sumGain=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.gainM)||0);},0);
       gpxChip='<span class="gpx-trip-chip">🥾 '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m</span>';
     }
-    var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期並自動換算行程":"Pick departure date")+'">📅 '+(isZH()?"決定出發日期":"Set dates")+'</button>':'';
+    var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期":"Pick departure date")+'">📅 '+(isZH()?"決定日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
+    var segCnt=(t.segments||[]).length;
     var moreMenu='<div class="card-more-wrap">'+
-      '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多功能":"More")+'" style="padding:8px 11px">⋯</button>'+
+      '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多":"More")+'" style="padding:8px 12px">⋯</button>'+
       '<div class="card-menu" id="cmenu_'+t.id+'">'+
-        '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',14)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
-        '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',14)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
-        (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',14)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
-        '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',14)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
-        '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',14)+' <span>'+(isZH()?"分享旅程":"Share trip")+'</span></button>'+
+        '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',15)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
+        '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
+        (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
+        '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
+        '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',15)+' <span>'+(isZH()?"分享":"Share")+'</span></button>'+
         '<div class="cm-sep"></div>'+
-        '<button type="button" class="del" data-del="'+t.id+'">'+lucideIcon('trash-2',14)+' <span>'+(isZH()?"刪除旅程":"Delete trip")+'</span></button>'+
+        '<button type="button" class="del" data-del="'+t.id+'">'+lucideIcon('trash-2',15)+' <span>'+(isZH()?"刪除":"Delete")+'</span></button>'+
       '</div>'+
     '</div>';
     return '<article class="trip'+open+'" data-id="'+t.id+'">'+
@@ -2594,8 +2601,8 @@
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
       renderTripHubStrip(t)+
-      '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl"><span class="sq" style="background:var(--cobalt)"></span><span class="sq" style="background:var(--green)"></span><span class="sq" style="background:var(--purple)"></span>'+(isZH()?"行程規劃":"ITINERARY")+'</span>'+
-        '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合行程":"Hide plans"):(isZH()?"展開行程":"Show plans"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
+      '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl">'+(isZH()?("行程規劃"+(segCnt?" ("+segCnt+")":"")):("ITINERARY"+(segCnt?" ("+segCnt+")":"")))+'</span>'+
+        '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合":"Hide"):(isZH()?"展開":"Show"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
       itinerary(t)+
     '</article>';
   }
@@ -2909,10 +2916,10 @@
     if(!g) return "";
     return '<div class="gpx-parsed-card">'+
       '<div style="min-width:0;flex:1">'+
-        '<div style="font-weight:700;font-size:13.5px;color:#0F766E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ '+esc(g.trackName||g.fileName||"GPX Route")+'</div>'+
-        '<div style="font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:2px">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div>'+
+        '<div style="font-weight:700;font-size:14.5px;color:#0F766E;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">✓ '+esc(g.trackName||g.fileName||"GPX Route")+'</div>'+
+        '<div style="font-family:var(--mono);font-size:14px;color:var(--muted);margin-top:2px">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div>'+
       '</div>'+
-      '<button type="button" class="mini del" id="g_gpx_clear" style="min-height:32px;padding:4px 10px;font-size:12.5px">'+(isZH()?"移除 GPX":"Remove")+'</button>'+
+      '<button type="button" class="mini del" id="g_gpx_clear" style="min-height:32px;padding:4px 10px;font-size:14px">'+(isZH()?"移除 GPX":"Remove")+'</button>'+
     '</div>';
   }
 
@@ -3006,7 +3013,7 @@
       '<input type="file" id="g_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none">'+
       '<div class="gpx-drop-head">'+
         '<div class="gpx-drop-title">'+lucideIcon('mountain',16)+' <span>'+(isZH()?"GPX 軌跡檔":"GPX Track")+'</span></div>'+
-        '<button type="button" class="mini" id="g_gpx_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+lucideIcon('upload',13)+' <span>'+(isZH()?"選擇 .gpx":"Choose .gpx")+'</span></button>'+
+        '<button type="button" class="mini" id="g_gpx_pick" style="min-height:32px;padding:4px 12px;font-size:14px;border-color:rgba(13,148,136,.35);color:#0F766E">'+lucideIcon('upload',13)+' <span>'+(isZH()?"選擇 .gpx":"Choose .gpx")+'</span></button>'+
       '</div>'+
       '<div id="g_gpx_preview">'+(s.gpx ? renderGpxFormPreview(s.gpx) : '')+'</div>'+
     '</div>';
@@ -3017,7 +3024,7 @@
         return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
       }).join(""))+'</div>'+
       '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx" style="display:none">'+
-      '<button type="button" class="mini" id="g_att_add" style="min-height:30px;padding:4px 11px;font-size:12.5px">'+lucideIcon('paperclip',12)+' '+(isZH()?"附加檔案":"Attach")+'</button>'+
+      '<button type="button" class="mini" id="g_att_add" style="min-height:30px;padding:4px 11px;font-size:14px">'+lucideIcon('paperclip',12)+' '+(isZH()?"附加檔案":"Attach")+'</button>'+
     '</div>';
 
     // Fallback Plan Accordion
@@ -3027,9 +3034,9 @@
         '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">'+
           '<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(255,90,53,0.12);color:var(--coral);font-weight:bold;font-size:14px">+</span>'+
           '<span>'+(isZH()?"備案":"Fallback Plan")+'</span>'+
-          (hasFb ? '<span class="c-badge done" style="font-size:12px;padding:3px 8px;font-weight:600">'+(isZH()?"已填":"Ready")+'</span>' : '')+
+          (hasFb ? '<span class="c-badge done" style="font-size:14px;padding:3px 8px;font-weight:600">'+(isZH()?"已填":"Ready")+'</span>' : '')+
         '</div>'+
-        '<span id="fb_caret" style="font-size:13px;color:var(--muted)">'+(hasFb ? '▲' : '▼')+'</span>'+
+        '<span id="fb_caret" style="font-size:14px;color:var(--muted)">'+(hasFb ? '▲' : '▼')+'</span>'+
       '</div>'+
       '<div id="fb_fields" style="'+(hasFb ? '' : 'display:none;')+'margin-top:12px">'+
         field(isZH()?"備案名稱":"Fallback Name","g_fb_name","text",s.fallback?s.fallback.name:"",p.fbNamePh,optL,"g_fb_name_lbl")+
@@ -3084,9 +3091,9 @@
 
     return '<div class="gpx-dash" id="gpxDash">'+
       '<div class="gpx-dash-head">'+
-        '<div class="gpx-dash-title">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"GPX 路線與路程時間解析":"GPX Route &amp; Time Analysis")+'</span> <span class="c-badge done" style="font-size:11.5px;padding:2px 8px">'+routeTag+'</span></div>'+
+        '<div class="gpx-dash-title">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"GPX 路線與路程時間解析":"GPX Route &amp; Time Analysis")+'</span> <span class="c-badge done" style="font-size:14px;padding:2px 8px">'+routeTag+'</span></div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-          '<button type="button" class="mini" id="gpxExportBtn" style="min-height:30px;padding:4px 11px;font-size:12.5px">'+lucideIcon('download',13)+' '+(isZH()?"匯出 GPX":"Export GPX")+'</button>'+
+          '<button type="button" class="mini" id="gpxExportBtn" style="min-height:30px;padding:4px 11px;font-size:14px">'+lucideIcon('download',13)+' '+(isZH()?"匯出 GPX":"Export GPX")+'</button>'+
         '</div>'+
       '</div>'+
       '<div class="gpx-stats-grid">'+
@@ -3108,12 +3115,12 @@
       '</div>'+
       '<div class="gpx-sim-bar">'+
         '<div style="display:flex;flex-direction:column;gap:5px">'+
-          '<div style="font-size:12px;font-weight:700;color:var(--muted)">'+(g.hasTimestamps?(isZH()?"若想改用配速模擬預估時間：":"Simulate pace (recorded track):"):(isZH()?"腳程配速調整 (DIN 33466 山岳公式)：":"Hiking Pace Multiplier (DIN 33466):"))+'</div>'+
+          '<div style="font-size:14px;font-weight:700;color:var(--muted)">'+(g.hasTimestamps?(isZH()?"若想改用配速模擬預估時間：":"Simulate pace (recorded track):"):(isZH()?"腳程配速調整 (DIN 33466 山岳公式)：":"Hiking Pace Multiplier (DIN 33466):"))+'</div>'+
           '<div class="gpx-pace-pills" id="gpxPacePills">'+paceBtns+'</div>'+
         '</div>'+
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
           '<label class="gpx-start-ctrl"><span>'+(isZH()?"起登時間":"Start")+'</span><input type="time" id="gpxSimStart" value="'+esc(defStart)+'"></label>'+
-          '<button type="button" class="mini primary" id="gpxApplyTimeBtn" style="min-height:32px;padding:5px 12px;font-size:12.5px">'+(isZH()?"套用至行程時間":"Apply Time")+'</button>'+
+          '<button type="button" class="mini primary" id="gpxApplyTimeBtn" style="min-height:32px;padding:5px 12px;font-size:14px">'+(isZH()?"套用至行程時間":"Apply Time")+'</button>'+
         '</div>'+
       '</div>'+
       '<div class="gpx-splits-wrap">'+
@@ -3476,7 +3483,7 @@
     var menuDashHtml = renderMenuDashboardHtml(s, tr);
     var segAtts = Array.isArray(s.attachments) ? s.attachments : [];
     var segAttHtml = segAtts.length ? ('<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(244,239,228,.45)">'+
-      '<div style="font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件":"Attachments")+'</div>'+
+      '<div style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件":"Attachments")+'</div>'+
       '<div class="hub-row">' + segAtts.map(function(a){
         return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon('file-text',13)+'<span class="nm">'+esc(a.name)+'</span></span>';
       }).join("") + '</div>'+
@@ -3550,9 +3557,9 @@
       '<div class="menu-dash-head">'+
         '<div class="menu-dash-title">'+lucideIcon('utensils',15)+' <span>'+(isZH()?"菜單與點餐預選":"Menu &amp; Pre-Order")+'</span></div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-          '<button type="button" class="mini" id="menuParseBtn" style="min-height:28px;padding:3px 10px;font-size:12px">'+lucideIcon('sparkles',12)+' '+(isZH()?"匯入菜單":"Import Menu")+'</button>'+
-          '<button type="button" class="mini" id="menuAddItemBtn" style="min-height:28px;padding:3px 10px;font-size:12px">+ '+(isZH()?"菜色":"Dish")+'</button>'+
-          (preItems.length ? '<button type="button" class="mini primary" id="menuWaiterBtn" style="min-height:28px;padding:3px 10px;font-size:12px">🗣️ '+(isZH()?"給店員看":"Show Waiter")+'</button>' : '')+
+          '<button type="button" class="mini" id="menuParseBtn" style="min-height:34px;padding:5px 12px;font-size:14px">'+lucideIcon('sparkles',14)+' '+(isZH()?"匯入菜單":"Import Menu")+'</button>'+
+          '<button type="button" class="mini" id="menuAddItemBtn" style="min-height:34px;padding:5px 12px;font-size:14px">+ '+(isZH()?"菜色":"Dish")+'</button>'+
+          (preItems.length ? '<button type="button" class="mini primary" id="menuWaiterBtn" style="min-height:34px;padding:5px 12px;font-size:14px">🗣️ '+(isZH()?"給店員看":"Show Waiter")+'</button>' : '')+
         '</div>'+
       '</div>'+
       (hasMenu ? (
@@ -3562,7 +3569,7 @@
               ? (isZH()?('已選 <b>'+preItems.length+'</b> 項 · '+preItems.reduce(function(a,x){return a+(x.qty||0);},0)+' 份'+(estTotal>0?(' · '+esc(cur)+' <b>'+estTotal+'</b>'):'')):('<b>'+preItems.length+'</b> selected'+(estTotal>0?(' · Est. <b>'+esc(cur)+' '+estTotal+'</b>'):'')))
               : (isZH()?"點擊 + 預選想點的菜色":"Tap + to pre-select dishes"))+
           '</span>'+
-          '<button type="button" class="mini primary" id="menuSaveBtn" style="min-height:28px;padding:3px 12px;font-size:12px">'+(isZH()?"儲存":"Save")+'</button>'+
+          '<button type="button" class="mini primary" id="menuSaveBtn" style="min-height:34px;padding:5px 14px;font-size:14px">'+(isZH()?"儲存":"Save")+'</button>'+
         '</div>'+
         '<div class="menu-items-list" id="menuItemsList">'+
           items.map(function(it, idx){
@@ -3570,7 +3577,7 @@
             var priceStr = it.price != null ? ((cur ? cur + " " : "") + it.price) : (it.priceText || "");
             return '<div class="menu-item-row'+(q>0?' selected':'')+'" data-mi="'+idx+'">'+
               '<div>'+
-                '<div class="menu-item-name">'+(it.recommended?'<span>⭐</span>':'')+esc(it.name)+(priceStr?' <span style="color:#9A5B06;font-family:var(--mono);font-size:12px">'+esc(priceStr)+'</span>':'')+'</div>'+
+                '<div class="menu-item-name">'+(it.recommended?'<span>⭐</span>':'')+esc(it.name)+(priceStr?' <span style="color:#9A5B06;font-family:var(--mono);font-size:14px">'+esc(priceStr)+'</span>':'')+'</div>'+
                 (it.originalName?'<div class="menu-item-orig">'+esc(it.originalName)+'</div>':'')+
                 (it.note?'<div class="menu-item-note">'+esc(it.note)+'</div>':'')+
               '</div>'+
@@ -3583,7 +3590,7 @@
             '</div>';
           }).join("")+
         '</div>'
-      ) : ('<div style="font-size:13px;color:var(--muted)">'+(isZH()?"尚未新增菜單":"No menu items yet.")+'</div>'))+
+      ) : ('<div style="font-size:14px;color:var(--muted)">'+(isZH()?"尚未新增菜單":"No menu items yet.")+'</div>'))+
       '<div id="menuInlineAdd" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">'+
         '<div class="two" style="gap:8px;margin-bottom:6px">'+
           '<input id="mi_name" placeholder="'+(isZH()?"菜名（例：厚切牛舌定食）":"Dish name")+'">'+
@@ -4132,31 +4139,30 @@
       dayOpts+='<option value="'+di+'">'+(isZH()?("第 "+di+" 天 (Day "+di+")"):("Day "+di))+'</option>';
     }
     var pendingGpx=[];
-    openModal('<h3>🥾 '+(isZH()?"批次匯入 GPX 登山路線":"Import GPX Trail(s)")+'</h3>'+
-      '<div class="hint" style="margin-top:0;margin-bottom:12px;font-size:13.5px">'+(isZH()?"選擇或拖曳一個或多個 .gpx 檔案，自動解析距離、累計爬升/下降與路程時間後加入「"+esc(tr.label||tr.to)+"」。":"Drop or choose one or more .gpx files to parse distance, elevation, and route duration into \""+esc(tr.label||tr.to)+"\".")+'</div>'+
+    openModal('<h3>🥾 '+(isZH()?"匯入 GPX 路線":"Import GPX Trail(s)")+'</h3>'+
       '<div class="gpx-drop" id="qg_drop">'+
         '<input type="file" id="qg_files" accept=".gpx,application/gpx+xml,text/xml" multiple style="display:none">'+
         '<div class="gpx-drop-head">'+
-          '<div class="gpx-drop-title">'+lucideIcon('upload',16)+' <span>'+(isZH()?"點擊選擇或拖曳多個 .gpx 檔":"Select or drop .gpx files")+'</span></div>'+
-          '<button type="button" class="mini" id="qg_pick" style="min-height:32px;padding:4px 12px;font-size:13px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"瀏覽檔案":"Browse")+'</button>'+
+          '<div class="gpx-drop-title">'+lucideIcon('upload',16)+' <span>'+(isZH()?"選擇或拖曳 .gpx 檔":"Select or drop .gpx files")+'</span></div>'+
+          '<button type="button" class="mini" id="qg_pick" style="min-height:34px;padding:5px 14px;font-size:14px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"瀏覽":"Browse")+'</button>'+
         '</div>'+
       '</div>'+
       (undecided
         ? '<div class="field"><label>'+(isZH()?"預設加入天數":"Default Day")+'</label><select id="qg_day">'+dayOpts+'</select></div>'
-        : '<div class="two"><div class="field"><label>'+(isZH()?"若 GPX 無時間戳記，預設日期":"Fallback Date (if no GPX timestamps)")+'</label><input id="qg_date" type="date" value="'+esc(tr.start||todayISO())+'"></div><div class="field"><label>'+(isZH()?"預設起登時間":"Default Start Time")+'</label><input id="qg_time" type="time" value="06:00"></div></div>')+
+        : '<div class="two"><div class="field"><label>'+(isZH()?"預設日期（無時間戳記時）":"Fallback Date")+'</label><input id="qg_date" type="date" value="'+esc(tr.start||todayISO())+'"></div><div class="field"><label>'+(isZH()?"起登時間":"Start Time")+'</label><input id="qg_time" type="time" value="06:00"></div></div>')+
       '<div id="qg_list" style="max-height:220px;overflow-y:auto;margin-bottom:10px"></div>'+
       '<div class="err" id="qg_err"></div>'+
-      '<div class="modal-actions"><button class="btn" id="qg_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="qg_save" disabled>'+(isZH()?"匯入至行程":"Add to Itinerary")+'</button></div>');
+      '<div class="modal-actions"><button class="btn" id="qg_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="qg_save" disabled>'+(isZH()?"加入行程":"Add to Itinerary")+'</button></div>');
     var drop=document.getElementById("qg_drop"), inp=document.getElementById("qg_files"), pick=document.getElementById("qg_pick");
     var listEl=document.getElementById("qg_list"), saveBtn=document.getElementById("qg_save"), errEl=document.getElementById("qg_err");
     function renderPending(){
       if(!pendingGpx.length){ listEl.innerHTML=""; saveBtn.disabled=true; return; }
       saveBtn.disabled=false;
-      saveBtn.textContent=(isZH()?("加入 "+pendingGpx.length+" 條路線至行程"):("Add "+pendingGpx.length+" Route(s)"));
+      saveBtn.textContent=(isZH()?("加入 "+pendingGpx.length+" 條路線"):("Add "+pendingGpx.length+" Route(s)"));
       listEl.innerHTML=pendingGpx.map(function(g,idx){
         return '<div class="gpx-parsed-card" style="margin-top:6px">'+
-          '<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13.5px;color:#0F766E">'+esc(g.trackName||g.fileName)+'</div>'+
-          '<div style="font-family:var(--mono);font-size:12px;color:var(--muted)">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div></div>'+
+          '<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:15px;color:#0F766E">'+esc(g.trackName||g.fileName)+'</div>'+
+          '<div style="font-family:var(--mono);font-size:14px;color:var(--muted)">'+esc(gpxSummaryLine(g))+' · '+((g.wpts||[]).length)+' '+(isZH()?"個節點":"splits")+'</div></div>'+
           '<button type="button" class="x" data-qgrm="'+idx+'" title="Remove">&times;</button></div>';
       }).join("");
       listEl.querySelectorAll("[data-qgrm]").forEach(function(b){
@@ -4292,7 +4298,7 @@
     field(isZH()?"目的地時區 (Destination Timezone)":"Destination Timezone","f_tz","text",t.timezone||"",isZH()?"例如：Asia/Tokyo（留空則自動解析）":"e.g. Asia/Tokyo (blank = auto-detect)",optL)+
     '<div class="field"><label>'+(isZH()?"備註說明":"Notes")+' <span class="opt">'+optL+'</span></label><textarea id="f_notes" placeholder="'+(isZH()?"落地簽、飯店已預付、攜帶轉接頭...":"Visa on arrival, hotel prepaid, bring adapter...")+'">'+esc(t.notes||"")+'</textarea></div>'+
     '<div class="err" id="ferr"></div>'+
-    (!t.id ? '<div class="gpx-drop" id="f_gpx_drop" style="margin:6px 0 14px;padding:11px 14px"><input type="file" id="f_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none"><div class="gpx-drop-head"><div class="gpx-drop-title" style="font-size:13.5px">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"從 GPX 檔案快速建立登山旅程 (選填)":"Quick-fill from .gpx file (optional)")+'</span></div><button type="button" class="mini" id="f_gpx_pick" style="min-height:30px;padding:3px 10px;font-size:12.5px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"選擇 GPX":"Choose GPX")+'</button></div><div id="f_gpx_prev"></div></div>' : '')+
+    (!t.id ? '<div class="gpx-drop" id="f_gpx_drop" style="margin:6px 0 14px;padding:11px 14px"><input type="file" id="f_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none"><div class="gpx-drop-head"><div class="gpx-drop-title" style="font-size:14.5px">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"從 GPX 檔案快速建立登山旅程 (選填)":"Quick-fill from .gpx file (optional)")+'</span></div><button type="button" class="mini" id="f_gpx_pick" style="min-height:30px;padding:3px 10px;font-size:14px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"選擇 GPX":"Choose GPX")+'</button></div><div id="f_gpx_prev"></div></div>' : '')+
     '<div class="modal-actions"><button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="saveTrip">'+(t.id?(isZH()?"儲存旅程":"Save trip"):(isZH()?"新增旅程":"Add trip"))+'</button></div>';}
 
   /* ---- watch form ---- */
@@ -4337,7 +4343,7 @@
           try{
             var g=parseGpxXml(String(rd.result||""), file.name, val("f_tz")||getHomeTz());
             tripPendingGpx=g;
-            if(fGpxPrev) fGpxPrev.innerHTML='<div style="font-family:var(--mono);font-size:12px;color:#0F766E;margin-top:6px">✓ '+esc(g.trackName)+' ('+esc(gpxSummaryLine(g))+')</div>';
+            if(fGpxPrev) fGpxPrev.innerHTML='<div style="font-family:var(--mono);font-size:14px;color:#0F766E;margin-top:6px">✓ '+esc(g.trackName)+' ('+esc(gpxSummaryLine(g))+')</div>';
             var toEl=document.getElementById("f_to"), lblEl=document.getElementById("f_label");
             if(toEl && !toEl.value.trim()) toEl.value=g.trackName;
             if(lblEl && !lblEl.value.trim()) lblEl.value=g.trackName;
@@ -4511,9 +4517,8 @@
     var sugDays=curDays===2?3:(curDays===3?2:curDays+1);
     var sugVer=isZH()?(sugDays+"天版"):(sugDays+"-Day Version");
     var baseLabel=tr.label||codeify(tr.to);
-    openModal('<h3>📋 '+(isZH()?"複製為新天數版本":"Clone as Another Version")+'</h3>'+
-      '<div class="hint" style="margin-top:0;margin-bottom:14px;font-size:13.5px">'+(isZH()?"快速從現有行程建立「2 天版」或「3 天版」等不同天數方案並保留所有細項，互相比較不互相覆蓋。":"Create a parallel 2-day or 3-day draft version from this trip with all existing plans preserved.")+'</div>'+
-      field(isZH()?"新版本標題":"New Version Label","cl_label","text",baseLabel,"")+
+    openModal('<h3>📋 '+(isZH()?"複製新版本":"Clone Version")+'</h3>'+
+      field(isZH()?"標題":"Label","cl_label","text",baseLabel,"")+
       '<div class="field">'+
         '<label>'+(isZH()?"新版本行程天數":"New Version Duration (Days)")+'</label>'+
         '<div class="days-slider-box">'+
@@ -4638,7 +4643,7 @@
         bodyEl.innerHTML = '<div class="preview-md">' + renderMarkdown(mdTxt) + '</div>';
       } else if(ct.indexOf("text/") === 0 || /\.(txt|json|csv|gpx)$/i.test(att.name)){
         var txt = await blob.text();
-        bodyEl.innerHTML = '<pre class="preview-md" style="white-space:pre-wrap;font-family:var(--mono);font-size:12.5px">' + esc(txt.slice(0, 40000)) + '</pre>';
+        bodyEl.innerHTML = '<pre class="preview-md" style="white-space:pre-wrap;font-family:var(--mono);font-size:14px">' + esc(txt.slice(0, 40000)) + '</pre>';
       } else {
         bodyEl.innerHTML = '<div class="hint" style="margin:0">'+(isZH()?"此檔案格式請點擊下方「下載檔案」開啟（"+esc(ct||"binary")+"）。":"Click Download below to open this file.")+'</div>';
       }
@@ -4749,7 +4754,7 @@
       '</div>'+
       '<div id="ing_pane_file" style="'+(activeTab==="file"||activeTab==="menu"?'':'display:none')+'">'+
         '<div class="field"><label>'+(isZH()?"選擇檔案（PDF / 圖片 / .md / .docx / .gpx）":"File (PDF / Image / .md / .docx / .gpx)")+'</label><input id="ing_file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.docx,.gpx"></div>'+
-        '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:-4px 0 10px"><input type="checkbox" id="ing_savefile" checked> '+(isZH()?"保存原檔":"Save original file")+'</label>'+
+        '<label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);margin:-4px 0 10px"><input type="checkbox" id="ing_savefile" checked> '+(isZH()?"保存原檔":"Save original file")+'</label>'+
       '</div>'+
       '<div id="ing_pane_url" style="'+(activeTab==="url"||activeTab==="menu"?'':'display:none')+'">'+
         '<div class="two" style="gap:8px">'+
@@ -4796,7 +4801,7 @@
       var u = val("ing_url");
       var tx = val("ing_text");
       if(!f && !u && !tx){ errEl.textContent = isZH()?"請上傳檔案、輸入連結或貼上文字":"Provide a file, URL, or text"; return; }
-      runBtn.disabled = true; runBtn.textContent = isZH()?"AI 解析中…":"Analyzing…";
+      runBtn.disabled = true; runBtn.textContent = isZH()?"解析中…":"Analyzing…";
       prevEl.innerHTML = ""; applyBtn.style.display = "none";
       try{
         var fd = new FormData();
@@ -4815,24 +4820,24 @@
         if(!res.ok || !d.ok) throw new Error(d.message || d.error || "Ingest failed");
         lastResult = d;
         var html = '<div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)">'+
-          '<div style="font-weight:700;font-size:13.5px;margin-bottom:6px">✨ ' + esc(d.summary || (isZH()?"解析完成":"Parsed")) + '</div>';
+          '<div style="font-weight:700;font-size:15px;margin-bottom:6px">' + esc(d.summary || (isZH()?"解析完成":"Parsed")) + '</div>';
         if(d.attachment){
-          html += '<div style="font-size:12px;color:var(--cobalt);margin-bottom:6px">📎 '+(isZH()?"已保存原始檔案：":"Saved file: ")+esc(d.attachment.name)+'</div>';
+          html += '<div style="font-size:14px;color:var(--cobalt);margin-bottom:6px">📎 '+esc(d.attachment.name)+'</div>';
           tr.attachments = tr.attachments || [];
           if(!tr.attachments.some(function(x){return x.id===d.attachment.id;})) tr.attachments.push(d.attachment);
         }
         if(d.link){
-          html += '<div style="font-size:12.5px;margin-bottom:6px">🔗 <b>'+esc(d.link.title)+'</b>'+(d.link.summary?' — '+esc(d.link.summary):'')+'</div>';
+          html += '<div style="font-size:14px;margin-bottom:6px">🔗 <b>'+esc(d.link.title)+'</b>'+(d.link.summary?' — '+esc(d.link.summary):'')+'</div>';
         }
         if(d.segments && d.segments.length){
-          html += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px">'+(isZH()?("擷取行程項目 ("+d.segments.length+")："):("Extracted Segments ("+d.segments.length+"):"))+'</div>'+
+          html += '<div style="font-size:14px;font-weight:700;margin:6px 0 4px">'+(isZH()?("擷取項目 ("+d.segments.length+")"):("Segments ("+d.segments.length+")"))+'</div>'+
             d.segments.map(function(sg){
-              return '<div style="font-size:12.5px;padding:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:7px;margin-bottom:4px"><b>['+esc(sg.type)+'] '+esc(sg.name)+'</b>'+(sg.start?' · '+esc(sg.start):'')+(sg.conf&&!/^man:/.test(sg.conf)?' · <code>'+esc(sg.conf)+'</code>':'')+(sg.note?'<div style="color:var(--muted);font-size:11.5px">'+esc(sg.note)+'</div>':'')+'</div>';
+              return '<div style="font-size:14px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:7px;margin-bottom:4px"><b>['+esc(sg.type)+'] '+esc(sg.name)+'</b>'+(sg.start?' · '+esc(sg.start):'')+(sg.conf&&!/^man:/.test(sg.conf)?' · <code>'+esc(sg.conf)+'</code>':'')+(sg.note?'<div style="color:var(--muted);font-size:14px">'+esc(sg.note)+'</div>':'')+'</div>';
             }).join("");
         }
         if(d.menu && d.menu.items && d.menu.items.length){
-          html += '<div style="font-size:12px;font-weight:700;margin:6px 0 4px">🍽️ '+(isZH()?("辨識菜單菜色 ("+d.menu.items.length+" 道)"):("Menu Dishes ("+d.menu.items.length+")"))+'</div>'+
-            '<div style="font-size:12px;color:var(--muted)">'+d.menu.items.slice(0, 6).map(function(it){ return esc(it.name)+(it.price!=null?(' ('+(d.menu.currency||'')+' '+it.price+')'):''); }).join(" · ")+(d.menu.items.length>6?' …':'')+'</div>';
+          html += '<div style="font-size:14px;font-weight:700;margin:6px 0 4px">🍽️ '+(isZH()?("菜單 ("+d.menu.items.length+" 道)"):("Menu ("+d.menu.items.length+")"))+'</div>'+
+            '<div style="font-size:14px;color:var(--muted)">'+d.menu.items.slice(0, 6).map(function(it){ return esc(it.name)+(it.price!=null?(' ('+(d.menu.currency||'')+' '+it.price+')'):''); }).join(" · ")+(d.menu.items.length>6?' …':'')+'</div>';
         }
         html += '</div>';
         prevEl.innerHTML = html;
@@ -5051,7 +5056,7 @@
     var longest=done.slice().sort(function(a,b){return duration(b.start,b.end)-duration(a.start,a.end);})[0];
     wrapStats={yr:yr,trips:done.length,days:days,countries:Object.keys(cs).length,dist:dist};
     function big(n,l){return '<div style="display:flex;justify-content:space-between;align-items:baseline;min-width:0">'+
-      '<span style="font-size:13px;letter-spacing:.12em;color:rgba(244,239,228,.6);text-transform:uppercase">'+l+'</span>'+
+      '<span style="font-size:14px;letter-spacing:.12em;color:rgba(244,239,228,.6);text-transform:uppercase">'+l+'</span>'+
       '<span style="font-family:var(--display);font-size:40px;font-weight:800;letter-spacing:-.02em">'+n+'</span></div>';}
     var rows=big(done.length,isZH()?"趟旅程":"Trips")+big(days,isZH()?"旅行天數":"Days away")+big(Object.keys(cs).length,isZH()?"個國家":"Countries")+big(dist,isZH()?"總飛行距離":"Travelled")+
       (longest?'<div style="font-size:14px;color:rgba(244,239,228,.75);margin-top:2px">'+(isZH()?"最長旅程：":"Longest: ")+'<b style="color:#f4efe4">'+esc(longest.label||longest.to)+'</b> · '+duration(longest.start,longest.end)+(isZH()?" 天":" days")+'</div>':'');
@@ -5197,120 +5202,110 @@
       '<div class="set-tab-pane active" id="pane_general">'+
         '<div class="field"><label>'+(isZH()?"語言 (Language)":"Language")+'</label><select id="s_lang"><option value="zh-TW"'+(isZH()?" selected":"")+'>繁體中文 (Traditional Chinese)</option><option value="en"'+(!isZH()?" selected":"")+'>English</option></select></div>'+
         field(isZH()?"預設出發基地 (Default starting location)":"Default starting location","s_home","text",home,isZH()?"TPE":"OPO")+
-        '<div class="field"><label>'+(isZH()?"本人出發地時區 (Home Base Timezone)":"Home Base Timezone")+' <span class="opt">'+(isZH()?"(計算目的地時差基準)":"(time diff reference)")+'</span></label>'+
+        '<div class="field"><label>'+(isZH()?"出發地時區":"Home Base Timezone")+'</label>'+
         '<select id="s_home_tz">'+renderTimezoneOptions(getHomeTz())+'</select></div>'+
-        '<div class="hint">'+(isZH()?"你的常駐時區（已依瀏覽器自動偵測）。所有旅程卡片將以此為基準計算目的地時差與當地時鐘。":"Your home timezone (auto-detected). Destination time differences and clocks are calculated from this.")+'</div>'+
-        '<div class="field"><label>'+(isZH()?"度量單位 (Units)":"Units")+'</label><select id="s_units"><option value="metric"'+(settings.units==="imperial"?"":" selected")+'>'+(isZH()?"公制 — 公里 (km) 與 攝氏 (°C)":"Metric — km &amp; °C")+'</option><option value="imperial"'+(settings.units==="imperial"?" selected":"")+'>'+(isZH()?"美制 — 英哩 (mi) 與 華氏 (°F)":"US — miles &amp; °F")+'</option></select></div>'+
-        '<div class="hint">'+(isZH()?"用於計算各旅程的飛行距離以及目的地的預測氣溫。":"Used for the trip distance and destination weather on each card.")+'</div>'+
-        field(isZH()?"Worker 雲端同步網址 (Worker URL)":"Worker URL","s_worker","text",settings.workerUrl,"https://travel-sync.you.workers.dev",isZH()?"(留空 = 僅保存在本機)":"(blank = local only)")+
-        '<div class="hint">'+(isZH()?"設定後，旅程資料將與你的 Worker 雲端同步。留空則僅保存在此裝置本機。":"When set, trips load from your worker and new trips post to it. Blank keeps everything on this device.")+' <span class="status local" id="status" style="vertical-align:middle;margin-left:4px"><span class="dot"></span>Local</span></div>'+
+        '<div class="field"><label>'+(isZH()?"度量單位":"Units")+'</label><select id="s_units"><option value="metric"'+(settings.units==="imperial"?"":" selected")+'>'+(isZH()?"公制 (km / °C)":"Metric (km / °C)")+'</option><option value="imperial"'+(settings.units==="imperial"?" selected":"")+'>'+(isZH()?"美制 (mi / °F)":"US (mi / °F)")+'</option></select></div>'+
+        field(isZH()?"Worker 同步網址":"Worker URL","s_worker","text",settings.workerUrl,"https://travel-sync.you.workers.dev",isZH()?"(留空僅存本機)":"(blank = local only)")+
+        '<div class="hint"><span class="status local" id="status"><span class="dot"></span>Local</span></div>'+
         (settings.workerUrl ? (
           '<div class="pk-box" id="pkSettingsBox">'+
             '<div class="pk-head">'+
-              '<div>'+
-                '<div style="font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:7px">'+lucideIcon('fingerprint', 17)+' <span>'+(isZH()?"Passkey 通行金鑰":"Passkeys")+'</span></div>'+
-                '<div class="hint" style="margin:3px 0 0">'+(isZH()?"使用 Face ID、Touch ID 或安全金鑰無密碼安全登入。":"Sign in securely without a password using Face ID, Touch ID, or a security key.")+'</div>'+
-              '</div>'+
-              '<button class="btn solid" id="pkCreateBtn" type="button" style="padding:8px 15px;font-size:14px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增 Passkey":"Create passkey")+'</span></button>'+
+              '<div style="font-weight:700;font-size:15.5px;color:var(--ink);display:flex;align-items:center;gap:7px">'+lucideIcon('fingerprint', 17)+' <span>'+(isZH()?"Passkey 通行金鑰":"Passkeys")+'</span></div>'+
+              '<button class="btn solid" id="pkCreateBtn" type="button" style="padding:8px 15px;font-size:14.5px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增 Passkey":"Create passkey")+'</span></button>'+
             '</div>'+
-            '<div id="pkUnsupportedHint" class="hint" style="display:none;color:var(--amber);margin-top:4px">'+(isZH()?"此瀏覽器或連線環境不支援平台 Passkey（需 HTTPS 安全連線）。":"Passkeys require a supported browser over HTTPS.")+'</div>'+
+            '<div id="pkUnsupportedHint" class="hint" style="display:none;color:var(--amber);margin-top:4px">'+(isZH()?"需 HTTPS 安全連線與支援 Passkey 的瀏覽器。":"Requires HTTPS and Passkey support.")+'</div>'+
             '<div style="display:flex;gap:8px;align-items:center;margin:10px 0 6px">'+
-              '<input id="s_pk_displayname" type="text" placeholder="'+(isZH()?"帳號顯示名稱 (Display Name)":"Account display name")+'" value="'+esc((currentUser&&(currentUser.displayName||currentUser.email))||"")+'" style="flex:1;padding:9px 12px;font-size:14px">'+
-              '<button class="btn" id="pkSaveProfileBtn" type="button" style="white-space:nowrap;padding:8px 14px;font-size:13.5px">'+(isZH()?"更新顯示名稱":"Update Name")+'</button>'+
+              '<input id="s_pk_displayname" type="text" placeholder="'+(isZH()?"顯示名稱":"Display name")+'" value="'+esc((currentUser&&(currentUser.displayName||currentUser.email))||"")+'" style="flex:1;padding:9px 12px;font-size:15px">'+
+              '<button class="btn" id="pkSaveProfileBtn" type="button" style="white-space:nowrap;padding:8px 14px;font-size:14px">'+(isZH()?"更新名稱":"Update Name")+'</button>'+
             '</div>'+
-            '<div id="pkList"><div class="hint" style="margin-top:8px">'+(isZH()?"載入 Passkey 清單中…":"Loading passkeys…")+'</div></div>'+
+            '<div id="pkList"><div class="hint" style="margin-top:8px">'+(isZH()?"載入中…":"Loading…")+'</div></div>'+
           '</div>'
         ) : '')+
         '<div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">'+
-          '<button class="btn" id="logoutBtn" type="button">'+(isZH()?"在此裝置登出":"Log out on this device")+'</button>'+
-          '<div class="hint" style="margin-top:8px">'+(isZH()?"結束此裝置的工作階段——下次開啟時需重新登入。在公共或借用裝置上特別實用。":"Ends your session here — you’ll sign in again next time. Handy on a shared or borrowed device.")+'</div>'+
+          '<button class="btn" id="logoutBtn" type="button">'+(isZH()?"登出此裝置":"Log out")+'</button>'+
         '</div>'+
       '</div>'+
 
       '<!-- Pane 2: LLM Settings -->'+
       '<div class="set-tab-pane" id="pane_llm">'+
-        '<div class="hint" style="margin-bottom:16px">'+(isZH()?"設定內建「✨ AI 行程特助」對話助理及背景郵件確認信自動解析之大語言模型金鑰。":"Configure language model keys for the built-in AI Copilot and booking email parsing.")+'</div>'+
-        '<div class="field"><label>'+(isZH()?"LLM 服務提供者 (LLM Provider)":"LLM Provider")+'</label><select id="s_llm_provider">'+
+        '<div class="field"><label>'+(isZH()?"LLM 服務提供者":"LLM Provider")+'</label><select id="s_llm_provider">'+
           '<option value="gemini">Google Gemini</option>'+
           '<option value="openai">OpenAI</option>'+
           '<option value="groq">Groq</option>'+
           '<option value="deepseek">DeepSeek</option>'+
           '<option value="anthropic">Anthropic Claude</option>'+
-          '<option value="custom">'+(isZH()?"自訂 OpenAI 相容服務 (Custom)":"Custom OpenAI-Compatible")+'</option>'+
+          '<option value="custom">'+(isZH()?"自訂 OpenAI 相容":"Custom OpenAI-Compatible")+'</option>'+
         '</select></div>'+
-        field(isZH()?"API 端點網址 (Base URL)":"API Base URL","s_llm_base","text","","https://generativelanguage.googleapis.com/v1beta/openai",isZH()?"(Anthropic 留空即可)":"(blank for Anthropic)")+
+        field(isZH()?"API 端點網址":"API Base URL","s_llm_base","text","","https://generativelanguage.googleapis.com/v1beta/openai",isZH()?"(Anthropic 留空)":"(blank for Anthropic)")+
         '<div class="field">'+
           '<label style="display:flex;justify-content:space-between;align-items:center">'+
-            '<span>'+(isZH()?"模型選擇 (Model Selection)":"Model Selection")+'</span>'+
-            '<span id="llm_models_badge" style="font-size:12px;font-weight:normal;color:var(--muted)"></span>'+
+            '<span>'+(isZH()?"模型":"Model")+'</span>'+
+            '<span id="llm_models_badge" style="font-size:14px;font-weight:normal;color:var(--muted)"></span>'+
           '</label>'+
           '<div style="display:flex;gap:8px;align-items:center">'+
-            '<select id="s_llm_model_select" aria-label="'+(isZH()?"選擇模型下拉選單":"Select model dropdown")+'" style="flex:1;cursor:pointer;font-family:var(--mono);font-size:14px">'+
-              '<option value="">'+(isZH()?"-- 請點擊右側取得可用模型 --":"-- Click Fetch Models to load --")+'</option>'+
+            '<select id="s_llm_model_select" aria-label="'+(isZH()?"選擇模型":"Select model")+'" style="flex:1;cursor:pointer;font-family:var(--mono);font-size:14px">'+
+              '<option value="">'+(isZH()?"-- 點擊右側取得模型 --":"-- Fetch Models --")+'</option>'+
             '</select>'+
             '<button class="btn" id="llmFetchModels" type="button" style="white-space:nowrap;padding:0 16px;font-size:14.5px;min-height:42px;display:flex;align-items:center;gap:6px">'+
               lucideIcon('search', 15)+
-              '<span>'+(isZH()?"取得可用模型清單":"Fetch Models")+'</span>'+
+              '<span>'+(isZH()?"取得模型":"Fetch Models")+'</span>'+
             '</button>'+
           '</div>'+
           '<div style="margin-top:8px;display:flex;align-items:center;gap:8px">'+
-            '<input id="s_llm_model" aria-label="'+(isZH()?"模型 ID 輸入框":"Model ID input")+'" type="text" placeholder="'+(isZH()?"選取上方下拉選單，或在此自訂模型 ID (例如 gpt-4o, llama-3.3-70b-versatile)":"Select from dropdown above or enter custom Model ID")+'" style="flex:1;font-family:var(--mono);font-size:14px">'+
+            '<input id="s_llm_model" aria-label="'+(isZH()?"模型 ID":"Model ID")+'" type="text" placeholder="gpt-4o, gemini-2.5-flash…" style="flex:1;font-family:var(--mono);font-size:14px">'+
           '</div>'+
         '</div>'+
         '<div class="field" style="margin-top:12px">'+
           '<label style="display:flex;justify-content:space-between;align-items:center">'+
-            '<span><span style="color:var(--coral);font-weight:700">🔄</span> '+(isZH()?"自動備援模型 (Fallback Model)":"Auto Fallback Model")+'</span>'+
-            '<span id="llm_fallback_badge" style="font-size:12px;font-weight:normal;color:var(--muted)"></span>'+
+            '<span>'+(isZH()?"備援模型":"Fallback Model")+'</span>'+
+            '<span id="llm_fallback_badge" style="font-size:14px;font-weight:normal;color:var(--muted)"></span>'+
           '</label>'+
           '<div style="display:flex;gap:8px;align-items:center">'+
-            '<select id="s_llm_fallback_select" aria-label="'+(isZH()?"選擇備援模型下拉選單":"Select fallback model dropdown")+'" style="flex:1;cursor:pointer;font-family:var(--mono);font-size:14px">'+
-              '<option value="">'+(isZH()?"-- 未指定（依提供者預設） --":"-- Default fallback --")+'</option>'+
+            '<select id="s_llm_fallback_select" aria-label="'+(isZH()?"備援模型":"Fallback model")+'" style="flex:1;cursor:pointer;font-family:var(--mono);font-size:14px">'+
+              '<option value="">'+(isZH()?"-- 預設 --":"-- Default --")+'</option>'+
             '</select>'+
           '</div>'+
           '<div style="margin-top:8px;display:flex;align-items:center;gap:8px">'+
-            '<input id="s_llm_fallback" aria-label="'+(isZH()?"備援模型 ID 輸入框":"Fallback Model ID input")+'" type="text" placeholder="'+(isZH()?"選取上方下拉選單，或在此自訂備援模型 ID (例如 openai/gpt-oss-120b)":"Select from dropdown or enter custom fallback Model ID")+'" style="flex:1;font-family:var(--mono);font-size:14px">'+
+            '<input id="s_llm_fallback" aria-label="'+(isZH()?"備援模型 ID":"Fallback Model ID")+'" type="text" placeholder="'+(isZH()?"選填，主模型失敗時自動切換":"Optional automatic fallback")+'" style="flex:1;font-family:var(--mono);font-size:14px">'+
           '</div>'+
-          '<div class="hint" style="margin-top:5px;font-size:12.5px">'+(isZH()?"🛡️ 當主要模型遭遇速率限制 (429)、思考長度超出或無回應時，系統將自動無縫切換至此備援模型，確保對話與行程規劃不中斷。":"🛡️ When the primary model hits rate limits (429), context limits, or fails, the system automatically falls back to this model.")+'</div>'+
         '</div>'+
-        field(isZH()?"API 金鑰 (API Key)":"API Key","s_llm_key","password","",isZH()?"僅儲存於你的 Worker":"stored on your worker only",isZH()?"僅存於 Worker 端":"stored on your worker only")+
-        '<div class="hint">'+(isZH()?"支援 Google Gemini、OpenAI、Groq、DeepSeek、Anthropic 及任何相容 OpenAI 的 API 端點。切換提供者將填入預設端點，點擊「🔍 取得可用模型清單」可連線即時取得你的帳號真正支援的有效模型。":"Supports Google Gemini, OpenAI, Groq, DeepSeek, Anthropic, or any OpenAI-compatible API base URL. Switching provider sets base URL; click \"Fetch Models\" to retrieve the live active models from your account.")+'</div>'+
-        '<div class="modal-actions act-row"><button class="btn" id="llmSave">'+(isZH()?"儲存 LLM 設定":"Save LLM Config")+'</button></div>'+
+        field(isZH()?"API 金鑰":"API Key","s_llm_key","password","",isZH()?"僅儲存於 Worker":"stored on worker only")+
+        '<div class="modal-actions act-row"><button class="btn" id="llmSave">'+(isZH()?"儲存":"Save")+'</button></div>'+
         '<div id="llmStatus" class="hint" style="margin-top:8px"></div>'+
       '</div>'+
 
       '<!-- Pane 3: Agent API -->'+
       '<div class="set-tab-pane" id="pane_agent">'+
-        '<div class="hint" style="margin-bottom:14px">'+(isZH()?"為不同的外部 AI Agent 工具（Claude Code、Antigravity、Cursor、OpenClaw 等）分別核發獨立的 Bearer Token。各組金鑰可自由命名與個別撤銷，單一金鑰外洩時不會影響其他正在運作的 Agent！":"Issue dedicated Bearer Tokens for each external AI agent (Claude Code, Antigravity, Cursor, OpenClaw, etc.). Name and revoke individual keys without disrupting other agents.")+'</div>'+
 
         '<!-- One-Time Generated Key Notification Box -->'+
         '<div id="keyOneTimeBox" style="display:none;background:rgba(255,90,53,.07);border:1.5px solid rgba(255,90,53,.35);border-radius:14px;padding:16px;margin-bottom:18px">'+
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">'+
-            '<div style="font-weight:700;font-size:14.5px;color:var(--coral);display:flex;align-items:center;gap:6px">'+
-              lucideIcon('shield-alert', 18, 2.2, '', 'color:var(--coral)') + ' <span id="keyOneTimeTitle">'+(isZH()?"請立即複製並保存您的 API 金鑰":"Save Your Agent API Key Now")+'</span>'+
+            '<div style="font-weight:700;font-size:15px;color:var(--coral);display:flex;align-items:center;gap:6px">'+
+              lucideIcon('shield-alert', 18, 2.2, '', 'color:var(--coral)') + ' <span id="keyOneTimeTitle">'+(isZH()?"請立即保存 API 金鑰":"Save Your API Key")+'</span>'+
             '</div>'+
-            '<span style="font-family:var(--mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,90,53,.15);color:var(--coral)">'+(isZH()?"僅顯示一次":"Shown Once")+'</span>'+
+            '<span style="font-family:var(--mono);font-size:14px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,90,53,.15);color:var(--coral)">'+(isZH()?"僅顯示一次":"Shown Once")+'</span>'+
           '</div>'+
-          '<p style="font-size:13px;line-height:1.55;color:var(--ink);margin:6px 0 10px">'+
-            (isZH()?"⚠️ <b>基於安全原則，此金鑰只會完整顯示這一次！</b>關閉後系統將永久遮罩，不再顯示明文。若遺失可撤銷該組後重新新增一組。":"⚠️ <b>For security, this key is only displayed in full this once!</b> It will be permanently masked afterwards. If lost, revoke this entry and create a new one.")+
+          '<p style="font-size:14.5px;line-height:1.55;color:var(--ink);margin:6px 0 10px">'+
+            (isZH()?"關閉後將永久遮罩，請先複製保存。":"Copied key is masked after closing.")+
           '</p>'+
           '<div style="display:flex;gap:8px;align-items:center">'+
             '<input type="text" readonly id="keyOneTimeInput" class="mono" style="flex:1;background:var(--card);font-size:14px;font-weight:700;color:var(--coral);letter-spacing:.5px;padding:9px 12px;border:1px solid rgba(255,90,53,.4);border-radius:10px">'+
-            '<button class="btn solid" id="keyOneTimeCopy" type="button" style="white-space:nowrap;padding:0 16px;font-size:14.5px;min-height:40px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('copy', 15)+' <span>'+(isZH()?"複製金鑰":"Copy Key")+'</span></button>'+
+            '<button class="btn solid" id="keyOneTimeCopy" type="button" style="white-space:nowrap;padding:0 16px;font-size:14.5px;min-height:40px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('copy', 15)+' <span>'+(isZH()?"複製":"Copy")+'</span></button>'+
           '</div>'+
           '<div style="margin-top:10px;text-align:right">'+
-            '<button class="btn" id="keyOneTimeDone" type="button" style="font-size:14px;padding:8px 16px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"我已妥善保存，關閉此提示":"I have saved it, close")+'</span></button>'+
+            '<button class="btn" id="keyOneTimeDone" type="button" style="font-size:14px;padding:8px 16px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"已保存":"Done")+'</span></button>'+
           '</div>'+
         '</div>'+
 
         '<!-- Multi-Token Creation Row -->'+
         '<div class="field" style="margin-top:4px">'+
           '<label style="display:flex;justify-content:space-between;align-items:center">'+
-            '<span>'+(isZH()?"新增 Agent API 金鑰 (支援多組獨立授權)":"Issue Agent API Token (Multi-Key)")+'</span>'+
-            '<span id="agent_key_badge" style="font-size:12px;font-weight:normal;color:var(--muted)"></span>'+
+            '<span>'+(isZH()?"Agent API 金鑰":"Agent API Keys")+'</span>'+
+            '<span id="agent_key_badge" style="font-size:14px;font-weight:normal;color:var(--muted)"></span>'+
           '</label>'+
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
-            '<input id="agentKeyNameInput" type="text" maxlength="60" style="flex:1;min-width:180px;background:var(--bg-card);font-size:14px" placeholder="'+(isZH()?"輸入用途名稱（例如 Cursor、OpenClaw、Claude Code）":"Label (e.g. Cursor, OpenClaw, Claude Code)")+'">'+
-            '<button class="btn solid" id="agentKeyGen" type="button" style="font-size:14.5px;padding:10px 18px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增一組金鑰":"Create New Key")+'</span></button>'+
+            '<input id="agentKeyNameInput" type="text" maxlength="60" style="flex:1;min-width:180px;background:var(--bg-card);font-size:15px" placeholder="'+(isZH()?"名稱（例如 Cursor、Claude）":"Label (e.g. Cursor, Claude)")+'">'+
+            '<button class="btn solid" id="agentKeyGen" type="button" style="font-size:14.5px;padding:10px 18px;display:inline-flex;align-items:center;gap:6px">'+lucideIcon('plus', 15)+' <span>'+(isZH()?"新增金鑰":"Create Key")+'</span></button>'+
           '</div>'+
         '</div>'+
 
@@ -5318,50 +5313,47 @@
         '<div id="agentKeysList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div>'+
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">'+
           '<div id="agentKeyStatus" class="hint" style="margin:0;flex:1"></div>'+
-          '<button class="btn" id="agentKeyRevoke" type="button" style="display:none;border-color:rgba(255,90,53,.4);color:var(--coral);font-size:13.5px;padding:6px 12px;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"全部撤銷":"Revoke All")+'</span></button>'+
+          '<button class="btn" id="agentKeyRevoke" type="button" style="display:none;border-color:rgba(255,90,53,.4);color:var(--coral);font-size:14px;padding:6px 12px;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"全部撤銷":"Revoke All")+'</span></button>'+
         '</div>'+
 
         '<!-- Independent Canonical URLs -->'+
         '<div style="background:var(--bg-card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px">'+
-          '<div style="font-weight:700;font-size:15.5px;color:var(--ink);margin-bottom:8px;display:flex;align-items:center;gap:7px">'+lucideIcon('globe', 17)+' <span>'+(isZH()?"獨立規範與 API 文件網址 (Canonical URLs)":"Independent Specification &amp; API URLs")+'</span></div>'+
-          '<div style="font-size:14.5px;color:var(--muted);line-height:1.6;margin-bottom:12px">'+
-            (isZH()?"隨著功能持續演進與新增 API，外部 Agent 可直接訪問以下獨立端點取得最新規範：":"As features and API methods evolve, external agents can directly query these live standalone URLs:")+
-          '</div>'+
+          '<div style="font-weight:700;font-size:15.5px;color:var(--ink);margin-bottom:10px;display:flex;align-items:center;gap:7px">'+lucideIcon('globe', 17)+' <span>'+(isZH()?"Agent 文件端點":"Agent Docs URLs")+'</span></div>'+
           '<div style="display:flex;flex-direction:column;gap:10px">'+
             '<div style="display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:10px 14px;border-radius:10px;border:1px solid var(--line);gap:10px">'+
               '<div style="min-width:0;flex:1">'+
-                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('bot', 16)+' <span>llms.txt</span> <span style="font-size:13.5px;color:var(--muted);font-weight:normal">('+(isZH()?"機器可讀規格索引":"Machine-readable index")+')</span></div>'+
-                '<div class="mono" style="font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/llms.txt</div>'+
+                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('bot', 16)+' <span>llms.txt</span></div>'+
+                '<div class="mono" style="font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/llms.txt</div>'+
               '</div>'+
               '<div style="display:flex;gap:6px;flex-shrink:0">'+
                 '<a class="btn" href="'+gOrigin+'/llms.txt" target="_blank" rel="noopener" style="font-size:14px;padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('external-link', 14)+' <span>'+(isZH()?"開啟":"Open")+'</span></a>'+
-                '<button class="btn" type="button" id="copyUrlLlms" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製網址":"Copy URL")+'</span></button>'+
+                '<button class="btn" type="button" id="copyUrlLlms" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製":"Copy")+'</span></button>'+
               '</div>'+
             '</div>'+
             '<div style="display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:10px 14px;border-radius:10px;border:1px solid var(--line);gap:10px">'+
               '<div style="min-width:0;flex:1">'+
-                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('file-code', 16)+' <span>skill.md</span> <span style="font-size:13.5px;color:var(--muted);font-weight:normal">('+(isZH()?"標準 Agent Skill 規範":"Agent Skill spec")+')</span></div>'+
-                '<div class="mono" style="font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/skill.md</div>'+
+                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('file-code', 16)+' <span>skill.md</span></div>'+
+                '<div class="mono" style="font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/skill.md</div>'+
               '</div>'+
               '<div style="display:flex;gap:6px;flex-shrink:0">'+
                 '<a class="btn" href="'+gOrigin+'/skill.md" target="_blank" rel="noopener" style="font-size:14px;padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('external-link', 14)+' <span>'+(isZH()?"開啟":"Open")+'</span></a>'+
-                '<button class="btn" type="button" id="copyUrlSkill" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製網址":"Copy URL")+'</span></button>'+
+                '<button class="btn" type="button" id="copyUrlSkill" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製":"Copy")+'</span></button>'+
               '</div>'+
             '</div>'+
             '<div style="display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:10px 14px;border-radius:10px;border:1px solid var(--line);gap:10px">'+
               '<div style="min-width:0;flex:1">'+
-                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('book-open', 16)+' <span>llms-full.txt</span> <span style="font-size:13.5px;color:var(--muted);font-weight:normal">('+(isZH()?"完整 API 規格手冊與 Schema":"Full API Docs &amp; Schemas")+')</span></div>'+
-                '<div class="mono" style="font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/llms-full.txt</div>'+
+                '<div style="font-weight:600;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px">'+lucideIcon('book-open', 16)+' <span>llms-full.txt</span></div>'+
+                '<div class="mono" style="font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">'+gOrigin+'/llms-full.txt</div>'+
               '</div>'+
               '<div style="display:flex;gap:6px;flex-shrink:0">'+
                 '<a class="btn" href="'+gOrigin+'/llms-full.txt" target="_blank" rel="noopener" style="font-size:14px;padding:6px 12px;text-decoration:none;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('external-link', 14)+' <span>'+(isZH()?"開啟":"Open")+'</span></a>'+
-                '<button class="btn" type="button" id="copyUrlFull" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製網址":"Copy URL")+'</span></button>'+
+                '<button class="btn" type="button" id="copyUrlFull" style="font-size:14px;padding:6px 12px;display:inline-flex;align-items:center;gap:5px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製":"Copy")+'</span></button>'+
               '</div>'+
             '</div>'+
           '</div>'+
           '<div style="margin-top:16px">'+
             '<button class="btn" id="copyAgentPrompt" type="button" style="width:100%;justify-content:center;font-size:15px;padding:12px 18px;display:inline-flex;align-items:center;gap:8px;font-weight:600">'+
-              lucideIcon('sparkles', 16)+' <span>'+(isZH()?"一鍵複製動態 Agent 系統提示詞 (System Prompt)":"Copy Dynamic Agent System Prompt")+'</span>'+
+              lucideIcon('sparkles', 16)+' <span>'+(isZH()?"複製 Agent 系統提示詞":"Copy Agent Prompt")+'</span>'+
             '</button>'+
           '</div>'+
         '</div>'+
@@ -5370,68 +5362,59 @@
       (isAdmin ? (
         '<!-- Pane 4: Sync & Services -->'+
         '<div class="set-tab-pane" id="pane_sync">'+
-          '<h4>'+(isZH()?"連結 Google 行事曆與 Gmail":"Connect Google Calendar &amp; Gmail")+'</h4>'+
-          field(isZH()?"Google 用戶端編號 (Client ID)":"Google client ID","s_gid","text","","1234….apps.googleusercontent.com")+
-          field(isZH()?"Google 用戶端密鑰 (Client Secret)":"Google client secret","s_gsecret","password","",isZH()?"僅加密儲存於你的 Worker":"GOCSPX-…",isZH()?"僅存於 Worker 端":"stored on your worker only")+
+          '<h4>'+(isZH()?"Google 行事曆與 Gmail":"Google Calendar &amp; Gmail")+'</h4>'+
+          field(isZH()?"Client ID":"Google client ID","s_gid","text","","1234….apps.googleusercontent.com")+
+          field(isZH()?"Client Secret":"Google client secret","s_gsecret","password","",isZH()?"僅儲存於 Worker":"GOCSPX-…")+
           '<div class="hint">'+gHint+'</div>'+
-          '<div class="modal-actions act-row"><button class="btn" id="gSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存":"Save")+'</span></button><button class="btn solid" id="gConnect" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('refresh-cw', 14)+' <span>'+(isZH()?"連結 Google":"Connect Google")+'</span></button><button class="btn" id="gTest">'+(isZH()?"測試連線":"Test connection")+'</button><button class="btn" id="gRescan">'+(isZH()?"重新掃描信箱":"Re-scan inbox")+'</button><button class="btn" id="gReset">'+(isZH()?"全新重新匯入":"Clean re-import")+'</button><button class="btn" id="gTrace">'+(isZH()?"郵件診斷":"Trace email")+'</button><button class="btn" id="gClear" style="border-color:rgba(255,90,53,.4);color:var(--coral);display:inline-flex;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"解除綁定":"Disconnect")+'</span></button></div>'+
-          '<div id="gStatus" class="hint" style="font-size:14px;line-height:1.55;margin-top:10px">'+(isZH()?"檢查連線狀態中…":"Checking connection…")+'</div>'+
+          '<div class="modal-actions act-row"><button class="btn" id="gSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存":"Save")+'</span></button><button class="btn solid" id="gConnect" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('refresh-cw', 14)+' <span>'+(isZH()?"連結 Google":"Connect Google")+'</span></button><button class="btn" id="gTest">'+(isZH()?"測試":"Test")+'</button><button class="btn" id="gRescan">'+(isZH()?"重掃信箱":"Re-scan")+'</button><button class="btn" id="gReset">'+(isZH()?"重新匯入":"Re-import")+'</button><button class="btn" id="gTrace">'+(isZH()?"診斷":"Trace")+'</button><button class="btn" id="gClear" style="border-color:rgba(255,90,53,.4);color:var(--coral);display:inline-flex;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"解除綁定":"Disconnect")+'</span></button></div>'+
+          '<div id="gStatus" class="hint" style="font-size:14.5px;line-height:1.55;margin-top:10px">'+(isZH()?"檢查中…":"Checking…")+'</div>'+
 
-          '<h4 style="margin-top:24px">'+(isZH()?"Google Places API（景點與餐廳評價/營業時間）":"Google Places API (Ratings &amp; Hours)")+'</h4>'+
-          field(isZH()?"Google Places API 金鑰 (API Key)":"Google Places API Key","s_places_key","password","",isZH()?"AIzaSy…（留空清除）":"AIzaSy… (blank to clear)",isZH()?"可填於此或設於 Cloudflare":"stored in Worker KV or Cloudflare secret")+
-          '<div class="hint">'+(isZH()?"啟用後，在規劃細項（如餐廳、景點）時將解鎖「Google 查詢評價與營業時間」。<b>若未設定，相關按鈕將完全自動隱藏</b>。支援在 Cloudflare 填入 <code>GOOGLE_PLACES_API_KEY</code> 或直接在上方儲存於 KV。":"When configured, unlocks \"Search Google Places\" in plan forms. <b>If unconfigured, the search feature remains completely hidden</b>.")+'</div>'+
-          '<div class="modal-actions act-row"><button class="btn" id="placesSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存 Places 設定":"Save Places Key")+'</span></button><button class="btn" id="placesTest" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('search', 14)+' <span>'+(isZH()?"測試 Places 查詢":"Test Places API")+'</span></button></div>'+
+          '<h4 style="margin-top:24px">Google Places API</h4>'+
+          field(isZH()?"Places API 金鑰":"Google Places API Key","s_places_key","password","","AIzaSy…")+
+          '<div class="modal-actions act-row"><button class="btn" id="placesSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存":"Save")+'</span></button><button class="btn" id="placesTest" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('search', 14)+' <span>'+(isZH()?"測試":"Test")+'</span></button></div>'+
           '<div id="placesStatus" class="hint" style="margin-top:8px"></div>'+
 
-          '<h4 style="margin-top:24px">'+(isZH()?"Resend 郵件寄送服務（OTP 登入與通知）":"Resend Email Delivery (OTP &amp; Alerts)")+'</h4>'+
-          field(isZH()?"Resend API 金鑰 (API Key)":"Resend API Key","s_resend_key","password","","re_123456…",isZH()?"僅存於 Worker 端":"stored on your worker only")+
-          field(isZH()?"寄件者地址 (From Address)":"From Address","s_resend_from","text","","888travel <onboarding@resend.dev>",isZH()?"(需符合 Resend 驗證網域或使用預設)":"(verified domain or onboarding@resend.dev)")+
-          '<div class="hint">'+(isZH()?"用於發送 6 位數 OTP 登入驗證碼及重要行程提醒。前往 <b>resend.com/api-keys</b> 取得金鑰。若未綁定自有網域，可直接使用預設寄件地址。":"Used to send 6-digit OTP login verification codes and trip updates. Get a free key at <b>resend.com/api-keys</b>. You can use the default onboarding address if you haven't verified a custom domain.")+'</div>'+
-          '<div class="modal-actions act-row"><button class="btn" id="resendSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存 Resend 設定":"Save Resend Config")+'</span></button><button class="btn" id="resendTest" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('mail', 14)+' <span>'+(isZH()?"發送測試郵件":"Send Test Email")+'</span></button></div>'+
+          '<h4 style="margin-top:24px">Resend Email</h4>'+
+          field(isZH()?"Resend API 金鑰":"Resend API Key","s_resend_key","password","","re_123456…")+
+          field(isZH()?"寄件者地址":"From Address","s_resend_from","text","","888travel <onboarding@resend.dev>")+
+          '<div class="modal-actions act-row"><button class="btn" id="resendSave" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check', 14)+' <span>'+(isZH()?"儲存":"Save")+'</span></button><button class="btn" id="resendTest" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('mail', 14)+' <span>'+(isZH()?"測試寄信":"Test Email")+'</span></button></div>'+
           '<div id="resendStatus" class="hint" style="margin-top:8px"></div>'+
         '</div>'
       ) : '')+
 
       '<!-- Pane 5: Backup & Data -->'+
       '<div class="set-tab-pane" id="pane_backup">'+
-        '<h4>'+(isZH()?"匯出 JSON 旅程資料":"Export Trips JSON")+'</h4>'+
+        '<h4>'+(isZH()?"匯出 JSON":"Export JSON")+'</h4>'+
         '<div class="field"><textarea id="exp" readonly class="mono" style="min-height:90px">'+esc(snap)+'</textarea></div>'+
-        '<div class="modal-actions act-row" style="margin-top:0"><button class="btn" id="copyJson" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製 JSON 資料":"Copy data")+'</span></button><button class="btn" id="dlJson" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('download', 14)+' <span>'+(isZH()?"下載檔案":"Download")+'</span></button><button class="btn" id="icsFeed" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('calendar', 14)+' <span>'+(isZH()?"複製日曆訂閱網址 (ICS)":"Copy calendar feed link")+'</span></button></div>'+
-        '<div class="hint">'+(isZH()?"日曆訂閱網址可用於 Apple 行事曆、Google 日曆或 Outlook 貼入「透過 URL 訂閱」，旅程即自動保持同步。":"The feed link works in ANY calendar app — paste it under “Subscribe by URL” in Apple, Google or Outlook and your trips stay updated.")+'</div>'+
+        '<div class="modal-actions act-row" style="margin-top:0"><button class="btn" id="copyJson" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('copy', 14)+' <span>'+(isZH()?"複製":"Copy")+'</span></button><button class="btn" id="dlJson" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('download', 14)+' <span>'+(isZH()?"下載":"Download")+'</span></button><button class="btn" id="icsFeed" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('calendar', 14)+' <span>'+(isZH()?"訂閱行事曆 (ICS)":"Calendar feed (ICS)")+'</span></button></div>'+
 
         (isAdmin ? (
-          '<h4 style="margin-top:24px">'+(isZH()?"雲端自動快照 (Weekly Snapshots)":"Cloud Snapshots (Weekly)")+'</h4>'+
-          '<div class="hint" id="snapList" style="margin-top:4px">'+(isZH()?"載入雲端自動快照中…":"Loading snapshots…")+'</div>'
+          '<h4 style="margin-top:24px">'+(isZH()?"雲端快照":"Cloud Snapshots")+'</h4>'+
+          '<div class="hint" id="snapList" style="margin-top:4px">'+(isZH()?"載入中…":"Loading…")+'</div>'
         ) : '')+
 
-        '<h4 style="margin-top:24px">'+(isZH()?"合併匯入 JSON 旅程":"Merge Import JSON")+'</h4>'+
+        '<h4 style="margin-top:24px">'+(isZH()?"匯入 JSON":"Import JSON")+'</h4>'+
         '<div class="field"><textarea id="imp" class="mono" placeholder=\'[{"from":"TPE","to":"NRT","start":"2026-10-02","end":"2026-10-12","label":"Tokyo"}]\' style="min-height:80px"></textarea><div class="err" id="imperr"></div></div>'+
 
-        '<h4 style="margin-top:24px;color:var(--coral)">'+(isZH()?"危險區域 (Danger Zone)":"Danger Zone")+'</h4>'+
-        '<div style="margin-top:8px"><button class="btn" id="clearBtn" style="border-color:rgba(255,90,53,.4);color:var(--coral);display:inline-flex;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"清除此裝置所有資料":"Clear all data on this device")+'</span></button></div>'+
+        '<h4 style="margin-top:24px;color:var(--coral)">'+(isZH()?"危險區域":"Danger Zone")+'</h4>'+
+        '<div style="margin-top:8px"><button class="btn" id="clearBtn" style="border-color:rgba(255,90,53,.4);color:var(--coral);display:inline-flex;align-items:center;gap:6px">'+lucideIcon('trash-2', 14)+' <span>'+(isZH()?"清除本機資料":"Clear local data")+'</span></button></div>'+
       '</div>'+
       (isAdmin ? (
         '<!-- Pane 6: Admin -->'+
         '<div class="set-tab-pane" id="pane_admin">'+
-          '<div class="hint" style="margin-bottom:16px">'+
-            (isZH()
-              ? '身為最高管理員 (Admin)，您可以在此控制公開註冊開關、管理已註冊之多租戶帳號，並設定平台共享 AI 算力政策。'
-              : 'As system administrator, control public tenant registration, manage registered accounts, and configure shared AI pool policies.')+
-          '</div>'+
-
           '<!-- Section: Registration Toggle -->'+
           '<div style="background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px">'+
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px">'+
               '<div>'+
-                '<div style="font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px">'+
+                '<div style="font-weight:700;font-size:15.5px;color:var(--ink);display:flex;align-items:center;gap:8px">'+
                   lucideIcon('user-plus', 16)+
-                  '<span>'+(isZH() ? '開放訪客自主註冊' : 'Allow Public Registration')+'</span>'+
-                  '<span id="adminAllowRegStatus" style="font-size:12px;font-weight:600;margin-left:4px"></span>'+
+                  '<span>'+(isZH() ? '開放自主註冊' : 'Allow Public Registration')+'</span>'+
+                  '<span id="adminAllowRegStatus" style="font-size:14px;font-weight:600;margin-left:4px"></span>'+
                 '</div>'+
-                '<div class="hint" style="margin-top:4px;font-size:12.5px">'+
+                '<div class="hint" style="margin-top:4px;font-size:14px">'+
                   (isZH()
-                    ? '開啟時，未登入訪客可在登入畫面點擊「註冊新帳號」自主加入。關閉時，僅現有用戶與管理員可登入，新註冊將被伺服器嚴格阻擋 (HTTP 403)。'
-                    : 'When enabled, new visitors can register their own accounts. When disabled, registration is strictly rejected by the server (HTTP 403).')+
+                    ? '關閉時將阻擋未授權的新帳號註冊 (HTTP 403)。'
+                    : 'When disabled, public registration returns HTTP 403.')+
                 '</div>'+
               '</div>'+
               '<label class="switch">'+
@@ -5445,15 +5428,15 @@
           '<div style="background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px">'+
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px">'+
               '<div>'+
-                '<div style="font-weight:700;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px">'+
+                '<div style="font-weight:700;font-size:15.5px;color:var(--ink);display:flex;align-items:center;gap:8px">'+
                   lucideIcon('cpu', 16)+
-                  '<span>'+(isZH() ? '允許租戶共享主機 AI 算力' : 'Allow Shared AI Quota Pool')+'</span>'+
-                  '<span id="adminSharedAiStatus" style="font-size:12px;font-weight:600;margin-left:4px"></span>'+
+                  '<span>'+(isZH() ? '共享主機 AI 額度' : 'Allow Shared AI Pool')+'</span>'+
+                  '<span id="adminSharedAiStatus" style="font-size:14px;font-weight:600;margin-left:4px"></span>'+
                 '</div>'+
-                '<div class="hint" style="margin-top:4px;font-size:12.5px">'+
+                '<div class="hint" style="margin-top:4px;font-size:14px">'+
                   (isZH()
-                    ? '關閉時（推薦）：實施嚴格 BYOK (Bring Your Own Key) 模式，租戶必須自行在「AI 模型」設定個人 API Key 才能呼叫 AI，防止主機帳單被耗盡。開啟時：無個人 Key 的租戶將共享主機環境預設的 LLM 算力。'
-                    : 'When disabled (recommended): Strict BYOK mode requires tenants to supply their own API keys, protecting host quotas. When enabled: Tenants without keys can fall back to the host default LLM.')+
+                    ? '關閉時各帳號需自備 API Key (BYOK)。'
+                    : 'When disabled, tenants must provide their own API key.')+
                 '</div>'+
               '</div>'+
               '<label class="switch">'+
@@ -5468,9 +5451,9 @@
             '<h4 style="margin:0;font-size:14.5px;display:flex;align-items:center;gap:8px">'+
               lucideIcon('users', 16)+
               '<span>'+(isZH() ? '已註冊租戶清單' : 'Registered Tenants')+'</span>'+
-              '<span class="auth-badge" id="adminUserCount" style="font-size:11.5px">-</span>'+
+              '<span class="auth-badge" id="adminUserCount" style="font-size:14px">-</span>'+
             '</h4>'+
-            '<button class="btn" id="adminRefreshUsersBtn" type="button" style="padding:4px 10px;font-size:12px;display:inline-flex;align-items:center;gap:5px">'+
+            '<button class="btn" id="adminRefreshUsersBtn" type="button" style="padding:4px 10px;font-size:14px;display:inline-flex;align-items:center;gap:5px">'+
               lucideIcon('refresh-cw', 12)+
               '<span>'+(isZH() ? '重新整理' : 'Refresh')+'</span>'+
             '</button>'+
@@ -5858,13 +5841,13 @@
           '<div style="min-width:0;flex:1">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
               '<span style="font-weight:700;font-size:14px;color:var(--ink)">' + esc(k.name || "Agent") + '</span>' +
-              '<span style="font-size:12px;color:var(--muted)">' + esc(dtStr) + '</span>' +
+              '<span style="font-size:14px;color:var(--muted)">' + esc(dtStr) + '</span>' +
             '</div>' +
-            '<div class="mono" style="font-size:13px;color:var(--muted);margin-top:2px">' + esc(k.mask || "") + '</div>' +
+            '<div class="mono" style="font-size:14px;color:var(--muted);margin-top:2px">' + esc(k.mask || "") + '</div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;flex-shrink:0">' +
-            (k.id !== "legacy" ? '<button class="btn" type="button" data-ak-rename="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:12.5px;padding:5px 10px">' + (isZH() ? "改名" : "Rename") + '</button>' : '') +
-            '<button class="btn" type="button" data-ak-del="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:12.5px;padding:5px 10px;border-color:rgba(255,90,53,.35);color:var(--coral)">' + (isZH() ? "撤銷" : "Revoke") + '</button>' +
+            (k.id !== "legacy" ? '<button class="btn" type="button" data-ak-rename="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:14px;padding:5px 10px">' + (isZH() ? "改名" : "Rename") + '</button>' : '') +
+            '<button class="btn" type="button" data-ak-del="' + esc(k.id) + '" data-ak-name="' + esc(k.name || "") + '" style="font-size:14px;padding:5px 10px;border-color:rgba(255,90,53,.35);color:var(--coral)">' + (isZH() ? "撤銷" : "Revoke") + '</button>' +
           '</div>' +
         '</div>';
       }).join("");
@@ -6345,7 +6328,7 @@
             ? '<span style="color:var(--coral);font-weight:600">● ' + (isZH() ? '已停用' : 'Suspended') + '</span>'
             : '<span style="color:var(--green);font-weight:600">● ' + (isZH() ? '正常' : 'Active') + '</span>';
           html += '<tr>' +
-            '<td><div style="font-weight:600">' + esc(u.email || u.uid) + '</div><div style="font-size:11px;color:var(--muted);font-family:var(--mono)">' + esc(u.uid) + '</div></td>' +
+            '<td><div style="font-weight:600">' + esc(u.email || u.uid) + '</div><div style="font-size:14px;color:var(--muted);font-family:var(--mono)">' + esc(u.uid) + '</div></td>' +
             '<td>' + roleBadge + '</td>' +
             '<td>' + dateStr + '</td>' +
             '<td>' + statusBadge + '</td>' +
@@ -6643,8 +6626,8 @@
       }
       listEl.innerHTML = '<div class="pk-list">' + creds.map(function(c){
         var syncTag = c.credentialBackedUp
-          ? '<span class="c-badge live" style="font-size:11px;padding:2px 8px">' + (isZH() ? "已同步" : "Synced") + '</span>'
-          : '<span class="c-badge done" style="font-size:11px;padding:2px 8px">' + (isZH() ? "本機裝置" : "Device") + '</span>';
+          ? '<span class="c-badge live" style="font-size:14px;padding:2px 8px">' + (isZH() ? "已同步" : "Synced") + '</span>'
+          : '<span class="c-badge done" style="font-size:14px;padding:2px 8px">' + (isZH() ? "本機裝置" : "Device") + '</span>';
         var regStr = fmtPkDate(c.registeredAt);
         var usedStr = c.lastUsedAt ? fmtPkDate(c.lastUsedAt) : (isZH() ? "尚未使用" : "Never used");
         var iconHtml = c.providerIcon
@@ -6973,7 +6956,7 @@
                 '<button class="btn" id="sendOtpBtn">'+(isZH()?"取得驗證碼":"Send code")+'</button>'+
               '</div>'+
               '<input id="authOtpCode" type="text" class="otp-code-input" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" style="margin-top:10px">'+
-              '<div class="hint" style="margin-top:6px;font-size:13px">'+(isZH()?"輸入信箱收到的 6 位數一次性驗證碼":"Enter 6-digit code sent to your email")+'</div>'+
+              '<div class="hint" style="margin-top:6px;font-size:14px">'+(isZH()?"輸入信箱收到的 6 位數一次性驗證碼":"Enter 6-digit code sent to your email")+'</div>'+
               '<div class="auth-err" id="authOtpErr"></div>'+
               '<button class="btn solid" id="verifyOtpBtn">'+(isZH()?"驗證並登入":"Verify &amp; Sign in")+'</button>'+
             '</div>'+
@@ -6986,7 +6969,7 @@
                 '<div style="font-weight:700;color:var(--coral);font-size:14px;margin-bottom:6px;display:flex;align-items:center;gap:6px">'+
                   '<span>🛡️ '+(isZH()?"新用戶註冊暫未開放":"Registration Currently Closed")+'</span>'+
                 '</div>'+
-                '<div style="font-size:13px;line-height:1.55;color:var(--ink)">'+
+                '<div style="font-size:14px;line-height:1.55;color:var(--ink)">'+
                   (isZH()?"此實例處於私有託管模式，系統管理員尚未開放公開註冊。如果您已有帳號，請點擊下方返回登入。"
                          :"This instance is currently in private mode. New account registration is closed by the administrator. Please sign in if you already have an account.")+
                 '</div>'+
@@ -7012,7 +6995,7 @@
                   '</div>'+
                   '<input id="regOtpCode" type="text" class="otp-code-input" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" style="margin-top:10px">'+
                   '<input id="regOtpPassword" type="password" placeholder="'+(isZH()?"設定登入密碼 (選填)":"Set Password (optional)")+'" autocomplete="new-password" style="margin-top:10px">'+
-                  '<div class="hint" style="margin-top:6px;font-size:13px">'+(isZH()?"驗證碼成功後將自動建立帳號並登入":"Verifying code will automatically create your account")+'</div>'+
+                  '<div class="hint" style="margin-top:6px;font-size:14px">'+(isZH()?"驗證碼成功後將自動建立帳號並登入":"Verifying code will automatically create your account")+'</div>'+
                   '<div class="auth-err" id="regOtpErr"></div>'+
                   '<button class="btn solid" id="regVerifyOtpBtn">'+(isZH()?"驗證並完成註冊":"Verify &amp; Create Account")+'</button>'+
                 '</div>'+
@@ -7646,7 +7629,7 @@
           '<div class="copilot-prop-fb-title">'+lucideIcon('shield-check', 13)+' <span>' + (isZH() ? "建議備案 (雨天/客滿替代)" : "Contingency / Backup Plan") + '</span></div>' +
           '<b>' + esc(s.fallback.name) + '</b>' +
           (s.fallback.address ? ' · <span style="color:var(--muted)">' + esc(s.fallback.address) + '</span>' : '') +
-          (s.fallback.note ? '<div style="font-size:12.5px;margin-top:2px;color:var(--muted)">' + esc(s.fallback.note) + '</div>' : '') +
+          (s.fallback.note ? '<div style="font-size:14px;margin-top:2px;color:var(--muted)">' + esc(s.fallback.note) + '</div>' : '') +
         '</div>';
       }
 
@@ -7666,9 +7649,9 @@
     }).join("");
 
     return '<div class="copilot-proposal-card" id="' + prop.id + '">' +
-      '<div style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--coral);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,90,53,.15);padding-bottom:6px;margin-bottom:6px">' +
+      '<div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--coral);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,90,53,.15);padding-bottom:6px;margin-bottom:6px">' +
         '<span>✨ ' + (isZH() ? "行程建議清單 (" + segments.length + " 項)" : "Itinerary Proposal (" + segments.length + " items)") + '</span>' +
-        '<span style="font-size:12px;color:var(--muted)">' + (isZH() ? "手動確認後寫入" : "Manual review") + '</span>' +
+        '<span style="font-size:14px;color:var(--muted)">' + (isZH() ? "手動確認後寫入" : "Manual review") + '</span>' +
       '</div>' +
       itemsHtml +
       '<div class="copilot-prop-actions" id="acts_' + prop.id + '">' +
@@ -7703,7 +7686,7 @@
 
       var fallbackBadge = '';
       if(msg.fallbackUsed){
-        fallbackBadge = '<div class="copilot-fallback-badge" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--coral);background:rgba(255,90,53,.09);border:1px solid rgba(255,90,53,.25);padding:3px 9px;border-radius:6px;margin-bottom:10px">' +
+        fallbackBadge = '<div class="copilot-fallback-badge" style="display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--coral);background:rgba(255,90,53,.09);border:1px solid rgba(255,90,53,.25);padding:3px 9px;border-radius:6px;margin-bottom:10px">' +
           lucideIcon('refresh-cw', 12) +
           '<span>' + (isZH() ? ('已自動啟用備援模型: <b>' + esc(msg.fallbackModel || 'gpt-oss-120b') + '</b>') : ('Auto fallback activated: <b>' + esc(msg.fallbackModel || 'gpt-oss-120b') + '</b>')) + '</span>' +
         '</div>';
@@ -7847,7 +7830,7 @@
     if(!targetTrip){
       prop.applied = false;
       if(actsEl){
-        actsEl.innerHTML = '<span style="color:var(--coral);font-size:13px;">' + (isZH() ? "⚠️ 尚未建立任何旅程，請先在主頁點擊「+ 新增旅程」" : "⚠️ No trip found, please add a trip first") + '</span>';
+        actsEl.innerHTML = '<span style="color:var(--coral);font-size:14px;">' + (isZH() ? "⚠️ 尚未建立任何旅程，請先在主頁點擊「+ 新增旅程」" : "⚠️ No trip found, please add a trip first") + '</span>';
       }
       return;
     }
@@ -7917,7 +7900,7 @@
       console.error("Save trip error:", err);
       prop.applied = false;
       if(actsEl){
-        actsEl.innerHTML = '<span style="color:var(--coral);font-size:13px;">' + (isZH() ? "儲存失敗，請重試" : "Failed to save") + '</span>';
+        actsEl.innerHTML = '<span style="color:var(--coral);font-size:14px;">' + (isZH() ? "儲存失敗，請重試" : "Failed to save") + '</span>';
       }
     }
   }
