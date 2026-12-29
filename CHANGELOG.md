@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.14.0] - 2026-12-29
+
+### Improved / PWA 焦點單一旅程檢視（Focus Mode）與分享頁級動態時間軸重設計
+- **PWA 單一旅程焦點模式（`/app/trip/:id`）**：
+  - 解決多達 20 筆以上旅程時需在長清單捲動、缺乏焦點檢視之痛點；點擊任一旅程卡片、`聚焦時間軸 →`、Hero `查看行程規劃 →` 或直接造訪 `/app/trip/:id`，即隱藏總覽雜訊進入專屬單一旅程檢視（附 `← 所有旅程` 返回鈕與頂部「快速切換旅程」下拉選單）。
+- **PWA 與分享頁視覺／互動對等升級（[travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html)）**：
+  - 導入與分享頁一致的深色遙測 Hero（即時當地時鐘＋家鄉雙時區＋時差、即時氣象＋每日預報＋大雨預警、即時匯率雙向換算器）、天數篩選膠囊（`全部` / `D1` / `D2`...）、`交錯時間軸 / 垂直單側軸` 模式切換、即時下一站脈衝倒數提示，以及保留編輯、刪除、Google 地圖導航直連、YouTube 影片嵌入、隨行避坑紀錄與票券 Vault 管理的交錯時間軸卡片。
+- **20+ 旅程清單即時搜尋列（`#tripSearchInp`）**：
+  - 於「即將出發 / 時間未定 / 歷史回憶」超過兩筆旅程時自動顯示搜尋列，可依目的地、標題、備註或任何行程細項名稱即時過濾。
+
 ## [2.13.0] - 2026-12-29
 
 ### Added / 實戰功能擴充（登山影片、票券隔離、雙時區、即時匯率與隨行避坑紀錄）

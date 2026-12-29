@@ -1037,11 +1037,150 @@
   .preview-md{max-height:60vh;overflow-y:auto;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:14px;line-height:1.65}
   @media print{
     body{background:#fff!important;color:#000!important}
-    .topbar,.tabs,.ctl,.card-acts,.itin-acts,.addplan,.copilot-scrim,.scrim,.app-footer,.hub-acts,.mini,.x,.ico-act,#hero,#stats{display:none!important}
+    .topbar,.tabs,.ctl,.card-acts,.itin-acts,.addplan,.copilot-scrim,.scrim,.app-footer,.hub-acts,.mini,.x,.ico-act,#hero,#stats,.focus-nav,.focus-tl-bar,.trip-search{display:none!important}
     .trip .itin{display:block!important}
     .trip{break-inside:avoid;border:1px solid #ccc!important;box-shadow:none!important}
   }
   .trip.menu-open{overflow:visible;position:relative;z-index:20}
+
+  /* ===================== 20+ Trips Search & Focus Trip View ===================== */
+  .listhead{gap:12px;flex-wrap:wrap}
+  .listhead-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+  .trip-search{position:relative;display:none;align-items:center}
+  .trip-search.show{display:inline-flex}
+  .trip-search input{width:230px;max-width:65vw;font-family:var(--body);font-size:14.5px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 32px 8px 34px;outline:none;transition:border-color .15s,width .2s}
+  .trip-search input:focus{border-color:var(--cobalt);width:270px}
+  .trip-search .ts-ico{position:absolute;left:12px;color:var(--muted);pointer-events:none;display:inline-flex}
+  .trip-search .ts-clr{position:absolute;right:8px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 5px;display:none}
+  .trip-search .ts-clr.show{display:inline-flex}
+  .trip-head.clickable{cursor:pointer}
+
+  .focus-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0 16px;animation:riseIn .25s ease both}
+  .focus-nav-l{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+  .focus-nav-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative}
+  .focus-back{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;font-weight:700;font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--ink);cursor:pointer;transition:all .15s ease}
+  .focus-back:hover{border-color:var(--ink);transform:translateX(-2px)}
+  .focus-trip-sel{font-family:var(--body);font-size:14.5px;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;max-width:300px;outline:none;cursor:pointer}
+  .focus-trip-sel:focus{border-color:var(--cobalt)}
+
+  .focus-hero{background:var(--ink);color:#F4EFE4;border-radius:26px;padding:26px 28px;box-shadow:0 24px 50px -28px rgba(22,19,12,.55);animation:riseIn .3s ease both}
+  .focus-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .focus-top-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .focus-route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(244,239,228,.12);border:1px solid rgba(244,239,228,.2);padding:4px 12px;border-radius:999px}
+  .focus-ver-chip{font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(124,77,255,.28);color:#DDD6FE;border:1px solid rgba(167,139,250,.35)}
+  .focus-gpx-chip{font-family:var(--mono);font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(13,148,136,.25);color:#99F6E4;border:1px solid rgba(45,212,191,.35)}
+  .focus-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.22);color:#FFB3A1;border:1px solid rgba(255,90,53,.4);display:inline-flex;align-items:center;gap:6px}
+  .focus-phase.live{background:rgba(27,138,87,.25);color:#86EFAC;border-color:rgba(134,239,172,.45)}
+  .focus-phase.done{background:rgba(244,239,228,.12);color:rgba(244,239,228,.75);border-color:rgba(244,239,228,.2)}
+  .focus-hero-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  .focus-hero h1{font-family:var(--display);font-size:clamp(24px,3.8vw,34px);line-height:1.25;margin:0 0 6px;font-weight:800;color:#FFF;overflow-wrap:anywhere}
+  .focus-hero-sub{color:rgba(244,239,228,.78);font-size:15px;margin:0}
+  .focus-tele{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .focus-tele-card{background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:13px 16px;display:flex;flex-direction:column;gap:4px}
+  .focus-tele-k{font-size:14px;color:rgba(244,239,228,.7);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .focus-tele-v{font-size:17px;font-weight:700;color:#FFF;font-variant-numeric:tabular-nums}
+  .focus-tele-sub{font-size:14px;color:rgba(244,239,228,.85);display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:2px}
+  .focus-wx-warn{display:inline-block;background:rgba(232,154,43,.22);color:#FCD34D;border:1px solid rgba(252,211,77,.35);padding:3px 10px;border-radius:8px;font-size:14px;font-weight:600;margin-top:4px}
+  .focus-fx-card{margin-top:12px;background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:10px 16px;display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  .focus-fx-card.show{display:flex}
+  .focus-fx-conv{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .focus-fx-inp{width:96px;padding:5px 9px;border-radius:8px;border:1px solid rgba(244,239,228,.25);background:rgba(0,0,0,.28);color:#fff;font-family:var(--mono);font-size:14px;text-align:right}
+
+  .focus-notes-wrap{margin:14px 0 0}
+  .focus-notes-wrap .tripnote-container{margin:0;border-radius:16px;border-left:4px solid var(--cobalt)}
+
+  .focus-tl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 14px}
+  .focus-day-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .focus-day-tab{border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease}
+  .focus-day-tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .focus-tl-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+  .focus-mode-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(22,19,12,.06);border:1px solid var(--line)}
+  .focus-mode-seg button{border:none;background:transparent;color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer;transition:all .15s ease}
+  .focus-mode-seg button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(22,19,12,.12)}
+
+  .focus-now-banner{display:none;align-items:center;justify-content:center;gap:8px;margin:0 auto 14px;padding:8px 18px;border-radius:999px;background:#FFF7ED;border:1px solid rgba(255,90,53,.35);color:#9A3412;font-size:14.5px;font-weight:700;width:fit-content;max-width:100%}
+  .focus-now-banner.show{display:flex}
+  .focus-pulse-dot{width:9px;height:9px;border-radius:50%;background:var(--coral);display:inline-block;animation:pulseRing 1.8s infinite}
+  @keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(255,90,53,.55)}70%{box-shadow:0 0 0 8px rgba(255,90,53,0)}100%{box-shadow:0 0 0 0 rgba(255,90,53,0)}}
+
+  .focus-tl-wrap{position:relative;padding:4px 0 12px}
+  .focus-ms-row{display:flex;justify-content:center;align-items:center;gap:8px;margin:18px 0 14px;position:relative;z-index:2;flex-wrap:wrap}
+  .focus-ms-pill{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px 12px;background:var(--ink);color:#F4EFE4;padding:8px 18px;border-radius:999px;font-size:14.5px;font-weight:700;box-shadow:0 6px 16px rgba(22,19,12,.16)}
+  .focus-ms-wx{font-weight:500;font-size:14px;color:#FDE68A}
+
+  .focus-tl-item{display:grid;grid-template-columns:1fr 52px 1fr;align-items:stretch;position:relative}
+  .focus-tl-axis{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;position:relative}
+  .focus-tl-top,.focus-tl-bot{width:2px;flex:1;background:rgba(22,19,12,.16);min-height:14px}
+  .focus-tl-item:first-of-type .focus-tl-top{background:transparent}
+  .focus-tl-item:last-of-type .focus-tl-bot{background:transparent}
+  .focus-tl-dot{width:38px;height:38px;border-radius:50%;background:var(--card);border:2.5px solid var(--nc);color:var(--nc);display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 2px 8px rgba(22,19,12,.08);z-index:2;transition:all .2s ease}
+  .focus-tl-item.is-done .focus-tl-dot{background:#E7F5EE;border-color:var(--green);color:var(--green)}
+  .focus-tl-item.is-done .focus-tl-top,.focus-tl-item.is-done .focus-tl-bot{background:rgba(27,138,87,.45)}
+  .focus-tl-item.is-done .focus-tl-card{opacity:.85}
+  .focus-tl-item.is-live .focus-tl-dot{background:var(--coral);border-color:var(--coral);color:#fff;animation:pulseRing 1.8s infinite}
+  .focus-tl-item.is-live .focus-tl-card{border-color:var(--coral);box-shadow:0 10px 28px -12px rgba(255,90,53,.35)}
+  .focus-tl-item.is-next .focus-tl-dot{background:var(--nc);color:#fff}
+  .focus-tl-item.is-next .focus-tl-card{border-color:rgba(22,19,12,.28)}
+  .focus-tl-opp{grid-row:1;padding:12px 14px 20px;display:flex;flex-direction:column;justify-content:flex-start;gap:5px}
+  .focus-tl-card{grid-row:1;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:15px 18px;margin-bottom:16px;min-width:0;cursor:pointer;box-shadow:0 4px 14px -8px rgba(22,19,12,.14);transition:transform .15s ease,box-shadow .15s ease}
+  .focus-tl-card:hover{transform:translateY(-1px);box-shadow:0 12px 26px -14px rgba(22,19,12,.22)}
+  .focus-tl-item.side-r .focus-tl-opp{grid-column:1;align-items:flex-end;text-align:right}
+  .focus-tl-item.side-r .focus-tl-card{grid-column:3}
+  .focus-tl-item.side-l .focus-tl-opp{grid-column:3;align-items:flex-start;text-align:left}
+  .focus-tl-item.side-l .focus-tl-card{grid-column:1}
+  .focus-opp-when{font-family:var(--mono);font-size:14.5px;font-weight:700;color:var(--ink)}
+  .focus-opp-dual{font-size:14px;color:var(--muted)}
+  .focus-opp-dual:empty{display:none}
+  .focus-opp-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .focus-tl-item.side-r .focus-opp-meta{justify-content:flex-end}
+  .focus-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+  .focus-card-head-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .focus-card-acts{display:inline-flex;align-items:center;gap:4px;opacity:.45;transition:opacity .15s ease}
+  .focus-tl-card:hover .focus-card-acts,.focus-tl-card:focus-within .focus-card-acts{opacity:1}
+  .focus-ico-btn{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;padding:0}
+  .focus-ico-btn:hover{background:var(--card);border-color:var(--ink)}
+  .focus-ico-btn.del:hover{color:var(--coral);border-color:rgba(255,90,53,.4)}
+  .focus-mob-meta{display:none}
+  .focus-rt-prog{display:none;height:5px;border-radius:999px;background:rgba(255,90,53,.15);overflow:hidden;margin:6px 0 8px}
+  .focus-rt-prog.show{display:block}
+  .focus-rt-prog>i{display:block;height:100%;background:var(--coral);border-radius:999px}
+  .focus-card-ttl{font-family:var(--display);font-weight:700;font-size:17.5px;line-height:1.35;color:var(--ink);margin-bottom:4px;overflow-wrap:anywhere}
+  .focus-card-note{font-size:15px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
+  .focus-card-addr{font-size:14.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}
+  .focus-map-link{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;color:var(--cobalt);text-decoration:none;background:rgba(30,64,255,.08);padding:3px 11px;border-radius:999px}
+  .focus-map-link:hover{background:rgba(30,64,255,.15)}
+  .focus-fb-box{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);font-size:14px;color:var(--ink)}
+  .focus-vid-card{margin-top:10px;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9}
+  .focus-vid-card img{width:100%;height:100%;object-fit:cover;display:block;opacity:.88}
+  .focus-vid-card iframe{width:100%;height:100%;border:0;display:block}
+  .focus-vid-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,19,12,.86);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 18px;font-family:var(--body);font-size:14.5px;font-weight:700;cursor:pointer}
+  .focus-log-box{margin-top:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:#F8FAFC;font-size:14px}
+  .focus-log-box.avoid{background:#FEF2F2;border-color:rgba(220,38,38,.25)}
+  .focus-log-box.highlight{background:#FFFBEB;border-color:rgba(217,119,6,.28)}
+  .focus-sec-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-top:14px}
+  .focus-sec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .focus-sec-head h3{margin:0;font-size:16.5px;font-weight:700;font-family:var(--display)}
+
+  .focus-tl-wrap.vert .focus-ms-row{justify-content:flex-start}
+  .focus-tl-wrap.vert .focus-tl-item{grid-template-columns:42px 1fr}
+  .focus-tl-wrap.vert .focus-tl-axis{grid-column:1}
+  .focus-tl-wrap.vert .focus-tl-opp{display:none}
+  .focus-tl-wrap.vert .focus-tl-item .focus-tl-card{grid-column:2!important}
+  .focus-tl-wrap.vert .focus-mob-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;font-family:var(--mono);font-size:14px;color:var(--muted)}
+
+  @media(max-width:760px){
+    .focus-tele{grid-template-columns:1fr}
+    .focus-mode-seg{display:none}
+    .focus-ms-row{justify-content:flex-start}
+    .focus-tl-item{grid-template-columns:40px 1fr}
+    .focus-tl-axis{grid-column:1}
+    .focus-tl-opp{display:none}
+    .focus-tl-item .focus-tl-card{grid-column:2!important;padding:14px 15px}
+    .focus-mob-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;font-family:var(--mono);font-size:14px;color:var(--muted)}
+    .focus-card-acts{opacity:1}
+    .trip-search input{width:100%;max-width:100%}
+    .listhead-acts{width:100%;justify-content:space-between}
+  }
 </style>
 </head>
 <body>
@@ -1079,7 +1218,14 @@
   <section class="section">
     <div class="listhead">
       <h2 id="listTitle">Upcoming</h2>
-      <button class="add" id="addBtn">+ Add trip</button>
+      <div class="listhead-acts">
+        <div class="trip-search" id="tripSearchWrap">
+          <span class="ts-ico"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <input type="search" id="tripSearchInp" placeholder="搜尋旅程或地點…" aria-label="Search trips">
+          <button type="button" class="ts-clr" id="tripSearchClr" title="清除">&times;</button>
+        </div>
+        <button class="add" id="addBtn">+ Add trip</button>
+      </div>
     </div>
     <div id="list"></div>
   </section>
@@ -2567,9 +2713,14 @@
     var addB = document.getElementById("addBtn");
     if(addB) addB.innerHTML = lucideIcon('plus', 16) + ' <span>' + (isZH() ? "新增旅程" : "Add trip") + '</span>';
 
+    var tsInp = document.getElementById("tripSearchInp");
+    if(tsInp) tsInp.placeholder = isZH() ? "搜尋旅程、城市或細項…" : "Search trips, cities, plans…";
+    var tsClr = document.getElementById("tripSearchClr");
+    if(tsClr) tsClr.title = isZH() ? "清除搜尋" : "Clear";
+
     var fbBrand = document.querySelector(".foot-brand");
     if(fbBrand) {
-      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2.12.0</span>';
+      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2.14.0</span>';
     }
     var footLinks = document.querySelector(".foot-links");
     if(footLinks) {
@@ -2613,7 +2764,7 @@
         '<div class="hero-photo"><img src="'+esc(next.photo||destPhoto(next.to,1200))+'"'+(next.photo?'':' data-city="'+esc(next.to)+'"')+' alt="'+esc(next.to)+'"><div class="hero-fade"></div></div>'+
       '</div>';
     var b=document.getElementById("heroOpen");
-    if(b)b.onclick=function(){tab="upcoming";setActiveTab();openSet[next.id]=true;activeRouteTripId=next.id;pushAppRoute("/app/trip/"+encodeURIComponent(next.id));render();var r=document.querySelector('.trip[data-id="'+next.id+'"]');if(r)r.scrollIntoView({behavior:"smooth",block:"start"});};
+    if(b)b.onclick=function(){ enterFocusTrip(next.id); };
   }
 
   /* ===================== stats (preserved values, new look) ===================== */
@@ -2870,7 +3021,7 @@
       '</div>'+
     '</div>';
     return '<article class="trip'+open+'" data-id="'+t.id+'">'+
-      '<div class="trip-head">'+
+      '<div class="trip-head clickable" data-focustrip="'+t.id+'">'+
         '<img class="trip-photo" src="'+esc(t.photo||destPhoto(t.to,600))+'"'+(t.photo?'':' data-city="'+esc(t.to)+'"')+' alt="'+esc(t.to)+'">'+
         '<button class="photo-edit" data-photo="'+t.id+'" title="'+(isZH()?"更換相片":"Change photo")+'">📷</button>'+
         '<div class="trip-body"><div class="trip-top"><div>'+
@@ -2878,13 +3029,13 @@
           (t.label?'<h3>'+esc(t.label)+'</h3>':'<h3 class="empty">'+(isZH()?"未命名旅程":"Untitled trip")+'</h3>')+
           '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+gpxChip+badge+'</div>'+
           '<div class="destinfo" data-dest="'+t.id+'"></div>'+
-        '</div><div class="card-acts">'+setDateBtn+'<button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button>'+moreMenu+'</div></div></div>'+
+        '</div><div class="card-acts">'+setDateBtn+'<button class="mini primary" data-focustrip="'+t.id+'">'+(isZH()?"聚焦時間軸 →":"Timeline →")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button>'+moreMenu+'</div></div></div>'+
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
       renderTripHubStrip(t)+
       renderTripLogsStrip(t)+
-      '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl">'+(isZH()?("行程規劃"+(segCnt?" ("+segCnt+")":"")):("ITINERARY"+(segCnt?" ("+segCnt+")":"")))+'</span>'+
-        '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合":"Hide"):(isZH()?"展開":"Show"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
+      '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl">'+(isZH()?("快速預覽"+(segCnt?" ("+segCnt+")":"")):("QUICK PREVIEW"+(segCnt?" ("+segCnt+")":"")))+'</span>'+
+        '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合":"Hide"):(isZH()?"展開":"Expand"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
       itinerary(t)+
     '</article>';
   }
@@ -3003,23 +3154,574 @@
     listEl.innerHTML='<div class="map-wrap">'+svg+'</div>'+head+'<div class="map-chips">'+chips+'</div>';
   }
 
+  var focusTripId = null, focusDayFilter = "all", tripQuery = "";
+  var appTlMode = (function(){ try{ return localStorage.getItem("app:tlmode") || "alt"; }catch(e){ return "alt"; } })();
+  function matchesTripSearch(t, q){
+    if(!q) return true;
+    var needle = String(q).trim().toLowerCase();
+    if(!needle) return true;
+    var hay = [t.label, t.from, t.to, t.notes, t.versionTag, t.start, t.end].join(" ").toLowerCase();
+    if(hay.indexOf(needle) >= 0) return true;
+    return (t.segments || []).some(function(s){
+      return ([s.name, s.address, s.note].join(" ").toLowerCase()).indexOf(needle) >= 0;
+    });
+  }
+  function enterFocusTrip(tripId, sid){
+    var target = trips.find(function(x){ return x.id === tripId; });
+    if(!target){ exitFocusTrip(); return; }
+    tab = isUndecided(target) ? "drafts" : (isPastTrip(target) ? "past" : "upcoming");
+    setActiveTab();
+    focusTripId = target.id;
+    focusDayFilter = "all";
+    openSet[target.id] = true;
+    activeRouteTripId = target.id;
+    activeRouteSid = sid || null;
+    pushAppRoute("/app/trip/" + encodeURIComponent(target.id) + (sid ? ("/" + encodeURIComponent(sid)) : ""));
+    render();
+    try{ window.scrollTo({ top: 0, behavior: "smooth" }); }catch(e){ window.scrollTo(0, 0); }
+    if(sid) openPlan(target.id, sid);
+  }
+  function exitFocusTrip(){
+    focusTripId = null;
+    focusDayFilter = "all";
+    activeRouteTripId = null;
+    activeRouteSid = null;
+    pushAppRoute(routeBasePath(tab));
+    render();
+  }
+  function fmtFocusDateShort(iso){
+    if(!iso) return "";
+    var p = String(iso).slice(0, 10).split("-");
+    if(p.length !== 3) return iso;
+    return isZH() ? (Number(p[1]) + "月" + Number(p[2]) + "日") : (p[2] + " " + MON[Number(p[1]) - 1]);
+  }
+  function fmtFocusWeekday(iso){
+    if(!iso || iso.length < 10) return "";
+    var d = new Date(iso.slice(0, 10) + "T12:00:00Z");
+    var zh = ["週日","週一","週二","週三","週四","週五","週六"], en = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    return (isZH() ? zh : en)[d.getUTCDay()] || "";
+  }
+  function updateFocusTelemetry(t){
+    if(!t || !focusTripId || focusTripId !== t.id) return;
+    var clkEl = document.getElementById("focusLiveClock");
+    if(!clkEl) return;
+    var tz = t.timezone || IATA_TZ[(t.to || "").toUpperCase()] || getHomeTz();
+    var homeTzVal = t.homeTimezone || getHomeTz();
+    var now = Date.now();
+    try{
+      clkEl.textContent = new Intl.DateTimeFormat(isZH() ? "zh-TW" : "en-US", {
+        timeZone: tz, month: "numeric", day: "numeric", weekday: "short",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(new Date(now));
+    }catch(e){ clkEl.textContent = new Date(now).toLocaleTimeString(); }
+
+    var dualEl = document.getElementById("focusDualClockSub");
+    if(dualEl){
+      if(tz !== homeTzVal){
+        try{
+          var hClk = new Intl.DateTimeFormat(isZH() ? "zh-TW" : "en-US", {
+            timeZone: homeTzVal, month: "numeric", day: "numeric",
+            hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+          }).format(new Date(now));
+          var diffH = Math.round(tzDiffHours(tz, homeTzVal) * 10) / 10;
+          var diffTxt = diffH === 0 ? (isZH() ? "同時間" : "same time") : (diffH > 0 ? (isZH() ? ("快 " + diffH + " 小時") : ("+" + diffH + "h")) : (isZH() ? ("慢 " + Math.abs(diffH) + " 小時") : ("-" + Math.abs(diffH) + "h")));
+          dualEl.textContent = (isZH() ? "🏠 家鄉時間 " : "🏠 Home ") + hClk + "（" + diffTxt + "）";
+        }catch(e){ dualEl.textContent = ""; }
+      } else { dualEl.textContent = ""; }
+    }
+
+    var items = Array.prototype.slice.call(document.querySelectorAll("#focusTlWrap .focus-tl-item"));
+    var liveItem = null, nextItem = null;
+    items.forEach(function(el){
+      el.classList.remove("is-done", "is-live", "is-next");
+      var stS = el.getAttribute("data-start") || "", enS = el.getAttribute("data-end") || "";
+      var stMs = wallToEpoch(stS, tz), enMs = wallToEpoch(enS, tz);
+      if(isNaN(enMs) && !isNaN(stMs)) enMs = (stS.length > 10) ? (stMs + 3600e3) : (stMs + 86400e3);
+      var state = "up", lbl = "";
+      if(!isNaN(stMs)){
+        if(now > enMs){ state = "done"; lbl = isZH() ? "✓ 已完成" : "✓ Done"; el.classList.add("is-done"); }
+        else if(now >= stMs && now <= enMs){ state = "live"; lbl = isZH() ? "● 進行中" : "● Live"; el.classList.add("is-live"); if(!liveItem) liveItem = el; }
+        else if(!nextItem){ state = "next"; lbl = "⏳ " + fmtRealDiff(stMs - now) + (isZH() ? "後" : ""); el.classList.add("is-next"); nextItem = { el: el, ms: stMs }; }
+        else { lbl = isZH() ? "待出發" : "Upcoming"; }
+      }
+      var p1 = el.querySelector("[data-frt]"), p2 = el.querySelector("[data-frt-m]"), pg = el.querySelector("[data-frt-prog]");
+      if(p1){ p1.className = "itin-rt-pill " + state; p1.textContent = lbl; }
+      if(p2){ p2.className = "itin-rt-pill " + state; p2.textContent = lbl; }
+      if(pg){
+        if(state === "live" && enMs > stMs){
+          var pct = Math.max(4, Math.min(100, Math.round(((now - stMs) / (enMs - stMs)) * 100)));
+          pg.className = "focus-rt-prog show";
+          pg.innerHTML = '<i style="width:' + pct + '%"></i>';
+        } else {
+          pg.className = "focus-rt-prog";
+          pg.innerHTML = "";
+        }
+      }
+    });
+
+    var phaseEl = document.getElementById("focusRtPhase");
+    var nextEl = document.getElementById("focusLiveNext");
+    var banEl = document.getElementById("focusNowBanner");
+    var banTxt = document.getElementById("focusNowBannerTxt");
+    if(!phaseEl || !nextEl) return;
+    if(isUndecided(t)){
+      phaseEl.className = "focus-phase";
+      phaseEl.textContent = isZH() ? "🗓️ 時間未定版本" : "🗓️ Undecided Draft";
+      nextEl.textContent = isZH() ? ("共 " + items.length + " 個行程節點") : (items.length + " planned stops");
+      if(banEl) banEl.className = "focus-now-banner";
+      return;
+    }
+    var tripSt = wallToEpoch((t.start || "") + "T00:00:00", tz);
+    var tripEn = wallToEpoch((t.end || "") + "T23:59:59", tz);
+    if(liveItem){
+      var ttl = (liveItem.querySelector(".focus-card-ttl") || {}).textContent || "";
+      phaseEl.className = "focus-phase live";
+      phaseEl.textContent = isZH() ? "● 旅途進行中" : "● Now Travelling";
+      nextEl.textContent = (isZH() ? "現在進行：" : "Live now: ") + ttl;
+      if(banEl && banTxt){ banEl.className = "focus-now-banner show"; banTxt.textContent = (isZH() ? "目前正在進行：" : "Now live: ") + ttl; }
+    } else if(nextItem){
+      var ttlN = (nextItem.el.querySelector(".focus-card-ttl") || {}).textContent || "";
+      var isBeforeTrip = !isNaN(tripSt) && now < tripSt;
+      phaseEl.className = isBeforeTrip ? "focus-phase" : "focus-phase live";
+      phaseEl.textContent = isBeforeTrip ? ((isZH() ? "⏳ 距離出發 " : "⏳ In ") + fmtRealDiff(tripSt - now)) : (isZH() ? "● 旅途進行中" : "● Now Travelling");
+      nextEl.textContent = (isZH() ? "下一站 (" + fmtRealDiff(nextItem.ms - now) + "後)：" : "Next (" + fmtRealDiff(nextItem.ms - now) + "): ") + ttlN;
+      if(banEl && banTxt){ banEl.className = "focus-now-banner show"; banTxt.textContent = (isZH() ? "下一站倒數 " + fmtRealDiff(nextItem.ms - now) + " · " : "Next in " + fmtRealDiff(nextItem.ms - now) + " · ") + ttlN; }
+    } else if(!isNaN(tripEn) && now > tripEn){
+      phaseEl.className = "focus-phase done";
+      phaseEl.textContent = isZH() ? "✓ 旅程已結束" : "✓ Completed";
+      nextEl.textContent = isZH() ? ("共完成 " + items.length + " 個行程站點") : (items.length + " stops completed");
+      if(banEl) banEl.className = "focus-now-banner";
+    } else {
+      phaseEl.className = "focus-phase";
+      phaseEl.textContent = isZH() ? "已同步" : "Synced";
+      nextEl.textContent = "";
+      if(banEl) banEl.className = "focus-now-banner";
+    }
+  }
+  if(!window._focusClockTimer){
+    window._focusClockTimer = setInterval(function(){
+      if(!focusTripId) return;
+      var t = trips.find(function(x){ return x.id === focusTripId; });
+      if(t) updateFocusTelemetry(t);
+    }, 1000);
+  }
+  async function hydrateFocusTrip(t){
+    if(!t) return;
+    updateFocusTelemetry(t);
+    var sel = document.getElementById("focusTripSelect");
+    if(sel){
+      sel.onchange = function(){ if(sel.value && sel.value !== t.id) enterFocusTrip(sel.value); };
+    }
+    document.querySelectorAll("#focusTlWrap .focus-vid-card[data-ytid]").forEach(function(card){
+      var btn = card.querySelector(".focus-vid-play");
+      if(!btn) return;
+      btn.onclick = function(ev){
+        ev.stopPropagation();
+        var yid = card.getAttribute("data-ytid");
+        if(yid) card.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yid) + '?autoplay=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+      };
+    });
+    var dayTabs = document.getElementById("focusDayTabs");
+    if(dayTabs){
+      dayTabs.onclick = function(e){
+        var b = e.target.closest("[data-focusday]");
+        if(!b) return;
+        focusDayFilter = b.getAttribute("data-focusday") || "all";
+        dayTabs.querySelectorAll(".focus-day-tab").forEach(function(x){ x.classList.toggle("active", x === b); });
+        document.querySelectorAll("#focusTlWrap .focus-day-sec").forEach(function(sec){
+          sec.style.display = (focusDayFilter === "all" || sec.getAttribute("data-day") === focusDayFilter) ? "" : "none";
+        });
+      };
+    }
+    var modeSeg = document.getElementById("focusModeSeg");
+    var tlWrap = document.getElementById("focusTlWrap");
+    if(modeSeg && tlWrap){
+      modeSeg.onclick = function(e){
+        var b = e.target.closest("[data-apptlmode]");
+        if(!b) return;
+        appTlMode = b.getAttribute("data-apptlmode") || "alt";
+        tlWrap.classList.toggle("vert", appTlMode === "vert");
+        modeSeg.querySelectorAll("button").forEach(function(x){ x.classList.toggle("active", x === b); });
+        try{ localStorage.setItem("app:tlmode", appTlMode); }catch(err){}
+      };
+    }
+    var wxNowEl = document.getElementById("focusLiveWxNow");
+    var wxDaysEl = document.getElementById("focusLiveWxDays");
+    var g = await geoPlace(t.to, t);
+    if(!g){
+      if(wxNowEl) wxNowEl.textContent = isZH() ? "尚無座標資訊" : "Location unavailable";
+      return;
+    }
+    var ci = CINFO[g.cc] || {};
+    var curCode = (t.currency || ci.cur || "").toUpperCase();
+    if(curCode && curCode !== "TWD"){
+      fxTwdRates().then(function(rates){
+        if(!rates || !rates[curCode] || focusTripId !== t.id) return;
+        var twdToCur = rates[curCode], curToTwd = 1 / twdToCur;
+        var card = document.getElementById("focusFxCard"), txt = document.getElementById("focusFxRateTxt");
+        var fInp = document.getElementById("focusFxForInp"), tInp = document.getElementById("focusFxTwdInp"), lbl = document.getElementById("focusFxCurLbl");
+        if(!card || !txt || !fInp || !tInp || !lbl) return;
+        lbl.textContent = curCode;
+        var perUnit = curToTwd >= 1 ? curToTwd.toFixed(2) : curToTwd.toFixed(3);
+        txt.textContent = (isZH() ? "即時匯率：1 " : "Rate: 1 ") + curCode + " ≈ NT$" + perUnit + "（NT$100 ≈ " + Math.round(100 * twdToCur) + " " + curCode + "）";
+        var defAmt = twdToCur >= 10 ? 1000 : 100;
+        fInp.value = defAmt;
+        tInp.value = Math.round(defAmt * curToTwd);
+        fInp.oninput = function(){ var v = parseFloat(fInp.value); tInp.value = isNaN(v) ? "" : Math.round(v * curToTwd * 10) / 10; };
+        tInp.oninput = function(){ var v = parseFloat(tInp.value); fInp.value = isNaN(v) ? "" : Math.round(v * twdToCur * 10) / 10; };
+        card.classList.add("show");
+      }).catch(function(){});
+    }
+    var w = await weatherFor(g.lat, g.lon, t.start, t.end);
+    if(!w || focusTripId !== t.id){
+      if(wxNowEl && focusTripId === t.id) wxNowEl.textContent = isZH() ? "暫無預報資料" : "Forecast unavailable";
+      return;
+    }
+    hydrateTripWx(t.id, w);
+    if(wxNowEl){
+      wxNowEl.textContent = w.current
+        ? ((isZH() ? "當地現況 " : "Now ") + wIcon(w.current.code) + " " + fmtTemp(w.current.temp) + tempUnit())
+        : (wIcon(w.code) + " " + fmtTemp(w.lo) + "–" + fmtTemp(w.hi) + tempUnit() + (w.typical ? (isZH() ? " · 常態" : " · typical") : ""));
+    }
+    if(wxDaysEl && w.dailyMap){
+      var dKeys = Object.keys(w.dailyMap).sort();
+      var showKeys = dKeys;
+      if(t.start && t.end){
+        var inRange = dKeys.filter(function(dk){ return dk >= t.start.slice(0, 10) && dk <= t.end.slice(0, 10); });
+        if(inRange.length) showKeys = inRange;
+      }
+      var maxRain = 0;
+      var chips = showKeys.slice(0, 4).map(function(dk){
+        var dw = w.dailyMap[dk];
+        if(dw.rain != null && dw.rain > maxRain) maxRain = dw.rain;
+        var p = dk.split("-");
+        var dTxt = isZH() ? (Number(p[1]) + "/" + Number(p[2])) : dk.slice(5);
+        return "<span>" + dTxt + " " + wIcon(dw.code) + " " + fmtTemp(dw.lo) + "–" + fmtTemp(dw.hi) + tempUnit() + (dw.rain != null ? " 💧" + dw.rain + "%" : "") + "</span>";
+      }).join("");
+      var alertHtml = maxRain >= 50 ? ('<div class="focus-wx-warn">☔ ' + (isZH() ? "部分時段降雨機率偏高，建議備妥雨具或啟用備案" : "High rain chance ahead — consider rain gear or backup") + '</div>') : "";
+      wxDaysEl.innerHTML = chips + alertHtml;
+      document.querySelectorAll("[data-ftabwx]").forEach(function(el){
+        var dw = w.dailyMap[el.getAttribute("data-ftabwx")];
+        if(dw) el.textContent = wIcon(dw.code) + " " + fmtTemp(dw.lo) + "–" + fmtTemp(dw.hi) + "°";
+      });
+    }
+  }
+  function renderFocusTripView(t){
+    var segs = (t.segments || []).slice().sort(segCmp);
+    var undecided = isUndecided(t);
+    var totalDays = tripDays(t);
+    var tz = t.timezone || IATA_TZ[(t.to || "").toUpperCase()] || getHomeTz();
+    var homeTzVal = t.homeTimezone || getHomeTz();
+    var sameTz = (tz === homeTzVal);
+    var gpxSegs = segs.filter(function(s){ return s.gpx && s.gpx.distanceKm; });
+    var gpxBadge = "";
+    if(gpxSegs.length){
+      var sumKm = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.distanceKm) || 0); }, 0);
+      var sumGain = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.gainM) || 0); }, 0);
+      gpxBadge = '<span class="focus-gpx-chip">🥾 ' + sumKm.toFixed(1) + ' km · +' + Math.round(sumGain) + 'm</span>';
+    }
+    var dateLabel = undecided
+      ? ((isZH() ? "時間未定 · " : "Undecided · ") + totalDays + (isZH() ? " 天" : " days"))
+      : (fmtFocusDateShort(t.start) + " – " + fmtFocusDateShort(t.end) + " (" + totalDays + (isZH() ? " 天" : " days") + ")");
+
+    var dayGroups = [], dayMap = {};
+    if(undecided){
+      for(var d = 1; d <= totalDays; d++){
+        var dkD = "D" + d;
+        var grpD = { key: dkD, dayNum: d, items: [] };
+        dayMap[dkD] = grpD;
+        dayGroups.push(grpD);
+      }
+      segs.forEach(function(s, idx){
+        var k = "D" + Math.max(1, Math.min(totalDays, parseInt(s.day, 10) || 1));
+        if(!dayMap[k]){ dayMap[k] = { key: k, dayNum: parseInt(s.day, 10) || 1, items: [] }; dayGroups.push(dayMap[k]); }
+        dayMap[k].items.push({ s: s, idx: idx });
+      });
+    } else {
+      segs.forEach(function(s, idx){
+        var dk = s.start ? String(s.start).slice(0, 10) : (t.start ? String(t.start).slice(0, 10) : "unscheduled");
+        if(!dayMap[dk]){
+          var gObj = { key: dk, items: [] };
+          dayMap[dk] = gObj;
+          dayGroups.push(gObj);
+        }
+        dayMap[dk].items.push({ s: s, idx: idx });
+      });
+    }
+    if(focusDayFilter !== "all" && !dayMap[focusDayFilter]) focusDayFilter = "all";
+
+    var allTripsSorted = trips.slice().sort(byStart);
+    var switcherOpts = allTripsSorted.map(function(x){
+      var dtStr = isUndecided(x) ? (isZH() ? "未定" : "TBD") : (x.start ? x.start.slice(5) : "");
+      return '<option value="' + esc(x.id) + '"' + (x.id === t.id ? ' selected' : '') + '>' + esc((x.label || codeify(x.to) || "Trip") + (dtStr ? " · " + dtStr : "")) + '</option>';
+    }).join("");
+
+    var moreMenu = '<div class="card-more-wrap">'+
+      '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多":"More")+'" style="padding:8px 12px">⋯</button>'+
+      '<div class="card-menu" id="cmenu_'+t.id+'">'+
+        '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',15)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
+        '<button type="button" data-addlog="'+t.id+'">'+lucideIcon('mic',15)+' <span>'+(isZH()?"隨行紀錄 / 避坑":"Field Log / Avoid")+'</span></button>'+
+        '<button type="button" data-upfile="'+t.id+'">'+lucideIcon('paperclip',15)+' <span>'+(isZH()?"上傳票券 / 影片":"Upload Ticket / Media")+'</span></button>'+
+        '<button type="button" data-addlink="'+t.id+'">'+lucideIcon('link',15)+' <span>'+(isZH()?"新增攻略連結":"Add Link")+'</span></button>'+
+        '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
+        (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
+        '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
+        '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',15)+' <span>'+(isZH()?"分享":"Share")+'</span></button>'+
+        '<div class="cm-sep"></div>'+
+        '<button type="button" class="del" data-del="'+t.id+'">'+lucideIcon('trash-2',15)+' <span>'+(isZH()?"刪除":"Delete")+'</span></button>'+
+      '</div>'+
+    '</div>';
+
+    var dayTabsHtml = dayGroups.length > 1
+      ? ('<div class="focus-day-tabs" id="focusDayTabs"><button type="button" class="focus-day-tab' + (focusDayFilter === "all" ? ' active' : '') + '" data-focusday="all">' + (isZH() ? "全部" : "All") + ' (' + segs.length + ')</button>'
+        + dayGroups.map(function(grp, gi){
+            var lbl = undecided ? ("Day " + grp.key.replace(/^D/, "")) : (/^\d{4}-\d{2}-\d{2}$/.test(grp.key) ? ("D" + (gi + 1) + " · " + fmtFocusDateShort(grp.key)) : (isZH() ? "其他" : "Other"));
+            var dWx = /^\d{4}-\d{2}-\d{2}$/.test(grp.key) ? (' <span data-ftabwx="' + esc(grp.key) + '"></span>') : '';
+            return '<button type="button" class="focus-day-tab' + (focusDayFilter === grp.key ? ' active' : '') + '" data-focusday="' + esc(grp.key) + '">' + esc(lbl) + dWx + '</button>';
+          }).join("")
+        + '</div>')
+      : '<div class="focus-day-tabs"></div>';
+
+    var timelineBody = dayGroups.map(function(grp, gi){
+      var dayTitle = "", dayDateIso = "";
+      if(undecided){
+        var dn = grp.key.replace(/^D/, "");
+        dayTitle = isZH() ? ("Day " + dn + " · 第 " + dn + " 天") : ("Day " + dn);
+      } else if(/^\d{4}-\d{2}-\d{2}$/.test(grp.key)){
+        dayDateIso = grp.key;
+        var dayNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start))
+          ? (Math.round((new Date(grp.key + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
+          : (gi + 1);
+        dayTitle = "Day " + Math.max(1, dayNum) + " · " + fmtFocusDateShort(grp.key) + " (" + fmtFocusWeekday(grp.key) + ")";
+      } else {
+        dayTitle = isZH() ? "未排定時間" : "Unscheduled";
+      }
+      var cardsHtml = grp.items.length ? grp.items.map(function(entry){
+        var s = entry.s, idx = entry.idx, cc = cat(s.type);
+        var when = fmtSegWhen(s, t);
+        var rawAddr = String(s.address || "");
+        var urlM = rawAddr.match(/https?:\/\/\S+/);
+        var addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
+        var pt = (s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
+        var mapsUrl = s.mapsUrl || (urlM ? urlM[0] : (addrText ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addrText)) : (pt ? ("https://www.google.com/maps/search/?api=1&query=" + pt[0] + "," + pt[1]) : "")));
+        var wxChip = s.start ? '<span data-wx-trip="' + t.id + '" data-wx-at="' + esc(s.start) + '"></span>' : '';
+        var dualWhen = "";
+        if(!sameTz && s.start && s.start.length > 10){
+          var ep = wallToEpoch(s.start, tz);
+          if(!isNaN(ep)){
+            try{
+              var ht = new Intl.DateTimeFormat(isZH() ? "zh-TW" : "en-US", { timeZone: homeTzVal, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ep));
+              dualWhen = '<div class="focus-opp-dual">🏠 ' + (isZH() ? "家鄉 " : "Home ") + ht + '</div>';
+            }catch(e){}
+          }
+        }
+        var gpxBar = "";
+        if(s.gpx && s.gpx.distanceKm){
+          var g = s.gpx;
+          var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+          gpxBar = '<div class="gpx-mini-bar">'+
+            '<span class="gpx-pill">'+lucideIcon('route',12)+' '+Number(g.distanceKm).toFixed(1)+' km</span>'+
+            '<span class="gpx-pill">'+lucideIcon('trending-up',12)+' +'+Math.round(g.gainM||0)+'m / -'+Math.round(g.lossM||0)+'m</span>'+
+            (g.maxEleM!=null?'<span class="gpx-pill">'+lucideIcon('mountain',12)+' '+Math.round(g.maxEleM)+'m</span>':'')+
+            (durSec?'<span class="gpx-pill">'+lucideIcon('timer',12)+' '+(g.hasTimestamps?'':'~')+fmtGpxDur(durSec)+'</span>':'')+
+          '</div>';
+        }
+        var videoHtml = "";
+        if(s.videoUrl){
+          var ytM = String(s.videoUrl).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+          if(ytM){
+            videoHtml = '<div class="focus-vid-card" data-ytid="' + esc(ytM[1]) + '">'+
+              '<img src="https://i.ytimg.com/vi/' + esc(ytM[1]) + '/hqdefault.jpg" alt="Route Video" loading="lazy">'+
+              '<button type="button" class="focus-vid-play">▶ ' + (isZH() ? "觀看實景 / 路線影片" : "Play Route Video") + '</button>'+
+            '</div>';
+          } else {
+            videoHtml = '<div class="seg-meta-pills"><a class="seg-mpill" href="' + esc(s.videoUrl) + '" target="_blank" rel="noopener" style="text-decoration:none">' + lucideIcon('video', 12) + ' ' + (isZH() ? "觀看路線影片 ↗" : "Watch Video ↗") + '</a></div>';
+          }
+        }
+        var segAtts = Array.isArray(s.attachments) ? s.attachments : [];
+        var segAttHtml = segAtts.length ? ('<div class="hub-row" style="margin-top:8px">' + segAtts.map(function(a){
+          var isTkt = a.kind === "ticket" || a.kind === "pass";
+          var ico = isTkt ? "ticket" : ((a.mime && a.mime.indexOf("video/") === 0) || a.kind === "video" ? "film" : ((a.mime && a.mime.indexOf("audio/") === 0) || a.kind === "audio" ? "mic" : "paperclip"));
+          return '<span class="att-chip" data-prevfile="' + t.id + '|' + esc(a.id) + '">' + lucideIcon(ico, 13) + '<span class="nm">' + esc(a.name) + '</span></span>';
+        }).join("") + '</div>') : "";
+
+        var menuItems = (s.menu && Array.isArray(s.menu.items)) ? s.menu.items : [];
+        var preItems = menuItems.filter(function(it){ return (it.qty || 0) > 0; });
+        var menuPill = "";
+        if(preItems.length){
+          var mCur = s.menu.currency ? (s.menu.currency + " ") : "";
+          var estSum = preItems.reduce(function(acc, it){ return acc + (Number(it.price) || 0) * (it.qty || 0); }, 0);
+          menuPill = '<div class="seg-meta-pills"><span class="seg-mpill menu">' + lucideIcon('utensils', 12) + ' ' + (isZH() ? ('已預選 ' + preItems.length + ' 道' + (estSum > 0 ? ' · ' + mCur + estSum : '')) : (preItems.length + ' pre-ordered' + (estSum > 0 ? ' · ' + mCur + estSum : ''))) + '</span></div>';
+        } else if(menuItems.length){
+          menuPill = '<div class="seg-meta-pills"><span class="seg-mpill menu">' + lucideIcon('utensils', 12) + ' ' + (isZH() ? ('菜單 ' + menuItems.length + ' 道') : (menuItems.length + ' dishes')) + '</span></div>';
+        }
+        var fbHtml = (s.fallback && s.fallback.name)
+          ? '<div class="focus-fb-box"><span style="font-weight:700;color:var(--amber)">🛡️ ' + (isZH() ? "備案" : "Backup") + '</span> <b>' + esc(s.fallback.name) + '</b>' + (s.fallback.address ? ' · ' + esc(s.fallback.address) : '') + '</div>'
+          : '';
+        var segLogs = (Array.isArray(t.logs) ? t.logs : []).filter(function(lg){ return lg && lg.sid === s.sid; });
+        var segLogsHtml = segLogs.map(function(lg){
+          var tLbl = lg.tag === "avoid" ? (isZH() ? "⚠️ 避坑提醒" : "⚠️ Avoid") : (lg.tag === "highlight" ? (isZH() ? "⭐ 亮點" : "⭐ Highlight") : (isZH() ? "💡 隨行心得" : "💡 Tip"));
+          return '<div class="focus-log-box ' + esc(lg.tag || "tip") + '"><div style="font-weight:700;margin-bottom:2px">' + tLbl + '</div>' + (lg.text ? '<div>' + esc(lg.text) + '</div>' : '') + '</div>';
+        }).join("");
+
+        var sideCls = idx % 2 === 0 ? "side-r" : "side-l";
+        return '<div class="focus-tl-item ' + sideCls + '" data-start="' + esc(s.start || "") + '" data-end="' + esc(s.end || "") + '" style="--nc:' + cc.c + '">'
+          + '<div class="focus-tl-opp">'
+          + (when ? '<div class="focus-opp-when">' + esc(when) + '</div>' : '')
+          + dualWhen
+          + '<div class="focus-opp-meta">' + wxChip + '<span class="itin-rt-pill" data-frt></span></div>'
+          + '</div>'
+          + '<div class="focus-tl-axis"><span class="focus-tl-top"></span><span class="focus-tl-dot">' + segTypeIcon(s.type, 15) + '</span><span class="focus-tl-bot"></span></div>'
+          + '<div class="focus-tl-card" data-plan="' + t.id + '|' + s.sid + '">'
+          + '<div class="focus-card-head">'
+          + '<div class="focus-card-head-l">' + segTypeBadge(s.type) + (s.rating ? '<span class="rating-badge">' + lucideIcon('star', 12) + ' ' + s.rating + '</span>' : '') + '</div>'
+          + '<div class="focus-card-acts"><button type="button" class="focus-ico-btn" data-editseg="' + t.id + '|' + s.sid + '" title="' + (isZH() ? "編輯" : "Edit") + '">' + lucideIcon('pencil', 13) + '</button><button type="button" class="focus-ico-btn del" data-delseg="' + t.id + '|' + s.sid + '" title="' + (isZH() ? "刪除" : "Delete") + '">&times;</button></div>'
+          + '</div>'
+          + '<div class="focus-mob-meta">' + (when ? '<span>' + esc(when) + '</span>' : '') + '<span class="itin-rt-pill" data-frt-m></span>' + wxChip + '</div>'
+          + '<div class="focus-rt-prog" data-frt-prog></div>'
+          + '<div class="focus-card-ttl">' + esc(s.name || (isZH() ? "規劃項目" : "Plan")) + '</div>'
+          + (s.note ? '<div class="focus-card-note">' + esc(s.note) + '</div>' : '')
+          + (addrText || mapsUrl ? '<div class="focus-card-addr">' + (addrText ? '<span>📍 ' + esc(addrText) + '</span>' : '') + (mapsUrl ? '<a class="focus-map-link" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener">' + (isZH() ? "導航 ↗" : "Maps ↗") + '</a>' : '') + '</div>' : '')
+          + fbHtml + gpxBar + videoHtml + menuPill + segAttHtml + segLogsHtml
+          + '</div></div>';
+      }).join("") : '<div class="day-empty" style="text-align:center">' + (isZH() ? "這一天尚未安排細項" : "No plans yet for this day") + '</div>';
+
+      return '<section class="focus-day-sec" data-day="' + esc(grp.key) + '"' + (focusDayFilter !== "all" && focusDayFilter !== grp.key ? ' style="display:none"' : '') + '>'
+        + '<div class="focus-ms-row">'
+        + '<div class="focus-ms-pill"><span>' + esc(dayTitle) + '</span>'
+        + (dayDateIso ? '<span class="focus-ms-wx" data-daywx-trip="' + t.id + '" data-daywx-date="' + esc(dayDateIso) + '"></span>' : '')
+        + '</div>'
+        + (undecided ? '<button type="button" class="day-add-btn" data-addsegday="' + t.id + '|' + grp.dayNum + '">' + (isZH() ? "+ 新增第 " + grp.dayNum + " 天" : "+ Add Day " + grp.dayNum) + '</button>' : '')
+        + '</div>'
+        + cardsHtml
+        + '</section>';
+    }).join("");
+
+    var logsList = Array.isArray(t.logs) ? t.logs : [];
+    var tagMap = { avoid: isZH() ? "⚠️ 避坑提醒" : "⚠️ Avoid", tip: isZH() ? "💡 隨行心得" : "💡 Tip", highlight: isZH() ? "⭐ 推薦亮點" : "⭐ Highlight" };
+    var focusLogsCard = '<div class="focus-sec-card"><div class="focus-sec-head"><h3>📝 ' + (isZH() ? "隨行紀錄與避坑提醒" : "Field Logs & Reflections") + (logsList.length ? " (" + logsList.length + ")" : "") + '</h3><button type="button" class="mini" data-addlog="' + t.id + '">' + lucideIcon('mic', 14) + ' ' + (isZH() ? "+ 紀錄心得 / 錄音" : "+ Add Log") + '</button></div>'
+      + (logsList.length ? logsList.map(function(lg){
+          var mediaChips = (lg.media || []).map(function(m){
+            var ico = (m.mime && m.mime.indexOf("audio/") === 0) ? "mic" : ((m.mime && m.mime.indexOf("video/") === 0) ? "film" : "paperclip");
+            return '<span class="att-chip" data-prevfile="' + t.id + '|' + esc(m.id) + '">' + lucideIcon(ico, 13) + '<span class="nm">' + esc(m.name) + '</span></span>';
+          }).join("");
+          var segObj = lg.sid ? (t.segments || []).find(function(x){ return x.sid === lg.sid; }) : null;
+          return '<div class="focus-log-box ' + esc(lg.tag || "tip") + '" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">'
+            + '<div style="min-width:0;flex:1"><div style="font-weight:700;margin-bottom:2px">' + (tagMap[lg.tag] || tagMap.tip) + (segObj ? ' · <span style="font-weight:500;color:var(--muted)">' + esc(segObj.name) + '</span>' : '') + '</div>'
+            + (lg.text ? '<div style="overflow-wrap:anywhere">' + esc(lg.text) + '</div>' : '')
+            + (mediaChips ? '<div class="hub-row" style="margin-top:6px">' + mediaChips + '</div>' : '')
+            + '</div><button type="button" class="focus-ico-btn del" data-dellog="' + t.id + '|' + esc(lg.id) + '" title="' + (isZH() ? "刪除" : "Delete") + '">&times;</button></div>';
+        }).join("") : '<div style="font-size:14.5px;color:var(--muted)">' + (isZH() ? "邊走邊記：文字、錄音或實拍避坑提醒都會整理在這裡。" : "Capture voice notes, videos, or pitfall tips while travelling.") + '</div>')
+      + '</div>';
+
+    var tripAtts = Array.isArray(t.attachments) ? t.attachments : [];
+    var tripLinks = Array.isArray(t.links) ? t.links : [];
+    var focusVaultCard = '<div class="focus-sec-card"><div class="focus-sec-head"><h3>📂 ' + (isZH() ? "門票憑證、檔案與參考連結" : "Tickets, Files & Links") + '</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="mini" data-upfile="' + t.id + '">' + lucideIcon('paperclip', 14) + ' ' + (isZH() ? "+ 檔案 / 票券" : "+ File / Ticket") + '</button><button type="button" class="mini" data-addlink="' + t.id + '">' + lucideIcon('link', 14) + ' ' + (isZH() ? "+ 連結" : "+ Link") + '</button></div></div>'
+      + ((tripAtts.length || tripLinks.length) ? '<div class="hub-body">'
+          + tripAtts.map(function(a){
+              var ico = (a.kind === "ticket" || a.kind === "pass") ? "ticket" : ((a.mime && a.mime.indexOf("video/") === 0) ? "film" : ((a.mime && a.mime.indexOf("audio/") === 0) ? "mic" : "file-text"));
+              return '<span class="att-chip" data-prevfile="' + t.id + '|' + esc(a.id) + '">' + lucideIcon(ico, 14) + '<span class="nm">' + esc(a.name) + '</span><button type="button" class="rm" data-delfile="' + t.id + '|' + esc(a.id) + '">&times;</button></span>';
+            }).join("")
+          + tripLinks.map(function(l){
+              return '<span class="lnk-chip"><a href="' + esc(l.url) + '" target="_blank" rel="noopener" class="nm" style="color:inherit;text-decoration:none">' + lucideIcon('link', 13) + ' ' + esc(l.title || l.url) + '</a>' + (l.recommendedBy ? '<span class="by">' + esc(l.recommendedBy) + '</span>' : '') + '<button type="button" class="rm" data-dellink="' + t.id + '|' + esc(l.id) + '" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px">&times;</button></span>';
+            }).join("")
+          + '</div>' : '<div style="font-size:14.5px;color:var(--muted)">' + (isZH() ? "尚無旅程附件或攻略連結。" : "No trip files or links attached yet.") + '</div>')
+      + '</div>';
+
+    return '<div class="focus-nav">'
+      + '<div class="focus-nav-l">'
+      + '<button type="button" class="focus-back" data-focusback="1">' + (isZH() ? "← 所有旅程" : "← All trips") + '</button>'
+      + (trips.length > 1 ? '<select id="focusTripSelect" class="focus-trip-sel" aria-label="Switch trip">' + switcherOpts + '</select>' : '')
+      + '</div>'
+      + '<div class="focus-nav-r">'
+      + '<button type="button" class="mini primary" data-addseg="' + t.id + '">' + (isZH() ? "+ 新增細項" : "+ Add plan") + '</button>'
+      + '<button type="button" class="mini" data-magic="' + t.id + '">' + (isZH() ? "+ 匯入" : "+ Import") + '</button>'
+      + '<button type="button" class="mini" data-sharetrip="' + t.id + '">' + lucideIcon('share-2', 14) + ' ' + (isZH() ? "分享" : "Share") + '</button>'
+      + '<button type="button" class="mini" data-edit="' + t.id + '">' + (isZH() ? "編輯" : "Edit") + '</button>'
+      + moreMenu
+      + '</div></div>'
+      + '<section class="focus-hero">'
+      + '<div class="focus-hero-top"><div class="focus-top-pills">'
+      + '<span class="focus-route-chip">' + esc((t.from ? codeify(t.from) + " → " : "") + (t.to || (isZH() ? "目的地" : "Destination"))) + '</span>'
+      + (t.versionTag ? '<span class="focus-ver-chip">' + esc(t.versionTag) + '</span>' : '')
+      + gpxBadge
+      + '</div><span class="focus-phase" id="focusRtPhase">' + (isZH() ? "⏳ 讀取狀態…" : "⏳ Loading…") + '</span></div>'
+      + '<div class="focus-hero-main"><div>'
+      + '<h1>' + esc(t.label || codeify(t.to) || (isZH() ? "未命名旅程" : "Untitled Trip")) + '</h1>'
+      + '<p class="focus-hero-sub">' + esc(dateLabel) + (tz ? " · " + esc(tz) : "") + '</p>'
+      + '</div></div>'
+      + '<div class="focus-tele">'
+      + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🕒 ' + (isZH() ? "目的地真實時間" : "Local Time") + '</span><span>' + esc(tz) + '</span></div><div class="focus-tele-v" id="focusLiveClock">--:--:--</div><div class="focus-tele-sub" id="focusDualClockSub"></div><div class="focus-tele-sub" id="focusLiveNext">' + (isZH() ? "讀取行程時間軸…" : "Calculating…") + '</div></div>'
+      + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🌤️ ' + (isZH() ? "即時氣象與預報" : "Weather & Forecast") + '</span><span>' + esc(t.to || "") + '</span></div><div class="focus-tele-v" id="focusLiveWxNow">' + (isZH() ? "偵測天氣中…" : "Loading weather…") + '</div><div class="focus-tele-sub" id="focusLiveWxDays"></div></div>'
+      + '</div>'
+      + '<div class="focus-fx-card" id="focusFxCard"><div style="font-size:14.5px;color:#F4EFE4">💱 <strong id="focusFxRateTxt"></strong></div><div class="focus-fx-conv"><input type="number" id="focusFxForInp" class="focus-fx-inp" value="1000" min="0" step="any"><span id="focusFxCurLbl" style="font-size:14px">JPY</span><span>⇄</span><input type="number" id="focusFxTwdInp" class="focus-fx-inp" value="" min="0" step="any"><span style="font-size:14px">TWD</span></div></div>'
+      + '</section>'
+      + (t.notes ? '<div class="focus-notes-wrap">' + renderTripNotes(t) + '</div>' : '')
+      + '<div class="focus-tl-bar">' + dayTabsHtml
+      + '<div class="focus-tl-r"><div class="focus-mode-seg" id="focusModeSeg"><button type="button" class="' + (appTlMode === "alt" ? 'active' : '') + '" data-apptlmode="alt">' + (isZH() ? "交錯時間軸" : "Alternating") + '</button><button type="button" class="' + (appTlMode === "vert" ? 'active' : '') + '" data-apptlmode="vert">' + (isZH() ? "垂直單側軸" : "Vertical") + '</button></div></div>'
+      + '</div>'
+      + '<div class="focus-now-banner" id="focusNowBanner"><span class="focus-pulse-dot"></span><span id="focusNowBannerTxt"></span></div>'
+      + '<div class="focus-tl-wrap' + (appTlMode === "vert" ? " vert" : "") + '" id="focusTlWrap">' + (timelineBody || emptyState(isZH() ? "尚無行程細項" : "No plans yet", isZH() ? "新增第一個航班、飯店或景點開始規劃。" : "Add your first stop.")) + '</div>'
+      + focusLogsCard + focusVaultCard;
+  }
+
   function render(){
     updateStaticTexts();
+    var heroEl = document.getElementById("hero");
+    var statsEl = document.getElementById("stats");
+    var tabsEl = document.querySelector(".tabs");
+    var listHeadEl = document.querySelector(".listhead");
+    var list = document.getElementById("list");
+    var searchWrap = document.getElementById("tripSearchWrap");
+
+    var focusTrip = focusTripId ? trips.find(function(x){ return x.id === focusTripId; }) : null;
+    if(focusTripId && !focusTrip){
+      focusTripId = null;
+      activeRouteTripId = null;
+    }
+    if(focusTrip){
+      if(heroEl) heroEl.style.display = "none";
+      if(statsEl) statsEl.style.display = "none";
+      if(tabsEl) tabsEl.style.display = "none";
+      if(listHeadEl) listHeadEl.style.display = "none";
+      renderStats();
+      list.innerHTML = renderFocusTripView(focusTrip);
+      hydrateFocusTrip(focusTrip);
+      return;
+    }
+
+    if(heroEl) heroEl.style.display = "";
+    if(statsEl) statsEl.style.display = "";
+    if(tabsEl) tabsEl.style.display = "";
+    if(listHeadEl) listHeadEl.style.display = "";
+
     renderHero();
     renderStats();
     document.getElementById("listTitle").textContent=tab==="upcoming"?(isZH()?"即將啟程":"Upcoming"):tab==="drafts"?(isZH()?"時間未定 · 行程版本":"Undecided · Draft Versions"):tab==="past"?(isZH()?"歷史回憶":"Past"):tab==="map"?(isZH()?"足跡地圖":"Been there"):tab==="timeline"?(isZH()?"我的行程方向":"Where I’m headed"):(isZH()?"行事曆總覽":"Calendar");
     document.getElementById("addBtn").style.display=(tab==="calendar"||tab==="map"||tab==="timeline")?"none":"";
     document.getElementById("addBtn").innerHTML=lucideIcon('plus', 16)+' <span>'+(tab==="drafts"?(isZH()?"新增未定日期版本":"New draft version"):(isZH()?"新增旅程":"Add trip"))+'</span>';
-    var list=document.getElementById("list");
-    if(tab==="map"){renderMap();return;}
-    if(tab==="timeline"){renderTimeline();return;}
-    if(tab==="calendar"){renderCalendar();hydratePhotos();return;}
+    var isListTab = (tab === "upcoming" || tab === "drafts" || tab === "past");
+    if(tab==="map"){ if(searchWrap) searchWrap.classList.remove("show"); renderMap();return; }
+    if(tab==="timeline"){ if(searchWrap) searchWrap.classList.remove("show"); renderTimeline();return; }
+    if(tab==="calendar"){ if(searchWrap) searchWrap.classList.remove("show"); renderCalendar();hydratePhotos();return; }
     var up=trips.filter(isUpcoming).sort(byStart);
     var drafts=trips.filter(isUndecided).slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);});
     var past=trips.filter(isPastTrip).sort(function(a,b){return (a.start||"")>(b.start||"")?-1:1;});
-    if(tab==="upcoming")list.innerHTML=up.length?up.map(tripCard).join(""):emptyState(isZH()?"暫無即將啟程的旅程":"Nothing on the horizon",isZH()?"新增下一趟旅程，或先建立「時間未定」的兩天/三天行程版本。":"Add your next trip to start the countdown, or create an undated draft version.");
-    else if(tab==="drafts")list.innerHTML=drafts.length?drafts.map(tripCard).join(""):emptyState(isZH()?"尚無時間未定的行程草稿":"No undecided drafts yet",isZH()?"還沒決定出發日期？先建立 2 天或 3 天行程版本，決定日期後再一鍵排入行事曆。":"Not sure when to go yet? Build a 2-day or 3-day itinerary version first, then lock in your departure date anytime.");
-    else list.innerHTML=past.length?past.map(tripCard).join(""):emptyState(isZH()?"尚無歷史旅程紀錄":"No memories yet",isZH()?"當一趟旅程結束，就會自動收錄至此，保留照片、記錄與實際飛行軌跡。":"When a trip wraps, it slides here with its photos, receipts and the route you actually flew.");
+    var rawList = tab==="upcoming" ? up : (tab==="drafts" ? drafts : past);
+    if(searchWrap) searchWrap.classList.toggle("show", Boolean(isListTab && (rawList.length >= 2 || tripQuery)));
+    var clrBtn = document.getElementById("tripSearchClr");
+    if(clrBtn) clrBtn.classList.toggle("show", Boolean(tripQuery));
+    var filtered = tripQuery ? rawList.filter(function(t){ return matchesTripSearch(t, tripQuery); }) : rawList;
+    if(tripQuery && rawList.length){
+      document.getElementById("listTitle").textContent += " (" + filtered.length + "/" + rawList.length + ")";
+    }
+    if(filtered.length){
+      list.innerHTML = filtered.map(tripCard).join("");
+    } else if(tripQuery && rawList.length){
+      list.innerHTML = '<div class="empty-state"><div class="h">' + (isZH() ? "找不到符合的旅程" : "No matching trips") + '</div><p>' + esc(tripQuery) + '</p><button class="add" onclick="document.getElementById(\'tripSearchClr\').click()">' + (isZH() ? "清除搜尋" : "Clear search") + '</button></div>';
+    } else if(tab==="upcoming") list.innerHTML = emptyState(isZH()?"暫無即將啟程的旅程":"Nothing on the horizon",isZH()?"新增下一趟旅程，或先建立「時間未定」的兩天/三天行程版本。":"Add your next trip to start the countdown, or create an undated draft version.");
+    else if(tab==="drafts") list.innerHTML = emptyState(isZH()?"尚無時間未定的行程草稿":"No undecided drafts yet",isZH()?"還沒決定出發日期？先建立 2 天或 3 天行程版本，決定日期後再一鍵排入行事曆。":"Not sure when to go yet? Build a 2-day or 3-day itinerary version first, then lock in your departure date anytime.");
+    else list.innerHTML = emptyState(isZH()?"尚無歷史旅程紀錄":"No memories yet",isZH()?"當一趟旅程結束，就會自動收錄至此，保留照片、記錄與實際飛行軌跡。":"When a trip wraps, it slides here with its photos, receipts and the route you actually flew.");
     hydratePhotos();hydrateDest();
   }
   /* Timeline tab - overview strip + MUI Alternating & ReUI Milestone real-time timeline */
@@ -3128,13 +3830,14 @@
         if(target){
           tab = isUndecided(target) ? "drafts" : (isPastTrip(target) ? "past" : "upcoming");
           setActiveTab();
+          focusTripId = target.id;
+          focusDayFilter = "all";
           openSet[target.id] = true;
           activeRouteTripId = target.id;
           activeRouteSid = r.sid || null;
           render();
           if(scrollToTarget){
-            var card = document.querySelector('.trip[data-id="'+target.id+'"]');
-            if(card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+            try{ window.scrollTo({ top: 0, behavior: "smooth" }); }catch(e){ window.scrollTo(0, 0); }
           }
           if(r.sid){
             openPlan(target.id, r.sid);
@@ -3144,6 +3847,7 @@
           return;
         }
       }
+      focusTripId = null;
       activeRouteTripId = null;
       activeRouteSid = null;
       if(r.modal === "settings"){
@@ -3177,9 +3881,11 @@
     scrim.classList.remove("show");
     if(activeRouteSid){
       activeRouteSid = null;
-      pushAppRoute(activeRouteTripId && openSet[activeRouteTripId] ? ("/app/trip/" + encodeURIComponent(activeRouteTripId)) : routeBasePath());
+      var keepId = focusTripId || activeRouteTripId;
+      pushAppRoute((keepId && (focusTripId || openSet[keepId])) ? ("/app/trip/" + encodeURIComponent(keepId)) : routeBasePath());
     } else if(location.pathname === "/app/settings"){
-      pushAppRoute(activeRouteTripId && openSet[activeRouteTripId] ? ("/app/trip/" + encodeURIComponent(activeRouteTripId)) : routeBasePath());
+      var keepId2 = focusTripId || activeRouteTripId;
+      pushAppRoute((keepId2 && (focusTripId || openSet[keepId2])) ? ("/app/trip/" + encodeURIComponent(keepId2)) : routeBasePath());
     }
   }
   scrim.addEventListener("click",function(e){if(e.target===scrim)closeModal();});
@@ -5076,8 +5782,18 @@
   }
 
   /* ===================== events ===================== */
-  document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){tab=b.dataset.tab;activeRouteTripId=null;activeRouteSid=null;setActiveTab();pushAppRoute(routeBasePath(tab));render();};});
+  document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){tab=b.dataset.tab;focusTripId=null;focusDayFilter="all";activeRouteTripId=null;activeRouteSid=null;setActiveTab();pushAppRoute(routeBasePath(tab));render();};});
   document.getElementById("addBtn").onclick=function(){modal.dataset.editId="";openModal(tripForm({}, tab==="drafts"));bindModal();};
+  (function(){
+    var sInp=document.getElementById("tripSearchInp"),sClr=document.getElementById("tripSearchClr");
+    if(sInp){
+      sInp.addEventListener("input",function(){tripQuery=sInp.value.trim();render();});
+      sInp.addEventListener("search",function(){tripQuery=sInp.value.trim();render();});
+    }
+    if(sClr){
+      sClr.addEventListener("click",function(){tripQuery="";if(sInp)sInp.value="";render();if(sInp)sInp.focus();});
+    }
+  })();
 
   function changePhoto(id){
     var t=trips.find(function(x){return x.id===id;});if(!t)return;
@@ -5627,7 +6343,8 @@
   });
 
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-openfx],[data-addlog],[data-dellog],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip]");
+    if(e.target.closest("a[href]")){closeAllCardMenus();return;}
+    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-openfx],[data-addlog],[data-dellog],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip],[data-focustrip],[data-focusback]");
     if(!t)return;
     if(t.dataset.moremenu){
       e.stopPropagation();
@@ -5639,7 +6356,9 @@
       return;
     }
     closeAllCardMenus();
-    if(t.dataset.ai){openCopilot(t.dataset.ai);}
+    if(t.dataset.focusback){exitFocusTrip();}
+    else if(t.dataset.focustrip){enterFocusTrip(t.dataset.focustrip);}
+    else if(t.dataset.ai){openCopilot(t.dataset.ai);}
     else if(t.dataset.magic){openMagicIngestModal(t.dataset.magic);}
     else if(t.dataset.upfile){openQuickUploadModal(t.dataset.upfile);}
     else if(t.dataset.addlink){openAddLinkModal(t.dataset.addlink);}
@@ -5682,7 +6401,7 @@
     else if(t.dataset.impgpx){openQuickGpxModal(t.dataset.impgpx);}
     else if(t.dataset.setdates){openSetDatesModal(t.dataset.setdates);}
     else if(t.dataset.clone){openCloneVersionModal(t.dataset.clone);}
-    else if(t.dataset.del){if(confirm(isZH()?"確定要刪除這趟旅程嗎？":"Delete this trip?")){var did=t.dataset.del;trips=trips.filter(function(x){return x.id!==did;});save("trips",trips);render();toast(isZH()?"旅程已刪除":"Trip deleted");
+    else if(t.dataset.del){if(confirm(isZH()?"確定要刪除這趟旅程嗎？":"Delete this trip?")){var did=t.dataset.del;trips=trips.filter(function(x){return x.id!==did;});save("trips",trips);if(focusTripId===did){exitFocusTrip();}else{render();}toast(isZH()?"旅程已刪除":"Trip deleted");
       if(settings.workerUrl){fetch(settings.workerUrl+"/trips/delete",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:did})}).catch(function(){});}}}
     else if(t.dataset.edit){modal.dataset.editId=t.dataset.edit;openModal(tripForm(trips.find(function(x){return x.id===t.dataset.edit;})));bindModal();}
     else if(t.dataset.delw){if(confirm("Delete this watch?")){wishes=wishes.filter(function(x){return x.id!==t.dataset.delw;});save("wishes",wishes);render();toast("Watch deleted");}}
@@ -5695,8 +6414,8 @@
     else if(t.dataset.sharetrip){shareTrip(t.dataset.sharetrip);}
     else if(t.dataset.photo){changePhoto(t.dataset.photo);}
     else if(t.dataset.plan){var pp=t.dataset.plan.split("|");openPlan(pp[0],pp[1]);}
-    else if(t.dataset.jumptrip){var jt=t.dataset.jumptrip;tab="upcoming";setActiveTab();openSet[jt]=true;activeRouteTripId=jt;activeRouteSid="";pushAppRoute("/app/trip/"+encodeURIComponent(jt));render();var jCard=document.querySelector('.trip[data-id="'+jt+'"]');if(jCard)jCard.scrollIntoView({behavior:"smooth",block:"start"});}
-    else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];if(openSet[id]){activeRouteTripId=id;activeRouteSid="";pushAppRoute("/app/trip/"+encodeURIComponent(id));}else{if(activeRouteTripId===id){activeRouteTripId="";activeRouteSid="";}pushAppRoute(routeBasePath());}render();}
+    else if(t.dataset.jumptrip){enterFocusTrip(t.dataset.jumptrip);}
+    else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];render();}
     else if(t.dataset.togglenote){var nid=t.dataset.togglenote;openNotesSet[nid]=!openNotesSet[nid];render();}
   });
 
