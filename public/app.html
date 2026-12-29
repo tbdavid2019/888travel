@@ -180,16 +180,37 @@
   .toggle .sq{width:8px;height:8px;border-radius:2px;display:inline-block}
   .toggle .rgt{font-family:var(--body);font-size:14.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
   .toggle .caret{font-size:12px}
-  .itin{padding:8px 26px 22px;display:none}
+  .itin{padding:12px 26px 22px;display:none}
   .trip.open .itin{display:block}
-  .plan{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
+  .itin-day-hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:14px 0 8px;padding:7px 14px;border-radius:999px;background:var(--ink);color:var(--cream);font-size:14px;font-weight:700}
+  .itin-day-hdr:first-child{margin-top:4px}
+  .itin-day-wx{font-weight:500;color:#FDE68A;font-size:14px}
+  .itin-tl{display:flex;flex-direction:column}
+  .plan{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:stretch;padding:0;border-bottom:none;cursor:pointer}
+  .plan-axis{display:flex;flex-direction:column;align-items:center;position:relative}
+  .plan-line-top,.plan-line-bot{width:2px;flex:1;background:var(--line);min-height:10px}
+  .plan:first-child .plan-line-top{background:transparent}
+  .plan:last-child .plan-line-bot{background:transparent}
+  .plan-dot{width:28px;height:28px;border-radius:50%;background:var(--card);border:2px solid var(--nc,var(--ink));color:var(--nc,var(--ink));display:flex;align-items:center;justify-content:center;flex:none;margin:2px 0;z-index:1;transition:all .15s ease}
+  .plan.is-done .plan-dot{background:#E7F5EE;border-color:var(--green);color:var(--green)}
+  .plan.is-done .plan-line-top,.plan.is-done .plan-line-bot{background:rgba(27,138,87,.4)}
+  .plan.is-done .plan-main{opacity:.82}
+  .plan.is-live .plan-dot{background:var(--coral);border-color:var(--coral);color:#fff;box-shadow:0 0 0 5px rgba(255,90,53,.18)}
+  .plan.is-next .plan-dot{background:var(--nc,var(--ink));color:#fff}
+  .plan-main{min-width:0;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+  .plan:last-child .plan-main{border-bottom:none}
   .plan .ttl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .plan .nm{font-family:var(--display);font-weight:700;font-size:17px}
   .plan .type{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px;text-transform:uppercase;display:inline-flex;align-items:center;gap:5px}
-  .plan{cursor:pointer}
   .plan>div{min-width:0}
   .plan .ttl .nm{overflow-wrap:anywhere}
   .plan .sub{font-size:14.5px;line-height:1.6;color:var(--muted);margin-top:3px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .itin-wx-chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;padding:2px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F5132;border:1px solid rgba(13,148,136,.22)}
+  .itin-wx-chip.rain{background:rgba(217,119,6,.12);color:#92400E;border-color:rgba(217,119,6,.3)}
+  .itin-rt-pill{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px}
+  .itin-rt-pill.done{background:rgba(27,138,87,.12);color:var(--green)}
+  .itin-rt-pill.live{background:rgba(255,90,53,.14);color:var(--coral)}
+  .itin-rt-pill.next{background:rgba(30,64,255,.1);color:#1E40FF}
   .fb-badge{font-family:var(--mono);font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(232,154,43,.14);color:var(--amber);display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
   .rating-badge{font-family:var(--mono);font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(255,200,0,.18);color:#9E7300;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
   .plan .fb-sub{color:var(--amber);font-size:14px;margin-top:4px;display:flex;align-items:center;gap:6px}
@@ -214,7 +235,8 @@
   .places-acts button, .places-acts a{font-size:13.5px;padding:6px 12px;border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
   #g_places_btn:hover{background:rgba(255,90,53,.14)!important;transform:translateY(-1px);box-shadow:0 2px 8px rgba(255,90,53,.15)}
   #g_places_btn:active{transform:translateY(0)}
-  .plan .pmeta{display:flex;align-items:center;gap:8px}
+  .plan .pmeta{display:flex;align-items:center;gap:8px;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+  .plan:last-child .pmeta{border-bottom:none}
   .plan .when{font-family:var(--mono);font-size:14px;color:var(--ink);white-space:nowrap}
   .plan .ico-act{width:28px;height:28px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;opacity:.35;transition:all .15s ease}
   .plan:hover .ico-act,.plan:focus-within .ico-act{opacity:1;border-color:var(--line);background:var(--card)}
@@ -394,6 +416,30 @@
   .tl-date{font-family:var(--mono);font-size:11px;color:rgba(244,239,228,.65);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tl-days{font-family:var(--display);font-weight:800;font-size:14px;color:var(--coral);margin-top:2px}
   .tl-empty{color:rgba(244,239,228,.6);font-size:14px;text-align:center;padding:60px 30px}
+  .tl-alt-wrap{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+  .tl-alt-ms{display:flex;justify-content:center;margin:10px 0 4px}
+  .tl-alt-ms-pill{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:var(--ink);color:var(--cream);padding:8px 18px;border-radius:999px;font-size:14.5px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(22,19,12,.14)}
+  .tl-alt-ms-pill .ms-wx{color:#FDE68A;font-weight:500;font-size:14px}
+  .tl-alt-item{display:grid;grid-template-columns:1fr 48px 1fr;align-items:stretch}
+  .tl-alt-axis{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center}
+  .tl-alt-top,.tl-alt-bot{width:2px;flex:1;background:var(--line);min-height:12px}
+  .tl-alt-item:first-of-type .tl-alt-top{background:transparent}
+  .tl-alt-item:last-of-type .tl-alt-bot{background:transparent}
+  .tl-alt-dot{width:34px;height:34px;border-radius:50%;background:var(--card);border:2.5px solid var(--nc,var(--coral));color:var(--nc,var(--coral));display:flex;align-items:center;justify-content:center;flex:none;z-index:1}
+  .tl-alt-item.is-done .tl-alt-dot{background:#E7F5EE;border-color:var(--green);color:var(--green)}
+  .tl-alt-item.is-live .tl-alt-dot{background:var(--coral);border-color:var(--coral);color:#fff;box-shadow:0 0 0 6px rgba(255,90,53,.18)}
+  .tl-alt-item.is-next .tl-alt-dot{background:var(--nc,var(--coral));color:#fff}
+  .tl-alt-opp{grid-row:1;padding:8px 14px 18px;display:flex;flex-direction:column;gap:4px}
+  .tl-alt-card{grid-row:1;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px;cursor:pointer;min-width:0;transition:transform .15s ease,box-shadow .15s ease}
+  .tl-alt-card:hover{transform:translateY(-1px);box-shadow:0 10px 24px -14px rgba(22,19,12,.22)}
+  .tl-alt-item.side-r .tl-alt-opp{grid-column:1;align-items:flex-end;text-align:right}
+  .tl-alt-item.side-r .tl-alt-card{grid-column:3}
+  .tl-alt-item.side-l .tl-alt-opp{grid-column:3;align-items:flex-start;text-align:left}
+  .tl-alt-item.side-l .tl-alt-card{grid-column:1}
+  .tl-alt-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink)}
+  .tl-alt-ttl{font-family:var(--display);font-weight:700;font-size:16.5px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}
+  .tl-alt-sub{font-size:14px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+  .tl-alt-mob{display:none}
 
   .cal-toggle{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px;width:fit-content;margin-bottom:18px}
   .cal-tab{font-family:var(--body);font-weight:600;font-size:13.5px;padding:7px 18px;border-radius:999px;border:none;background:transparent;color:var(--muted);cursor:pointer}
@@ -850,9 +896,17 @@
     .copilot-input{font-size:16px} /* Prevents iOS Safari auto-zoom */
     .trip-head{grid-template-columns:1fr}
     .trip-photo{height:170px;min-height:0}
-    .plan{grid-template-columns:1fr;row-gap:6px}
-    .plan .pmeta{justify-content:flex-start;flex-wrap:wrap}
+    .plan{grid-template-columns:30px 1fr;row-gap:4px}
+    .plan-axis{grid-column:1;grid-row:1 / span 2}
+    .plan-main{grid-column:2;grid-row:1;border-bottom:none;padding-bottom:2px}
+    .plan .pmeta{grid-column:2;grid-row:2;justify-content:flex-start;flex-wrap:wrap;padding:0 0 12px}
     .plan .when{white-space:normal}
+    .tl-alt-ms{justify-content:flex-start}
+    .tl-alt-item{grid-template-columns:36px 1fr}
+    .tl-alt-axis{grid-column:1}
+    .tl-alt-opp{display:none}
+    .tl-alt-item .tl-alt-card{grid-column:2!important}
+    .tl-alt-mob{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px;font-family:var(--mono);font-size:14px;color:var(--muted)}
     .trip.menu-open{overflow:visible;position:relative;z-index:20}
     .share-scrim{flex-direction:column;align-items:safe center;justify-content:flex-start;gap:16px;padding:16px}
     .ig-card{width:min(92vw,432px);height:auto}
@@ -1771,11 +1825,14 @@
     name=(name||"").trim();if(!name)return null;var k=name.toLowerCase();
     if(geoCache[k]!==undefined)return geoCache[k];
     try{var ls=localStorage.getItem("geo:"+k);if(ls)return geoCache[k]=JSON.parse(ls);}catch(e){}
-    try{
-      var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name="+encodeURIComponent(name));
-      if(r.ok){var d=await r.json(),g=(d.results||[])[0];
-        if(g){var o={lat:g.latitude,lon:g.longitude,cc:g.country_code,country:g.country,timezone:g.timezone};geoCache[k]=o;try{localStorage.setItem("geo:"+k,JSON.stringify(o));}catch(e){}return o;}}
-    }catch(e){}
+    var langs=/[\u4e00-\u9fff]/.test(name)?["zh","en"]:["en","zh"];
+    for(var li=0;li<langs.length;li++){
+      try{
+        var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language="+langs[li]+"&name="+encodeURIComponent(name));
+        if(r.ok){var d=await r.json(),g=(d.results||[])[0];
+          if(g){var o={lat:g.latitude,lon:g.longitude,cc:g.country_code,country:g.country,timezone:g.timezone};geoCache[k]=o;try{localStorage.setItem("geo:"+k,JSON.stringify(o));}catch(e){}return o;}}
+      }catch(e){}
+    }
     geoCache[k]=null;return null;
   }
   // Common IATA codes -> city, so a "from" like OPO still geocodes for the distance chip.
@@ -1818,14 +1875,40 @@
     SYD:"Australia/Sydney",MEL:"Australia/Melbourne",BNE:"Australia/Brisbane",PER:"Australia/Perth",ADL:"Australia/Adelaide",
     AKL:"Pacific/Auckland",CHC:"Pacific/Auckland"
   };
-  async function geoPlace(name){
-    name=(name||"").trim();if(!name)return null;
+  function tripGpxCoord(trip){
+    if(!trip||!Array.isArray(trip.segments))return null;
+    for(var i=0;i<trip.segments.length;i++){
+      var s=trip.segments[i];
+      var pt=s&&s.gpx&&Array.isArray(s.gpx.tracks)&&s.gpx.tracks[0]&&s.gpx.tracks[0][0];
+      if(Array.isArray(pt)&&typeof pt[0]==="number"&&typeof pt[1]==="number")return {lat:pt[0],lon:pt[1]};
+    }
+    return null;
+  }
+  async function geoPlace(name, trip){
+    var gpxPt=tripGpxCoord(trip);
+    name=(name||"").trim();
     var iataTz=IATA_TZ[name.toUpperCase()];
+    if(gpxPt){
+      var fallbackCc=/[\u4e00-\u9fff]/.test(name)&&/(台灣|臺灣|台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|南投|日月潭|花蓮|台東|臺東|宜蘭|屏東)/.test(name)?"TW":"";
+      return {lat:gpxPt.lat,lon:gpxPt.lon,cc:fallbackCc,timezone:(trip&&trip.timezone)||iataTz||"Asia/Taipei"};
+    }
+    if(!name)return null;
     var g=await geoCity(IATA[name.toUpperCase()]||name);
     if(g){if(!g.timezone&&iataTz)g.timezone=iataTz;return g;}
-    // "Jurerê Internacional, Florianópolis" -> try each part until one geocodes
-    var parts=name.split(/[,(\/]/).map(function(s){return s.trim();}).filter(Boolean);
-    for(var i=0;i<parts.length&&!g;i++){if(parts[i]!==name)g=await geoCity(IATA[parts[i].toUpperCase()]||parts[i]);}
+    // "Jurerê Internacional, Florianópolis" or "南投日月潭伊達邵" -> split & try Taiwan/CJK landmark substrings
+    var cands=[];
+    var stripped=name.replace(/^(台灣|臺灣)?(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|嘉義|南投|彰化|雲林|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)[市縣]?/,"").trim();
+    if(stripped&&stripped!==name)cands.push(stripped);
+    name.split(/[,(\/·・→\-\s]+/).forEach(function(s){s=s.trim();if(s&&s!==name&&cands.indexOf(s)<0)cands.push(s);});
+    if(stripped.length>=4){
+      for(var l=Math.min(4,stripped.length);l>=2;l--){
+        for(var idx=0;idx<=stripped.length-l;idx++){
+          var sub=stripped.slice(idx,idx+l);
+          if(cands.indexOf(sub)<0)cands.push(sub);
+        }
+      }
+    }
+    for(var i=0;i<cands.length&&!g;i++){g=await geoCity(IATA[cands[i].toUpperCase()]||cands[i]);}
     if(g&&!g.timezone&&iataTz)g.timezone=iataTz;
     return g;
   }
@@ -1842,23 +1925,87 @@
   }
   function wIcon(c){c=+c;if(c===0)return"☀️";if(c<=3)return"⛅";if(c<=48)return"🌫️";if(c<=67)return"🌧️";if(c<=77)return"❄️";if(c<=82)return"🌦️";if(c<=86)return"🌨️";return"⛈️";}
   function fmtMoney(n){return n>=100?String(Math.round(n)):n>=10?n.toFixed(1):n.toFixed(2);}
+  function wallToEpoch(iso,zone){
+    if(!iso)return NaN;var m=String(iso).trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if(!m)return NaN;var y=+m[1],mo=+m[2],d=+m[3],hh=+(m[4]||0),mm=+(m[5]||0),ss=+(m[6]||0);
+    var utc=Date.UTC(y,mo-1,d,hh,mm,ss);if(!zone)return utc;
+    try{
+      var ps=new Intl.DateTimeFormat("en-US",{timeZone:zone,hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(utc));
+      var mp={};ps.forEach(function(p){if(p.type!=="literal")mp[p.type]=+p.value;});
+      var hv=mp.hour===24?0:mp.hour;
+      return utc-(Date.UTC(mp.year,mp.month-1,mp.day,hv,mp.minute,mp.second)-utc);
+    }catch(e){return utc;}
+  }
+  function fmtRealDiff(ms){
+    var sec=Math.max(0,Math.floor(ms/1000)),d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60);
+    if(d>0)return isZH()?(d+"天"+h+"小時"):(d+"d "+h+"h");
+    if(h>0)return isZH()?(h+"小時"+m+"分"):(h+"h "+m+"m");
+    return isZH()?(Math.max(1,m)+"分鐘"):(Math.max(1,m)+"m");
+  }
+  function segRealState(s,tz,nowMs){
+    if(!s||!s.start)return {state:"up",label:""};
+    var stMs=wallToEpoch(s.start,tz),enMs=wallToEpoch(s.end,tz);
+    if(isNaN(stMs))return {state:"up",label:""};
+    if(isNaN(enMs))enMs=(s.start.length>10)?(stMs+3600e3):(stMs+86400e3);
+    if(nowMs>enMs)return {state:"done",label:isZH()?"✓ 已完成":"✓ Done",stMs:stMs,enMs:enMs};
+    if(nowMs>=stMs&&nowMs<=enMs)return {state:"live",label:isZH()?"● 進行中":"● Live",stMs:stMs,enMs:enMs};
+    return {state:"up",label:"",stMs:stMs,enMs:enMs};
+  }
+  var wxStore={};
   async function weatherFor(lat,lon,start,end){
-    var key="wx:"+lat.toFixed(2)+","+lon.toFixed(2)+":"+start+":"+end;
-    try{var ls=localStorage.getItem(key);if(ls){var o=JSON.parse(ls);if(o.t&&Date.now()-o.t<6*3600e3)return o.w;}}catch(e){}
+    var key="wx2:"+lat.toFixed(2)+","+lon.toFixed(2)+":"+(start||"now")+":"+(end||"now");
+    if(wxStore[key])return wxStore[key];
+    try{var ls=localStorage.getItem(key);if(ls){var o=JSON.parse(ls);if(o.t&&Date.now()-o.t<3*3600e3)return wxStore[key]=o.w;}}catch(e){}
     var w=null;
     try{
-      var today=new Date(),s=new Date(start+"T00:00:00"),days=(s-today)/864e5,url,typical=false;
-      if(days<=14&&(new Date(end+"T00:00:00")-today)/864e5>=-1){
-        url="https://api.open-meteo.com/v1/forecast?timezone=auto&daily=temperature_2m_max,temperature_2m_min,weather_code&latitude="+lat+"&longitude="+lon+"&start_date="+start+"&end_date="+end;
+      var today=new Date(),s=start?new Date(start+"T00:00:00"):today,days=(s-today)/864e5,url,typical=false;
+      if(!start||!end||(days<=14&&(new Date(end+"T00:00:00")-today)/864e5>=-2)){
+        var dateQ=(start&&end&&days<=14&&(new Date(end+"T00:00:00")-today)/864e5>=-2)?("&start_date="+start+"&end_date="+end):"";
+        url="https://api.open-meteo.com/v1/forecast?timezone=auto&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code&latitude="+lat+"&longitude="+lon+dateQ;
       }else{
         var ly=function(d){return(parseInt(d.slice(0,4))-1)+d.slice(4);};typical=true;
         url="https://archive-api.open-meteo.com/v1/archive?timezone=auto&daily=temperature_2m_max,temperature_2m_min,weather_code&latitude="+lat+"&longitude="+lon+"&start_date="+ly(start)+"&end_date="+ly(end);
       }
-      var r=await fetch(url);if(r.ok){var d=await r.json(),dy=d.daily||{},hi=(dy.temperature_2m_max||[]).filter(function(x){return x!=null;}),lo=(dy.temperature_2m_min||[]).filter(function(x){return x!=null;}),wc=dy.weather_code||[];
-        if(hi.length&&lo.length)w={hi:Math.round(Math.max.apply(null,hi)),lo:Math.round(Math.min.apply(null,lo)),code:wc[Math.floor(wc.length/2)]||0,typical:typical};}
+      var r=await fetch(url);
+      if(r.ok){
+        var d=await r.json(),dy=d.daily||{},hi=(dy.temperature_2m_max||[]).filter(function(x){return x!=null;}),lo=(dy.temperature_2m_min||[]).filter(function(x){return x!=null;}),wc=dy.weather_code||[],pr=dy.precipitation_probability_max||[],dTimes=dy.time||[];
+        var dailyMap={},hourlyMap={};
+        dTimes.forEach(function(dt,idx){
+          dailyMap[dt]={hi:Math.round((dy.temperature_2m_max||[])[idx]),lo:Math.round((dy.temperature_2m_min||[])[idx]),code:wc[idx]||0,rain:pr[idx]!=null?pr[idx]:null,sr:((dy.sunrise||[])[idx]||"").slice(11,16),ss:((dy.sunset||[])[idx]||"").slice(11,16)};
+        });
+        var hr=d.hourly||{};(hr.time||[]).forEach(function(ht,idx){
+          hourlyMap[ht]={temp:Math.round((hr.temperature_2m||[])[idx]),code:(hr.weather_code||[])[idx]||0,rain:hr.precipitation_probability?hr.precipitation_probability[idx]:null};
+        });
+        var validPr=pr.filter(function(x){return x!=null;});
+        if(hi.length&&lo.length){
+          w={hi:Math.round(Math.max.apply(null,hi)),lo:Math.round(Math.min.apply(null,lo)),code:wc[Math.floor(wc.length/2)]||0,maxRain:validPr.length?Math.max.apply(null,validPr):null,typical:typical,current:d.current?{temp:Math.round(d.current.temperature_2m),code:d.current.weather_code||0}:null,dailyMap:dailyMap,hourlyMap:hourlyMap};
+        }
+      }
     }catch(e){}
-    try{localStorage.setItem(key,JSON.stringify({t:Date.now(),w:w}));}catch(e){}
+    if(w){wxStore[key]=w;try{localStorage.setItem(key,JSON.stringify({t:Date.now(),w:w}));}catch(e){}}
     return w;
+  }
+  function hydrateTripWx(tripId, w){
+    if(!w)return;
+    var root=document.querySelector('.trip[data-id="'+tripId+'"]');
+    var roots=root?[root,document]:[document];
+    roots.forEach(function(scope){
+      if(w.dailyMap){
+        scope.querySelectorAll('[data-daywx-trip="'+tripId+'"]').forEach(function(el){
+          var dt=el.getAttribute("data-daywx-date"),dw=w.dailyMap[dt];
+          if(dw){el.textContent=wIcon(dw.code)+" "+fmtTemp(dw.lo)+"–"+fmtTemp(dw.hi)+tempUnit()+(dw.rain!=null?" · 💧"+dw.rain+"%":"")+(dw.sr&&dw.ss?" · 🌅"+dw.sr+" 🌇"+dw.ss:"");}
+        });
+      }
+      if(w.hourlyMap){
+        scope.querySelectorAll('[data-wx-trip="'+tripId+'"]').forEach(function(el){
+          var raw=el.getAttribute("data-wx-at")||"";if(raw.length<13)return;
+          var hw=w.hourlyMap[raw.slice(0,13)+":00"];if(!hw)return;
+          var isRain=(hw.rain!=null&&hw.rain>=40)||hw.code>=51;
+          el.className="itin-wx-chip"+(isRain?" rain":"");
+          el.textContent=wIcon(hw.code)+" "+fmtTemp(hw.temp)+tempUnit()+(hw.rain!=null?" · 💧"+hw.rain+"%":"");
+        });
+      }
+    });
   }
   function hydrateDest(){
     var nodes=document.querySelectorAll(".destinfo[data-dest]");
@@ -1868,12 +2015,11 @@
     })(nodes[i]);}
   }
   async function fillDest(node,t){
-    var g=await geoPlace(t.to);if(!g){node.innerHTML="";return;}
+    var g=await geoPlace(t.to,t);if(!g){node.innerHTML="";return;}
     var ci=CINFO[g.cc]||{},parts=[];
-    var o=await geoPlace(t.from||home);          // no origin on the trip -> measure from home base
-    if(o){var km=distKm(o,g);if(km>=1)parts.push('<span class="di">📏 '+fmtDist(km)+'</span>');}
+    var o=await geoPlace(t.from||home);
+    if(o&&g){var km=distKm(o,g);if(km>=1)parts.push('<span class="di">📏 '+fmtDist(km)+'</span>');}
 
-    // Timezone & Local Time Clock
     var destTz = t.timezone || (g && g.timezone) || IATA_TZ[(t.to||"").toUpperCase()];
     if(destTz){
       var curDestTime = fmtDestTime(destTz);
@@ -1882,15 +2028,31 @@
       var offsetStr = fmtUtcOffset(destTz);
       var cityName = (destTz.split("/")[1]||destTz).replace(/_/g," ");
       var tip = (isZH() ? "目的地時區: " : "Destination TZ: ") + destTz + " (" + offsetStr + ")\n" + (isZH() ? "本人出發地時區: " : "Home TZ: ") + homeTzVal;
-      parts.push('<span class="di tz-chip" title="'+esc(tip)+'" style="cursor:help">🕒 '+(curDestTime ? '<strong style="font-variant-numeric:tabular-nums;font-weight:600">'+curDestTime+'</strong> ' : '')+'<span class="tz-diff" style="opacity:.9">('+cityName+' · '+diffStr+')</span></span>');
+      parts.push('<span class="di tz-chip" title="'+esc(tip)+'" style="cursor:help">🕒 <strong class="tz-live-clock" data-tz="'+esc(destTz)+'" style="font-variant-numeric:tabular-nums;font-weight:700">'+(curDestTime||"")+'</strong> <span class="tz-diff" style="opacity:.9">('+cityName+' · '+diffStr+')</span></span>');
     }
 
-    if(t.start&&t.end){var w=await weatherFor(g.lat,g.lon,t.start,t.end);if(w)parts.push('<span class="di">'+wIcon(w.code)+' '+fmtTemp(w.lo)+'-'+fmtTemp(w.hi)+tempUnit()+(w.typical?(isZH()?' <em>常態氣候</em>':' <em>typical</em>'):'')+'</span>');}
+    var w=await weatherFor(g.lat,g.lon,t.start,t.end);
+    if(w){
+      var nowBit=w.current?((isZH()?"目前 ":"Now ")+wIcon(w.current.code)+" "+fmtTemp(w.current.temp)+tempUnit()+" · "):"";
+      var rainBit=(w.maxRain!=null&&!w.typical)?(" 💧"+w.maxRain+"%"):"";
+      parts.push('<span class="di">'+nowBit+wIcon(w.code)+' '+fmtTemp(w.lo)+'-'+fmtTemp(w.hi)+tempUnit()+rainBit+(w.typical?(isZH()?' <em>常態氣候</em>':' <em>typical</em>'):'')+'</span>');
+      hydrateTripWx(t.id, w);
+    }
     if(ci.cur==="EUR"){parts.push('<span class="di">💶 '+(isZH()?"歐元":"Euro")+'</span>');}
     else if(ci.cur){var fx=await fxRates();if(fx&&fx[ci.cur]){var pe=fx[ci.cur],pu=fx.USD?fx[ci.cur]/fx.USD:0;parts.push('<span class="di">💱 €1='+fmtMoney(pe)+' '+ci.cur+(pu?' · $1='+fmtMoney(pu):'')+'</span>');}else parts.push('<span class="di">💱 '+ci.cur+'</span>');}
     if(ci.plug)parts.push('<span class="di">🔌 '+(isZH()?"規格 ":"Type ")+ci.plug+(ci.volt?' · '+ci.volt:'')+'</span>');
     if(ci.em)parts.push('<span class="di">🆘 '+ci.em+'</span>');
     node.innerHTML=parts.join('');
+  }
+  if(!window._travelClockTimer){
+    window._travelClockTimer=setInterval(function(){
+      document.querySelectorAll(".tz-live-clock[data-tz]").forEach(function(el){
+        var z=el.getAttribute("data-tz");if(!z)return;
+        try{
+          el.textContent=new Intl.DateTimeFormat("en-GB",{timeZone:z,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date());
+        }catch(e){}
+      });
+    },1000);
   }
   /* ICS export - drop a trip into Apple / Outlook / any calendar */
   function icsForTrip(t){
@@ -2468,13 +2630,16 @@
     }
     return out.sort(segCmp);
   }
-  function renderPlanRow(t, s){
+  function renderPlanRow(t, s, rt){
     var cc=cat(s.type);
     var when=fmtSegWhen(s, t);
     var dispAddr=(s.address||"").replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
     var hasFb = s.fallback && s.fallback.name;
     var fbBadge = hasFb ? '<span class="fb-badge" title="'+esc(s.fallback.name)+'">'+lucideIcon('shield-check',13)+' <span>'+(isZH()?"備案已就緒":"Backup ready")+'</span></span>' : '';
     var ratingBadge = s.rating ? '<span class="rating-badge">'+lucideIcon('star',13)+' <span>'+s.rating+(s.userRatingsTotal?' ('+s.userRatingsTotal+')':'')+'</span></span>' : '';
+    var rtCls = rt && rt.state ? (" is-"+rt.state) : "";
+    var rtBadge = (rt && rt.label) ? '<span class="itin-rt-pill '+rt.state+'">'+esc(rt.label)+'</span>' : '';
+    var wxChip = s.start ? '<span data-wx-trip="'+t.id+'" data-wx-at="'+esc(s.start)+'"></span>' : '';
     var gpxBar = "";
     if(s.gpx && s.gpx.distanceKm){
       var g = s.gpx;
@@ -2504,10 +2669,10 @@
       }
       metaPills += '</div>';
     }
-    return '<div class="plan" data-plan="'+t.id+'|'+s.sid+'">'+
-      '<div><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
-        segTypeBadge(s.type)+
-        ratingBadge+fbBadge+'</div>'+
+    return '<div class="plan'+rtCls+'" data-plan="'+t.id+'|'+s.sid+'" style="--nc:'+cc.c+'">'+
+      '<div class="plan-axis"><span class="plan-line-top"></span><span class="plan-dot">'+(rt&&rt.state==="done"?lucideIcon('check',13):segTypeIcon(s.type,13))+'</span><span class="plan-line-bot"></span></div>'+
+      '<div class="plan-main"><div class="ttl"><span class="nm">'+esc(s.name||(isZH()?"預訂規劃":"Booking"))+'</span>'+
+        segTypeBadge(s.type)+rtBadge+wxChip+ratingBadge+fbBadge+'</div>'+
         gpxBar+metaPills+
         (s.note?'<div class="sub">'+esc(s.note)+'</div>':'')+
         (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
@@ -2517,9 +2682,23 @@
         '<button type="button" class="ico-act del" data-delseg="'+t.id+'|'+s.sid+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></div>'+
     '</div>';
   }
+  function computeSegStates(t, segs){
+    var tz=t.timezone||IATA_TZ[(t.to||"").toUpperCase()]||getHomeTz();
+    var nowMs=Date.now(),foundNext=false,map={};
+    segs.forEach(function(s){
+      var st=segRealState(s,tz,nowMs);
+      if(st.state==="up"&&!foundNext&&st.stMs){
+        foundNext=true;
+        st={state:"next",label:(isZH()?("⏳ "+fmtRealDiff(st.stMs-nowMs)+"後"):("⏳ in "+fmtRealDiff(st.stMs-nowMs))),stMs:st.stMs,enMs:st.enMs};
+      }
+      map[s.sid]=st;
+    });
+    return map;
+  }
   function itinerary(t){
     var segs=(t.segments||[]).slice().sort(segCmp);
     var undecided=isUndecided(t);
+    var stMap=computeSegStates(t, segs);
     var addBtn='<div class="itin-acts">'+
                  '<button class="addplan" data-addseg="'+t.id+'">'+(isZH()?"+ 新增細項":"+ Add plan")+'</button>'+
                  '<button class="addplan sub-act" data-magic="'+t.id+'">'+(isZH()?"+ 匯入":"+ Import")+'</button>'+
@@ -2531,7 +2710,7 @@
         var daySegs=segs.filter(function(s){return (parseInt(s.day,10)||1)===d;});
         var dayTitle=isZH()?("Day "+d+" · 第 "+d+" 天"):("Day "+d);
         var dayRows=daySegs.length
-          ? daySegs.map(function(s){return renderPlanRow(t, s);}).join("")
+          ? ('<div class="itin-tl">'+daySegs.map(function(s){return renderPlanRow(t, s, stMap[s.sid]);}).join("")+'</div>')
           : '<div class="day-empty">'+(isZH()?"尚未安排":"Empty")+'</div>';
         groups+='<div class="day-grp">'+
           '<div class="day-hdr">'+
@@ -2544,8 +2723,22 @@
       return '<div class="itin">'+groups+addBtn+'</div>';
     }
     if(!segs.length)return '<div class="itin"><div class="empty">'+(isZH()?"尚無行程細項。":"No plans yet.")+'</div>'+addBtn+'</div>';
-    var rows=segs.map(function(s){return renderPlanRow(t, s);}).join("");
-    return '<div class="itin">'+rows+addBtn+'</div>';
+    var dayBuckets=[], daySeen={};
+    segs.forEach(function(s){
+      var dk=s.start?String(s.start).slice(0,10):(t.start?String(t.start).slice(0,10):"unscheduled");
+      if(!daySeen[dk]){daySeen[dk]={key:dk,items:[]};dayBuckets.push(daySeen[dk]);}
+      daySeen[dk].items.push(s);
+    });
+    var groupedHtml=dayBuckets.map(function(b, bi){
+      var hdr="";
+      if(/^\d{4}-\d{2}-\d{2}$/.test(b.key)){
+        var dNum=(t.start&&/^\d{4}-\d{2}-\d{2}$/.test(t.start))?(Math.round((new Date(b.key+"T12:00:00Z")-new Date(t.start.slice(0,10)+"T12:00:00Z"))/86400000)+1):(bi+1);
+        var dp=b.key.split("-"),dTxt=isZH()?(Number(dp[1])+"月"+Number(dp[2])+"日"):b.key;
+        hdr='<div class="itin-day-hdr"><span>Day '+Math.max(1,dNum)+' · '+dTxt+'</span><span class="itin-day-wx" data-daywx-trip="'+t.id+'" data-daywx-date="'+b.key+'"></span></div>';
+      }
+      return hdr+'<div class="itin-tl">'+b.items.map(function(s){return renderPlanRow(t, s, stMap[s.sid]);}).join("")+'</div>';
+    }).join("");
+    return '<div class="itin">'+groupedHtml+addBtn+'</div>';
   }
   function renderTripHubStrip(t){
     var atts = Array.isArray(t.attachments) ? t.attachments : [];
@@ -2752,12 +2945,12 @@
     else list.innerHTML=past.length?past.map(tripCard).join(""):emptyState(isZH()?"尚無歷史旅程紀錄":"No memories yet",isZH()?"當一趟旅程結束，就會自動收錄至此，保留照片、記錄與實際飛行軌跡。":"When a trip wraps, it slides here with its photos, receipts and the route you actually flew.");
     hydratePhotos();hydrateDest();
   }
-  /* Timeline tab - the horizontal "where I'm headed" strip, upcoming trips only. */
+  /* Timeline tab - overview strip + MUI Alternating & ReUI Milestone real-time timeline */
   function renderTimeline(){
     var list=document.getElementById("list");
     var up=trips.filter(isUpcoming).sort(byStart);
     var nodes=up.map(function(t,i){
-      return '<div class="tl-node '+(i%2===0?"up":"down")+'">'+
+      return '<div class="tl-node '+(i%2===0?"up":"down")+'" data-jumptrip="'+t.id+'" style="cursor:pointer">'+
         '<div class="tl-card"><div class="tl-city">'+esc(codeify(t.to))+'</div>'+
           '<div class="tl-date">'+esc(fmtRange(t.start,t.end))+'</div>'+
           '<div class="tl-days">'+duration(t.start,t.end)+'d</div></div>'+
@@ -2767,10 +2960,51 @@
     var body=up.length
       ? '<div class="tl-scroll"><div class="tl" style="min-width:'+Math.max(up.length*150,520)+'px"><span class="tl-line"></span>'+nodes+'</div></div>'
       : '<div class="tl-empty">'+(isZH()?"目前尚無即將出發的旅程——新增後便會在此呈現動態時間軸。":"No upcoming trips yet — add one and it lands here on your timeline.")+'</div>';
+
+    var altSections = up.map(function(t){
+      var segs=(t.segments||[]).slice().sort(segCmp);
+      var stMap=computeSegStates(t, segs);
+      var tz=t.timezone||IATA_TZ[(t.to||"").toUpperCase()]||getHomeTz();
+      var curT=fmtDestTime(tz);
+      var itemsHtml=segs.map(function(s, idx){
+        var st=stMap[s.sid]||{state:"up",label:""};
+        var cc=cat(s.type);
+        var when=fmtSegWhen(s, t);
+        var side=idx%2===0?"side-r":"side-l";
+        var wxChip=s.start?'<span data-wx-trip="'+t.id+'" data-wx-at="'+esc(s.start)+'"></span>':'';
+        var rtPill=st.label?'<span class="itin-rt-pill '+st.state+'">'+esc(st.label)+'</span>':'';
+        return '<div class="tl-alt-item '+side+(st.state?" is-"+st.state:"")+'" style="--nc:'+cc.c+'">'+
+          '<div class="tl-alt-opp">'+(when?'<div class="tl-alt-when">'+esc(when)+'</div>':'')+'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:inherit">'+wxChip+rtPill+'</div></div>'+
+          '<div class="tl-alt-axis"><span class="tl-alt-top"></span><span class="tl-alt-dot">'+(st.state==="done"?lucideIcon('check',14):segTypeIcon(s.type,14))+'</span><span class="tl-alt-bot"></span></div>'+
+          '<div class="tl-alt-card" data-plan="'+t.id+'|'+s.sid+'">'+
+            '<div class="tl-alt-mob">'+(when?'<span>'+esc(when)+'</span>':'')+rtPill+wxChip+'</div>'+
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+segTypeBadge(s.type)+'</div>'+
+            '<div class="tl-alt-ttl">'+esc(s.name||(isZH()?"行程項目":"Plan"))+'</div>'+
+            (s.note?'<div class="tl-alt-sub">'+esc(s.note)+'</div>':'')+
+            (s.address?'<div class="tl-alt-sub">📍 '+esc((s.address||"").replace(/https?:\/\/\S+/g,"").trim())+'</div>':'')+
+          '</div></div>';
+      }).join("");
+      return '<div class="tl-alt-ms"><div class="tl-alt-ms-pill" data-jumptrip="'+t.id+'">'+
+        '<span>'+esc(t.label||t.to||"Trip")+' · '+esc(fmtRange(t.start,t.end))+'</span>'+
+        '<span style="opacity:.85">🕒 <strong class="tz-live-clock" data-tz="'+esc(tz)+'">'+(curT||"")+'</strong></span>'+
+        '<span class="ms-wx" data-daywx-trip="'+t.id+'" data-daywx-date="'+esc(t.start||"")+'"></span>'+
+        '</div></div>'+itemsHtml;
+    }).join("");
+
     list.innerHTML='<div class="tl-panel">'+
       '<div class="tl-head"><div class="tl-title">'+(isZH()?"我的行程<br>方向":"Where I’m<br>headed")+'</div>'+
         '<div class="tl-sub">'+(isZH()?(up.length+" 趟旅程 · 倒數 "+totalDays+" 天"):(up.length+' trip'+(up.length===1?"":"s")+' · '+totalDays+' days ahead'))+'</div></div>'+
-      body+'</div>';
+      body+'</div>'+(up.length?'<div class="tl-alt-wrap">'+altSections+'</div>':'');
+
+    up.forEach(function(t){
+      if(!t.to)return;
+      geoPlace(t.to, t).then(function(g){
+        if(!g)return;
+        return weatherFor(g.lat, g.lon, t.start, t.end).then(function(w){
+          if(w) hydrateTripWx(t.id, w);
+        });
+      }).catch(function(){});
+    });
   }
   function emptyState(h,p){return '<div class="empty-state"><div class="h">'+esc(h)+'</div><p>'+esc(p)+'</p><button class="add" onclick="document.getElementById(\'addBtn\').click()">'+(isZH()?"+ 立即新增":"+ Add now")+'</button></div>';}
 
@@ -5078,7 +5312,7 @@
   });
 
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone]");
+    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip]");
     if(!t)return;
     if(t.dataset.moremenu){
       e.stopPropagation();
@@ -5130,6 +5364,7 @@
     else if(t.dataset.sharetrip){shareTrip(t.dataset.sharetrip);}
     else if(t.dataset.photo){changePhoto(t.dataset.photo);}
     else if(t.dataset.plan){var pp=t.dataset.plan.split("|");openPlan(pp[0],pp[1]);}
+    else if(t.dataset.jumptrip){var jt=t.dataset.jumptrip;tab="upcoming";setActiveTab();openSet[jt]=true;activeRouteTripId=jt;activeRouteSid="";pushAppRoute("/app/trip/"+encodeURIComponent(jt));render();var jCard=document.querySelector('.trip[data-id="'+jt+'"]');if(jCard)jCard.scrollIntoView({behavior:"smooth",block:"start"});}
     else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];if(openSet[id]){activeRouteTripId=id;activeRouteSid="";pushAppRoute("/app/trip/"+encodeURIComponent(id));}else{if(activeRouteTripId===id){activeRouteTripId="";activeRouteSid="";}pushAppRoute(routeBasePath());}render();}
     else if(t.dataset.togglenote){var nid=t.dataset.togglenote;openNotesSet[nid]=!openNotesSet[nid];render();}
   });

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.12.2] - 2026-12-29
+
+### Added / 旅伴分享頁與 App 時間軸全面升級（MUI Alternating + ReUI Milestone + 即時時間與氣象）
+- **唯讀分享頁重設計（`shareTripHtml` in [worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js)）**：
+  - 導入 **MUI Alternating Timeline（交錯時間軸 + 對側時間氣象欄）** 與 **ReUI Milestone Timeline（天數里程碑、完成／進行中／下一站狀態節點與垂直單側軸切換）**；行動版自動收斂為垂直左軸，確保中文滿寬閱讀。
+  - **真實時間偵測（Destination Live Clock）**：依旅程時區每秒更新當地真實時鐘，自動標示各行程站點之 `✓ 已完成`、`● 進行中`（含即時進度條）與 `⏳ 倒數時間`。
+  - **即時氣象與逐時預報（Open-Meteo）**：優先萃取 GPX 軌跡精準經緯度並強化台灣中文地名斷詞，顯示當地現況氣溫、每日最高／最低溫、日出日落與降雨機率（高機率自動提示），並將逐時天氣與降雨機率對應至時間軸每個節點。
+- **App 主頁與「時間軸」分頁升級（[travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html)）**：
+  - 修正中文地名地理編碼（如 `南投日月潭伊達邵`），升級旅程展開後之行程列表為帶即時狀態圓點與逐時天氣之垂直時間軸，並重構「我的行程方向」分頁為可點擊直達旅程與細項之交錯時間軸。
+
 ## [2.12.1] - 2026-12-29
 
 ### Improved / 介面降噪、深層路由與排版修正

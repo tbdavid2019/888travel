@@ -5805,12 +5805,17 @@ function shareTripHtml(t) {
     const parts = String(iso).slice(0, 10).split("-");
     return parts.length === 3 ? (Number(parts[1]) + "月" + Number(parts[2]) + "日") : iso;
   };
+  const fmtWeekday = (iso) => {
+    if (!iso || iso.length < 10) return "";
+    const d = new Date(iso.slice(0, 10) + "T12:00:00Z");
+    return ["週日", "週一", "週二", "週三", "週四", "週五", "週六"][d.getUTCDay()] || "";
+  };
   const fmtShareWhen = (s) => {
     if (s.start) {
       const sd = s.start.slice(0, 10), st = s.start.length > 10 ? s.start.slice(11, 16) : "";
       if (!s.end || s.end === s.start) return fmtDateShort(sd) + (st ? " " + st : "");
       const ed = s.end.slice(0, 10), et = s.end.length > 10 ? s.end.slice(11, 16) : "";
-      if (sd === ed) return fmtDateShort(sd) + (st ? " " + st : "") + (et && et !== st ? " – " + et : "");
+      if (sd === ed) return (st || fmtDateShort(sd)) + (et && et !== st ? " – " + et : "");
       return fmtDateShort(sd) + (st ? " " + st : "") + " – " + fmtDateShort(ed) + (et ? " " + et : "");
     }
     if (s.day) {
@@ -5820,8 +5825,53 @@ function shareTripHtml(t) {
     return "";
   };
   const typeNames = { flight: "航班", hotel: "住宿", restaurant: "餐廳", rail: "鐵路", car: "租車", ride: "接駁", hike: "健行", other: "景點" };
-  const rows = segs.map((s) => {
+  const typeColors = { flight: "#1E40FF", hotel: "#7C3AED", restaurant: "#D97706", rail: "#0284C7", car: "#059669", ride: "#4F46E5", hike: "#0D9488", other: "#FF5A35" };
+  const typeIcons = {
+    flight: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
+    hotel: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>',
+    restaurant: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+    rail: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="3" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>',
+    car: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>',
+    ride: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="3"/><path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></svg>',
+    hike: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>',
+    other: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
+  };
+
+  // Extract first GPX coordinates if available for instant pinpoint weather
+  let gpxCoord = null;
+  for (const s of segs) {
+    const pt = s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0];
+    if (Array.isArray(pt) && typeof pt[0] === "number" && typeof pt[1] === "number") {
+      gpxCoord = { lat: pt[0], lon: pt[1] };
+      break;
+    }
+  }
+
+  // Group segments by day key (YYYY-MM-DD or Day N)
+  const dayGroups = [];
+  const dayMap = new Map();
+  segs.forEach((s, idx) => {
+    const dk = undecided ? ("D" + (s.day || 1)) : (s.start ? String(s.start).slice(0, 10) : (t.start ? String(t.start).slice(0, 10) : "unscheduled"));
+    if (!dayMap.has(dk)) {
+      const grp = { key: dk, items: [] };
+      dayMap.set(dk, grp);
+      dayGroups.push(grp);
+    }
+    dayMap.get(dk).items.push({ s, idx });
+  });
+
+  const renderItem = ({ s, idx }) => {
     const when = fmtShareWhen(s);
+    const typeKey = typeNames[s.type] ? s.type : "other";
+    const typeLabel = typeNames[typeKey] || s.type || "行程";
+    const col = typeColors[typeKey] || "#FF5A35";
+    const ico = typeIcons[typeKey] || typeIcons.other;
+    const rawAddr = String(s.address || "");
+    const urlM = rawAddr.match(/https?:\/\/\S+/);
+    const addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
+    const pt = (s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
+    const mapsUrl = s.mapsUrl || (urlM ? urlM[0] : (addrText ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addrText)) : (pt ? ("https://www.google.com/maps/search/?api=1&query=" + pt[0] + "," + pt[1]) : "")));
+
     let gpxHtml = "";
     if (s.gpx && s.gpx.distanceKm) {
       const g = s.gpx;
@@ -5849,20 +5899,77 @@ function shareTripHtml(t) {
           + '<span>' + (it.price != null ? cur + it.price : hesc(it.priceText || '')) + '</span></div>').join("")
         + '</div>';
     }
+    let fbHtml = "";
+    if (s.fallback && s.fallback.name) {
+      fbHtml = '<div class="fb-box"><span class="fb-tag">🛡️ 備案</span> <b>' + hesc(s.fallback.name) + '</b>'
+        + (s.fallback.address ? ' · ' + hesc(s.fallback.address) : '')
+        + (s.fallback.note ? '<div class="fb-note">' + hesc(s.fallback.note) + '</div>' : '')
+        + '</div>';
+    }
     const segAtts = (Array.isArray(s.attachments) ? s.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
     const segAttHtml = segAtts.length
       ? ('<div class="att-row">' + segAtts.map((a) => '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div>')
       : "";
-    const badgeCls = s.type === "hike" ? "t hike" : "t";
-    const typeLabel = typeNames[s.type] || s.type || "行程";
-    return '<div class="p">'
-      + '<div class="p-top"><span class="' + badgeCls + '">' + hesc(typeLabel) + '</span>' + (when ? '<span class="w">' + hesc(when) + '</span>' : '') + '</div>'
-      + '<div class="b"><div class="ttl">' + hesc(s.name || "Booking") + '</div>'
+
+    const sideCls = idx % 2 === 0 ? "side-r" : "side-l";
+    const startAttr = hesc(s.start || "");
+    const endAttr = hesc(s.end || "");
+    const wxSlot = s.start ? ('<span class="wx-slot" data-wx-at="' + hesc(s.start) + '" data-seg-type="' + hesc(typeKey) + '"></span>') : '';
+
+    return '<div class="tl-item ' + sideCls + '" data-idx="' + idx + '" data-start="' + startAttr + '" data-end="' + endAttr + '" style="--nc:' + col + '">'
+      + '<div class="tl-opp">'
+      + (when ? '<div class="opp-when">' + hesc(when) + '</div>' : '')
+      + '<div class="opp-meta">' + wxSlot + '<span class="rt-pill" data-rt-pill></span></div>'
+      + '</div>'
+      + '<div class="tl-axis"><span class="tl-line-top"></span><span class="tl-dot" title="' + hesc(typeLabel) + '">' + ico + '</span><span class="tl-line-bot"></span></div>'
+      + '<div class="tl-card">'
+      + '<div class="card-head">'
+      + '<span class="t-badge" style="color:' + col + ';background:' + col + '18">' + hesc(typeLabel) + '</span>'
+      + (when ? '<span class="mob-when">' + hesc(when) + '</span>' : '')
+      + '<span class="mob-rt" data-rt-pill-m></span>'
+      + '</div>'
+      + (wxSlot ? '<div class="mob-wx">' + wxSlot + '</div>' : '')
+      + '<div class="rt-prog" data-rt-prog></div>'
+      + '<div class="ttl">' + hesc(s.name || "行程項目") + '</div>'
       + (s.note ? '<div class="n">' + hesc(s.note) + '</div>' : '')
-      + (s.address ? '<div class="a">' + hesc(s.address) + '</div>' : '')
-      + gpxHtml + menuHtml + segAttHtml
+      + (addrText || mapsUrl ? '<div class="a">' + (addrText ? '<span>📍 ' + hesc(addrText) + '</span>' : '') + (mapsUrl ? ' <a class="map-link" href="' + hesc(mapsUrl) + '" target="_blank" rel="noopener">導航 ↗</a>' : '') + '</div>' : '')
+      + fbHtml + gpxHtml + menuHtml + segAttHtml
       + '</div></div>';
+  };
+
+  const timelineBody = dayGroups.map((grp, gi) => {
+    let dayTitle = "";
+    let dayDateIso = "";
+    if (undecided) {
+      dayTitle = "Day " + grp.key.replace(/^D/, "") + " · 第 " + grp.key.replace(/^D/, "") + " 天";
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(grp.key)) {
+      dayDateIso = grp.key;
+      const dayNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start))
+        ? (Math.round((new Date(grp.key + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
+        : (gi + 1);
+      dayTitle = "Day " + Math.max(1, dayNum) + " · " + fmtDateShort(grp.key) + " (" + fmtWeekday(grp.key) + ")";
+    } else {
+      dayTitle = "未排定時間";
+    }
+    return '<section class="tl-day-sec" data-day="' + hesc(grp.key) + '">'
+      + '<div class="tl-milestone">'
+      + '<div class="ms-pill"><span class="ms-ttl">' + hesc(dayTitle) + '</span>'
+      + (dayDateIso ? '<span class="ms-wx" data-daywx="' + hesc(dayDateIso) + '"></span>' : '')
+      + '</div></div>'
+      + grp.items.map(renderItem).join("")
+      + '</section>';
   }).join("");
+
+  const dayTabsHtml = dayGroups.length > 1
+    ? ('<div class="day-tabs" id="dayTabs"><button type="button" class="day-tab active" data-dayfilter="all">全部 (' + segs.length + ')</button>'
+      + dayGroups.map((grp, gi) => {
+          const lbl = undecided ? ("Day " + grp.key.replace(/^D/, "")) : (/^\d{4}-\d{2}-\d{2}$/.test(grp.key) ? ("D" + (gi + 1) + " · " + fmtDateShort(grp.key)) : "其他");
+          const dWx = /^\d{4}-\d{2}-\d{2}$/.test(grp.key) ? (' <span class="tab-wx" data-tabwx="' + hesc(grp.key) + '"></span>') : '';
+          return '<button type="button" class="day-tab" data-dayfilter="' + hesc(grp.key) + '">' + hesc(lbl) + dWx + '</button>';
+        }).join("")
+      + '</div>')
+    : "";
+
   const tripLinksHtml = (Array.isArray(t.links) && t.links.length)
     ? ('<div class="sec-box"><h3>🔗 參考連結</h3>' + t.links.map((l) =>
         '<a class="lnk-item" href="' + hesc(l.url) + '" target="_blank" rel="noopener"><b>' + hesc(l.title || l.url) + '</b>'
@@ -5875,31 +5982,261 @@ function shareTripHtml(t) {
     ? ('<div class="sec-box"><h3>📂 旅程附件</h3><div class="att-row">' + tripAtts.map((a) =>
         '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div></div>')
     : "";
+  const totalDays = tripDayCount(t);
   const dateLabel = undecided
-    ? ("時間未定 · " + tripDayCount(t) + " 天" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
-    : (fmtDateShort(t.start) + " – " + fmtDateShort(t.end));
-  return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-    + "<title>" + hesc(t.label || t.to || "Trip") + "</title>"
-    + "<style>body{font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans TC',sans-serif;background:#ECE7DC;color:#16130c;margin:0;padding:28px 16px;display:flex;justify-content:center;font-size:16px;line-height:1.6}"
-    + "main{max-width:680px;width:100%}h1{font-size:28px;line-height:1.25;margin:0 0 6px}.d{color:#5e5648;margin:0 0 22px;font-size:15px}"
-    + ".p{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid rgba(22,19,12,.12);border-radius:16px;padding:16px 18px;margin-bottom:12px}"
-    + ".p-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}"
-    + ".t{font-size:14px;font-weight:700;color:#1b8a57;background:rgba(27,138,87,.1);padding:3px 10px;border-radius:999px}"
-    + ".t.hike{color:#0D9488;background:rgba(13,148,136,.12)}"
-    + ".w{font-size:14px;font-family:ui-monospace,monospace;color:#5e5648}"
-    + ".b{width:100%;min-width:0;line-height:1.65;font-size:15px}.ttl{font-weight:700;font-size:17px;color:#16130c;margin-bottom:3px}.n{color:#16130c;margin-top:2px}.a{color:#5e5648;margin-top:3px}"
-    + ".gpx-box,.menu-box{margin-top:10px;padding:10px 12px;background:#f7f4ec;border:1px solid #e5decd;border-radius:10px}"
-    + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;font-weight:600;color:#0f5132;font-family:ui-monospace,monospace}"
+    ? ("時間未定 · " + totalDays + " 天" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
+    : (fmtDateShort(t.start) + " – " + fmtDateShort(t.end) + " (" + totalDays + " 天)");
+  const clientPayload = JSON.stringify({
+    to: t.to || "",
+    from: t.from || "",
+    start: t.start || "",
+    end: t.end || "",
+    undecided: undecided,
+    timezone: t.timezone || "",
+    gpxCoord: gpxCoord
+  }).replace(/</g, "\\u003c");
+
+  return '<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+    + "<title>" + hesc(t.label || t.to || "Trip") + " · 888travel</title>"
+    + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    + '<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">'
+    + "<style>"
+    + ":root{--bg:#ECE7DC;--card:#FFFFFF;--soft:#F7F4EC;--ink:#16130C;--muted:#5E5648;--line:rgba(22,19,12,.12);--coral:#FF5A35;--teal:#0D9488;--green:#1B8A57;--amber:#D97706;--mono:'JetBrains Mono',ui-monospace,monospace;--body:'Noto Sans TC',-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',sans-serif}"
+    + "*{box-sizing:border-box}body{font-family:var(--body);background:var(--bg);color:var(--ink);margin:0;padding:24px 16px 48px;font-size:16px;line-height:1.6}"
+    + "main{max-width:960px;margin:0 auto}"
+    + ".hero{background:var(--ink);color:#F4EFE4;border-radius:24px;padding:24px 26px;box-shadow:0 24px 48px -28px rgba(22,19,12,.5)}"
+    + ".hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}"
+    + ".route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(244,239,228,.12);border:1px solid rgba(244,239,228,.2);padding:4px 12px;border-radius:999px}"
+    + ".rt-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.2);color:#FFB3A1;border:1px solid rgba(255,90,53,.4);display:inline-flex;align-items:center;gap:6px}"
+    + ".rt-phase.live{background:rgba(27,138,87,.25);color:#86EFAC;border-color:rgba(134,239,172,.45)}"
+    + ".rt-phase.done{background:rgba(244,239,228,.12);color:rgba(244,239,228,.75);border-color:rgba(244,239,228,.2)}"
+    + "h1{font-size:clamp(24px,4vw,34px);line-height:1.25;margin:0 0 6px;font-weight:700}"
+    + ".hero-sub{color:rgba(244,239,228,.78);font-size:15px;margin:0 0 16px}"
+    + ".telemetry{display:grid;grid-template-columns:1fr 1fr;gap:12px}"
+    + ".tele-card{background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:12px 15px;display:flex;flex-direction:column;gap:4px}"
+    + ".tele-k{font-size:14px;color:rgba(244,239,228,.68);display:flex;align-items:center;justify-content:space-between;gap:8px}"
+    + ".tele-v{font-size:16px;font-weight:700;color:#FFF;font-variant-numeric:tabular-nums}"
+    + ".tele-sub{font-size:14px;color:rgba(244,239,228,.82);display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:2px}"
+    + ".wx-warn{display:inline-block;background:rgba(232,154,43,.22);color:#FCD34D;border:1px solid rgba(252,211,77,.35);padding:2px 9px;border-radius:8px;font-size:14px;font-weight:600;margin-top:4px}"
+    + ".tl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 14px}"
+    + ".day-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}"
+    + ".day-tab{border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease}"
+    + ".day-tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}"
+    + ".mode-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(22,19,12,.06);border:1px solid var(--line)}"
+    + ".mode-seg button{border:none;background:transparent;color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer}"
+    + ".mode-seg button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(22,19,12,.12)}"
+    + ".tl-wrap{position:relative;padding:6px 0 12px}"
+    + ".tl-now-banner{display:none;align-items:center;justify-content:center;gap:8px;margin:0 auto 14px;padding:8px 16px;border-radius:999px;background:#FFF7ED;border:1px solid rgba(255,90,53,.35);color:#9A3412;font-size:14px;font-weight:700;width:fit-content;max-width:100%}"
+    + ".tl-now-banner.show{display:flex}"
+    + ".pulse-dot{width:9px;height:9px;border-radius:50%;background:var(--coral);display:inline-block;animation:pulseRing 1.8s infinite}"
+    + "@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(255,90,53,.55)}70%{box-shadow:0 0 0 8px rgba(255,90,53,0)}100%{box-shadow:0 0 0 0 rgba(255,90,53,0)}}"
+    + ".tl-milestone{display:flex;justify-content:center;margin:18px 0 14px;position:relative;z-index:2}"
+    + ".ms-pill{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px 12px;background:var(--ink);color:#F4EFE4;padding:8px 18px;border-radius:999px;font-size:14.5px;font-weight:700;box-shadow:0 6px 16px rgba(22,19,12,.16)}"
+    + ".ms-wx{font-weight:500;font-size:14px;color:#FDE68A}"
+    + ".tl-item{display:grid;grid-template-columns:1fr 52px 1fr;align-items:stretch;position:relative}"
+    + ".tl-axis{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;position:relative}"
+    + ".tl-line-top,.tl-line-bot{width:2px;flex:1;background:rgba(22,19,12,.18);min-height:14px}"
+    + ".tl-item:first-of-type .tl-line-top{background:transparent}"
+    + ".tl-item:last-of-type .tl-line-bot{background:transparent}"
+    + ".tl-dot{width:38px;height:38px;border-radius:50%;background:var(--card);border:2.5px solid var(--nc);color:var(--nc);display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 2px 8px rgba(22,19,12,.08);z-index:2;transition:all .2s ease}"
+    + ".tl-item.is-done .tl-dot{background:#E7F5EE;border-color:var(--green);color:var(--green)}"
+    + ".tl-item.is-done .tl-line-top,.tl-item.is-done .tl-line-bot{background:var(--green)}"
+    + ".tl-item.is-done .tl-card{opacity:.82}"
+    + ".tl-item.is-live .tl-dot{background:var(--coral);border-color:var(--coral);color:#fff;animation:pulseRing 1.8s infinite}"
+    + ".tl-item.is-live .tl-card{border-color:var(--coral);box-shadow:0 10px 28px -12px rgba(255,90,53,.35)}"
+    + ".tl-item.is-next .tl-dot{background:var(--nc);color:#fff}"
+    + ".tl-item.is-next .tl-card{border-color:rgba(22,19,12,.28)}"
+    + ".tl-opp{grid-row:1;padding:12px 14px 20px;display:flex;flex-direction:column;justify-content:flex-start;gap:5px}"
+    + ".tl-card{grid-row:1;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:16px;min-width:0;box-shadow:0 4px 14px -8px rgba(22,19,12,.14)}"
+    + ".tl-item.side-r .tl-opp{grid-column:1;align-items:flex-end;text-align:right}"
+    + ".tl-item.side-r .tl-card{grid-column:3}"
+    + ".tl-item.side-l .tl-opp{grid-column:3;align-items:flex-start;text-align:left}"
+    + ".tl-item.side-l .tl-card{grid-column:1}"
+    + ".opp-when{font-family:var(--mono);font-size:14.5px;font-weight:700;color:var(--ink)}"
+    + ".opp-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
+    + ".tl-item.side-r .opp-meta{justify-content:flex-end}"
+    + ".wx-slot:empty,.rt-pill:empty,.mob-rt:empty,.mob-wx:empty,.tab-wx:empty,.ms-wx:empty{display:none}"
+    + ".wx-chip{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(13,148,136,.1);color:#0F5132;border:1px solid rgba(13,148,136,.22)}"
+    + ".wx-chip.rain{background:rgba(217,119,6,.12);color:#92400E;border-color:rgba(217,119,6,.3)}"
+    + ".rt-pill{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px}"
+    + ".rt-pill.done{background:rgba(27,138,87,.12);color:var(--green)}"
+    + ".rt-pill.live{background:rgba(255,90,53,.14);color:var(--coral)}"
+    + ".rt-pill.next{background:rgba(30,64,255,.1);color:#1E40FF}"
+    + ".rt-pill.up{background:rgba(22,19,12,.06);color:var(--muted)}"
+    + ".card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}"
+    + ".t-badge{font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px}"
+    + ".mob-when,.mob-wx,.mob-rt{display:none}"
+    + ".rt-prog{display:none;height:5px;border-radius:999px;background:rgba(255,90,53,.15);overflow:hidden;margin:6px 0 8px}"
+    + ".rt-prog.show{display:block}.rt-prog>i{display:block;height:100%;background:var(--coral);border-radius:999px}"
+    + ".ttl{font-weight:700;font-size:17.5px;line-height:1.35;color:var(--ink);margin-bottom:4px;overflow-wrap:anywhere}"
+    + ".n{font-size:15px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}"
+    + ".a{font-size:14.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}"
+    + ".map-link{display:inline-flex;align-items:center;gap:3px;font-size:14px;font-weight:700;color:#1E40FF;text-decoration:none;background:rgba(30,64,255,.08);padding:2px 10px;border-radius:999px}"
+    + ".fb-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);font-size:14px;color:var(--ink)}"
+    + ".fb-tag{font-weight:700;color:var(--amber)}.fb-note{color:var(--muted);margin-top:3px}"
+    + ".gpx-box,.menu-box{margin-top:10px;padding:10px 12px;background:var(--soft);border:1px solid #e5decd;border-radius:12px}"
+    + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;font-weight:600;color:#0f5132;font-family:var(--mono)}"
     + ".gpx-svg{width:100%;height:44px;margin-top:6px;display:block}"
-    + ".menu-hdr{font-size:14px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0;border-top:1px dashed #e5decd}"
-    + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:14px;padding:4px 12px;border-radius:999px;background:#efe9db;color:#16130c;text-decoration:none;border:1px solid #dcd3bf}"
-    + ".sec-box{background:#fff;border:1px solid rgba(22,19,12,.12);border-radius:16px;padding:16px 18px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:16px}"
-    + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:#16130c;text-decoration:none;font-size:15px}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:14px;color:#5e5648;margin-top:2px}.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:#f0eadc;color:#5e5648}"
-    + "footer{margin-top:22px;color:#756d5e;font-size:14px}</style>"
-    + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + "</p>"
-    + (rows || "<p class='d'>尚無行程細項。</p>")
+    + ".menu-hdr{font-size:14px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:4px 0;border-top:1px dashed #e5decd}"
+    + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:14px;padding:4px 12px;border-radius:999px;background:#efe9db;color:var(--ink);text-decoration:none;border:1px solid #dcd3bf}"
+    + ".sec-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:16px}"
+    + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:var(--ink);text-decoration:none;font-size:15px}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:14px;color:var(--muted);margin-top:2px}.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:#f0eadc;color:var(--muted)}"
+    + "footer{margin-top:26px;text-align:center;color:#756d5e;font-size:14px}"
+    + "body.tl-vert .tl-milestone{justify-content:flex-start}"
+    + "body.tl-vert .tl-item{grid-template-columns:42px 1fr}"
+    + "body.tl-vert .tl-axis{grid-column:1}"
+    + "body.tl-vert .tl-opp{display:none}"
+    + "body.tl-vert .tl-item .tl-card{grid-column:2!important}"
+    + "body.tl-vert .mob-when,body.tl-vert .mob-rt{display:inline-flex}"
+    + "body.tl-vert .mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}"
+    + "body.tl-vert .mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
+    + "@media(max-width:759px){"
+    + ".telemetry{grid-template-columns:1fr}.mode-seg{display:none}"
+    + ".tl-milestone{justify-content:flex-start}"
+    + ".tl-item{grid-template-columns:40px 1fr}"
+    + ".tl-axis{grid-column:1}"
+    + ".tl-opp{display:none}"
+    + ".tl-item .tl-card{grid-column:2!important;padding:14px 15px}"
+    + ".mob-when,.mob-rt{display:inline-flex}.mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
+    + "}"
+    + "</style>"
+    + '<main>'
+    + '<section class="hero">'
+    + '<div class="hero-top"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + (t.to || "目的地")) + '</span><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div>'
+    + '<h1>' + hesc(t.label || t.to || "Trip") + '</h1>'
+    + '<p class="hero-sub">' + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + '</p>'
+    + '<div class="telemetry">'
+    + '<div class="tele-card"><div class="tele-k"><span>🕒 目的地真實時間</span><span id="tzLabel">' + hesc(t.timezone || "Asia/Taipei") + '</span></div><div class="tele-v" id="liveClock">--:--:--</div><div class="tele-sub" id="liveNext">讀取行程時間軸…</div></div>'
+    + '<div class="tele-card"><div class="tele-k"><span>🌤️ 即時氣象與預報</span><span id="wxLocLabel">' + hesc(t.to || "") + '</span></div><div class="tele-v" id="liveWxNow">偵測天氣中…</div><div class="tele-sub" id="liveWxDays"></div></div>'
+    + '</div></section>'
+    + '<div class="tl-bar">' + dayTabsHtml
+    + '<div class="mode-seg" id="modeSeg"><button type="button" class="active" data-mode="alt">交錯時間軸</button><button type="button" data-mode="vert">垂直單側軸</button></div>'
+    + '</div>'
+    + '<div class="tl-now-banner" id="nowBanner"><span class="pulse-dot"></span><span id="nowBannerTxt"></span></div>'
+    + '<div class="tl-wrap" id="tlWrap">' + (timelineBody || '<p>尚無行程細項。</p>') + '</div>'
     + tripLinksHtml + tripAttsHtml
-    + "<footer>唯讀分享頁 · 行程與原旅程即時同步</footer></main>";
+    + '<footer>唯讀分享頁 · 行程、即時時間與氣象自動同步</footer></main>'
+    + '<script>'
+    + '(function(){'
+    + 'var TRIP=' + clientPayload + ';'
+    + 'var tz=TRIP.timezone||"Asia/Taipei";'
+    + 'var modeSeg=document.getElementById("modeSeg");'
+    + 'if(modeSeg){modeSeg.onclick=function(e){var b=e.target.closest("[data-mode]");if(!b)return;var m=b.getAttribute("data-mode");document.body.classList.toggle("tl-vert",m==="vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});try{localStorage.setItem("share:tlmode",m);}catch(err){}};'
+    + 'try{if(localStorage.getItem("share:tlmode")==="vert"){document.body.classList.add("tl-vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x.getAttribute("data-mode")==="vert");});}}catch(err){}}'
+    + 'var dayTabs=document.getElementById("dayTabs");'
+    + 'if(dayTabs){dayTabs.onclick=function(e){var b=e.target.closest("[data-dayfilter]");if(!b)return;var df=b.getAttribute("data-dayfilter");dayTabs.querySelectorAll(".day-tab").forEach(function(x){x.classList.toggle("active",x===b);});document.querySelectorAll(".tl-day-sec").forEach(function(sec){sec.style.display=(df==="all"||sec.getAttribute("data-day")===df)?"":"none";});};}'
+    + 'function wallToEpoch(iso,zone){'
+    + '  if(!iso)return NaN;var m=String(iso).trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2}))?)?/);'
+    + '  if(!m)return NaN;var y=+m[1],mo=+m[2],d=+m[3],hh=+(m[4]||0),mm=+(m[5]||0),ss=+(m[6]||0);'
+    + '  var utc=Date.UTC(y,mo-1,d,hh,mm,ss);if(!zone)return utc;'
+    + '  try{var ps=new Intl.DateTimeFormat("en-US",{timeZone:zone,hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(utc));'
+    + '  var mp={};ps.forEach(function(p){if(p.type!=="literal")mp[p.type]=+p.value;});var hv=mp.hour===24?0:mp.hour;'
+    + '  return utc-(Date.UTC(mp.year,mp.month-1,mp.day,hv,mp.minute,mp.second)-utc);}catch(e){return utc;}'
+    + '}'
+    + 'function fmtDiff(ms){var sec=Math.max(0,Math.floor(ms/1000)),d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60);if(d>0)return d+"天"+h+"小時";if(h>0)return h+"小時"+m+"分";return Math.max(1,m)+"分鐘";}'
+    + 'function updateClock(){'
+    + '  var now=Date.now();'
+    + '  try{var clk=new Intl.DateTimeFormat("zh-TW",{timeZone:tz,month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(now));'
+    + '  document.getElementById("liveClock").textContent=clk;}catch(e){document.getElementById("liveClock").textContent=new Date(now).toLocaleString();}'
+    + '  var items=Array.prototype.slice.call(document.querySelectorAll(".tl-item"));'
+    + '  var liveItem=null,nextItem=null;'
+    + '  items.forEach(function(el){'
+    + '    el.classList.remove("is-done","is-live","is-next");'
+    + '    var stS=el.getAttribute("data-start"),enS=el.getAttribute("data-end");'
+    + '    var stMs=wallToEpoch(stS,tz),enMs=wallToEpoch(enS,tz);'
+    + '    if(isNaN(enMs)&&!isNaN(stMs)){enMs=(stS&&stS.length>10)?(stMs+3600e3):(stMs+86400e3);}'
+    + '    var state="up",lbl="";'
+    + '    if(!isNaN(stMs)){'
+    + '      if(now>enMs){state="done";lbl="✓ 已完成";el.classList.add("is-done");}'
+    + '      else if(now>=stMs&&now<=enMs){state="live";lbl="● 進行中";el.classList.add("is-live");if(!liveItem)liveItem=el;}'
+    + '      else if(!nextItem){state="next";lbl="⏳ "+fmtDiff(stMs-now)+"後";el.classList.add("is-next");nextItem={el:el,ms:stMs};}'
+    + '      else{lbl="待出發";}'
+    + '    }'
+    + '    var p1=el.querySelector("[data-rt-pill]"),p2=el.querySelector("[data-rt-pill-m]"),pg=el.querySelector("[data-rt-prog]");'
+    + '    if(p1){p1.className="rt-pill "+state;p1.textContent=lbl;}'
+    + '    if(p2){p2.className="rt-pill mob-rt "+state;p2.textContent=lbl;}'
+    + '    if(pg){if(state==="live"&&enMs>stMs){var pct=Math.max(4,Math.min(100,Math.round(((now-stMs)/(enMs-stMs))*100)));pg.className="rt-prog show";pg.innerHTML="<i style=\\"width:"+pct+"%\\"></i>";}else{pg.className="rt-prog";pg.innerHTML="";}}'
+    + '  });'
+    + '  var phaseEl=document.getElementById("rtPhase"),nextEl=document.getElementById("liveNext"),banEl=document.getElementById("nowBanner"),banTxt=document.getElementById("nowBannerTxt");'
+    + '  if(TRIP.undecided){phaseEl.className="rt-phase";phaseEl.textContent="🗓️ 時間未定版本";nextEl.textContent="共 "+items.length+" 個行程節點";return;}'
+    + '  var tripSt=wallToEpoch((TRIP.start||"")+"T00:00:00",tz),tripEn=wallToEpoch((TRIP.end||"")+"T23:59:59",tz);'
+    + '  if(liveItem){'
+    + '    var ttl=(liveItem.querySelector(".ttl")||{}).textContent||"";'
+    + '    phaseEl.className="rt-phase live";phaseEl.textContent="● 旅途進行中";'
+    + '    nextEl.textContent="現在進行："+ttl;'
+    + '    banEl.className="tl-now-banner show";banTxt.textContent="目前正在進行："+ttl;'
+    + '  }else if(nextItem){'
+    + '    var ttlN=(nextItem.el.querySelector(".ttl")||{}).textContent||"";'
+    + '    var isBeforeTrip=!isNaN(tripSt)&&now<tripSt;'
+    + '    phaseEl.className=isBeforeTrip?"rt-phase":"rt-phase live";'
+    + '    phaseEl.textContent=isBeforeTrip?("⏳ 距離出發 "+fmtDiff(tripSt-now)):"● 旅途進行中";'
+    + '    nextEl.textContent="下一站 ("+fmtDiff(nextItem.ms-now)+"後)："+ttlN;'
+    + '    banEl.className="tl-now-banner show";banTxt.textContent="下一站倒數 "+fmtDiff(nextItem.ms-now)+" · "+ttlN;'
+    + '  }else if(!isNaN(tripEn)&&now>tripEn){'
+    + '    phaseEl.className="rt-phase done";phaseEl.textContent="✓ 旅程已圓滿結束";'
+    + '    nextEl.textContent="共完成 "+items.length+" 個行程站點";banEl.className="tl-now-banner";'
+    + '  }else{phaseEl.className="rt-phase";phaseEl.textContent="已同步";nextEl.textContent="";}'
+    + '}'
+    + 'updateClock();setInterval(updateClock,1000);'
+    + 'function wIcon(c){c=+c;if(c===0)return"☀️";if(c<=3)return"⛅";if(c<=48)return"🌫️";if(c<=67)return"🌧️";if(c<=77)return"❄️";if(c<=82)return"🌦️";if(c<=86)return"🌨️";return"⛈️";}'
+    + 'function wDesc(c){c=+c;if(c===0)return"晴朗";if(c<=2)return"多雲時晴";if(c===3)return"陰天多雲";if(c<=48)return"起霧";if(c<=55)return"毛毛雨";if(c<=67)return"下雨";if(c<=77)return"降雪";if(c<=82)return"陣雨";return"雷雨";}'
+    + 'async function geoSearch(q,lang){try{var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language="+(lang||"zh")+"&name="+encodeURIComponent(q));if(!r.ok)return null;var d=await r.json();return (d.results&&d.results[0])||null;}catch(e){return null;}}'
+    + 'async function resolveGeo(name){'
+    + '  if(TRIP.gpxCoord)return {latitude:TRIP.gpxCoord.lat,longitude:TRIP.gpxCoord.lon,name:name||"目的地",timezone:tz};'
+    + '  var clean=String(name||"").trim();if(!clean)return null;'
+    + '  var cands=[clean];'
+    + '  var stripped=clean.replace(/^(台灣|臺灣)?(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|嘉義|南投|彰化|雲林|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)[市縣]?/,"").trim();'
+    + '  if(stripped&&cands.indexOf(stripped)<0)cands.push(stripped);'
+    + '  clean.split(/[·・→\\-\\s,，/]+/).forEach(function(p){if(p&&cands.indexOf(p)<0)cands.push(p);});'
+    + '  if(stripped.length>=4){for(var l=Math.min(4,stripped.length);l>=2;l--){for(var i=0;i<=stripped.length-l;i++){var sub=stripped.slice(i,i+l);if(cands.indexOf(sub)<0)cands.push(sub);}}}'
+    + '  for(var i=0;i<cands.length;i++){var g=await geoSearch(cands[i],"zh")||await geoSearch(cands[i],"en");if(g)return g;}'
+    + '  return null;'
+    + '}'
+    + 'async function loadWeather(){'
+    + '  var nowEl=document.getElementById("liveWxNow"),daysEl=document.getElementById("liveWxDays");'
+    + '  try{'
+    + '    var g=await resolveGeo(TRIP.to);'
+    + '    if(!g){nowEl.textContent="暫無目的地座標";return;}'
+    + '    if(!TRIP.timezone&&g.timezone){tz=g.timezone;document.getElementById("tzLabel").textContent=tz;updateClock();}'
+    + '    var base="https://api.open-meteo.com/v1/forecast?latitude="+g.latitude+"&longitude="+g.longitude+"&timezone=auto&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code";'
+    + '    var url=base;'
+    + '    var today=new Date();'
+    + '    if(!TRIP.undecided&&TRIP.start&&TRIP.end){'
+    + '      var sDt=new Date(TRIP.start+"T00:00:00"),eDt=new Date(TRIP.end+"T00:00:00");'
+    + '      if((sDt-today)/864e5<=14&&(eDt-today)/864e5>=-2){url=base+"&start_date="+TRIP.start+"&end_date="+TRIP.end;}'
+    + '    }'
+    + '    var r=await fetch(url);if(!r.ok)throw new Error("wx");var d=await r.json();'
+    + '    if(d.current){nowEl.textContent="當地現況 "+wIcon(d.current.weather_code)+" "+Math.round(d.current.temperature_2m)+"°C · "+wDesc(d.current.weather_code);}'
+    + '    var dy=d.daily||{},times=dy.time||[];'
+    + '    var sumHtml=[],rainAlert=false;'
+    + '    times.slice(0,5).forEach(function(dt,idx){'
+    + '      var hi=Math.round((dy.temperature_2m_max||[])[idx]),lo=Math.round((dy.temperature_2m_min||[])[idx]),wc=(dy.weather_code||[])[idx],pr=(dy.precipitation_probability_max||[])[idx];'
+    + '      var sr=((dy.sunrise||[])[idx]||"").slice(11,16),ss=((dy.sunset||[])[idx]||"").slice(11,16);'
+    + '      var pParts=dt.split("-");var dShort=(+pParts[1])+"/"+(+pParts[2]);'
+    + '      var chip=dShort+" "+wIcon(wc)+" "+lo+"–"+hi+"°C"+(pr!=null?" 💧"+pr+"%":"");'
+    + '      if(pr>=40)rainAlert=true;'
+    + '      sumHtml.push("<span>"+chip+"</span>");'
+    + '      document.querySelectorAll("[data-daywx=\\""+dt+"\\"]").forEach(function(el){el.textContent=wIcon(wc)+" "+lo+"–"+hi+"°C"+(pr!=null?" · 💧"+pr+"%":"")+(sr&&ss?" · 🌅"+sr+" 🌇"+ss:"");});'
+    + '      document.querySelectorAll("[data-tabwx=\\""+dt+"\\"]").forEach(function(el){el.textContent=wIcon(wc)+" "+lo+"–"+hi+"°";});'
+    + '    });'
+    + '    if(rainAlert){sumHtml.push("<span class=\\"wx-warn\\">☔ 部分時段降雨機率偏高，建議備妥雨具或啟用備案</span>");}'
+    + '    daysEl.innerHTML=sumHtml.join("");'
+    + '    var hr=d.hourly||{},hTime=hr.time||[];'
+    + '    if(hTime.length){'
+    + '      document.querySelectorAll("[data-wx-at]").forEach(function(slot){'
+    + '        var raw=slot.getAttribute("data-wx-at")||"";if(raw.length<13)return;'
+    + '        var targetHour=raw.slice(0,13)+":00";'
+    + '        var hiIdx=hTime.indexOf(targetHour);if(hiIdx<0)return;'
+    + '        var temp=Math.round(hr.temperature_2m[hiIdx]),wc=hr.weather_code[hiIdx],pr=hr.precipitation_probability?hr.precipitation_probability[hiIdx]:null;'
+    + '        var isRain=(pr!=null&&pr>=40)||wc>=51;'
+    + '        slot.innerHTML="<span class=\\"wx-chip"+(isRain?" rain":"")+"\\">"+wIcon(wc)+" "+temp+"°C"+(pr!=null?" · 💧"+pr+"%":"")+"</span>";'
+    + '      });'
+    + '    }'
+    + '  }catch(e){nowEl.textContent="氣象載入失敗，請稍後重整";}'
+    + '}'
+    + 'loadWeather();'
+    + '})();'
+    + '</script></html>';
 }
 // Minimal, standards-happy ICS: one all-day event per trip, plans in the description.
 function icsEscape(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
