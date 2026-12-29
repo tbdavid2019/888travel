@@ -15,6 +15,11 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
 
+    // Serve SPA shell for direct deep-link routes (/app/trip/:id, /app/calendar, etc.)
+    if ((url.pathname === "/app" || url.pathname.startsWith("/app/")) && (request.method === "GET" || request.method === "HEAD") && env.ASSETS) {
+      return env.ASSETS.fetch(new Request(new URL("/app", url.origin), request));
+    }
+
     // --- Auto-migrate legacy single-user data on first run
     await ensureMultiTenantMigration(env);
 
@@ -5795,14 +5800,28 @@ function shareTripHtml(t) {
     return '<svg class="gpx-svg" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">'
       + '<polyline fill="none" stroke="#0D9488" stroke-width="2" points="' + coords + '"/></svg>';
   };
-  const rows = segs.map((s) => {
-    let when = "";
+  const fmtDateShort = (iso) => {
+    if (!iso) return "";
+    const parts = String(iso).slice(0, 10).split("-");
+    return parts.length === 3 ? (Number(parts[1]) + "月" + Number(parts[2]) + "日") : iso;
+  };
+  const fmtShareWhen = (s) => {
     if (s.start) {
-      when = s.start + (s.end && s.end !== s.start ? " – " + s.end : "");
-    } else if (s.day) {
-      when = "Day " + s.day + (s.endDay && s.endDay > s.day ? "–" + s.endDay : "")
+      const sd = s.start.slice(0, 10), st = s.start.length > 10 ? s.start.slice(11, 16) : "";
+      if (!s.end || s.end === s.start) return fmtDateShort(sd) + (st ? " " + st : "");
+      const ed = s.end.slice(0, 10), et = s.end.length > 10 ? s.end.slice(11, 16) : "";
+      if (sd === ed) return fmtDateShort(sd) + (st ? " " + st : "") + (et && et !== st ? " – " + et : "");
+      return fmtDateShort(sd) + (st ? " " + st : "") + " – " + fmtDateShort(ed) + (et ? " " + et : "");
+    }
+    if (s.day) {
+      return "第 " + s.day + (s.endDay && s.endDay > s.day ? "–" + s.endDay : "") + " 天"
         + (s.startTime ? " " + s.startTime + (s.endTime ? "–" + s.endTime : "") : "");
     }
+    return "";
+  };
+  const typeNames = { flight: "航班", hotel: "住宿", restaurant: "餐廳", rail: "鐵路", car: "租車", ride: "接駁", hike: "健行", other: "景點" };
+  const rows = segs.map((s) => {
+    const when = fmtShareWhen(s);
     let gpxHtml = "";
     if (s.gpx && s.gpx.distanceKm) {
       const g = s.gpx;
@@ -5825,7 +5844,7 @@ function shareTripHtml(t) {
       const cur = s.menu.currency ? (hesc(s.menu.currency) + " ") : "";
       const est = pre.reduce((acc, it) => acc + (Number(it.price) || 0) * (it.qty || 0), 0);
       menuHtml = '<div class="menu-box">'
-        + '<div class="menu-hdr">🍽️ ' + (pre.length ? ('已預選點餐 (' + pre.length + ' 項' + (est > 0 ? ' · 預估 ' + cur + est : '') + ')') : ('菜單摘要 (' + s.menu.items.length + ' 道)')) + '</div>'
+        + '<div class="menu-hdr">🍽️ ' + (pre.length ? ('已預選 (' + pre.length + ' 項' + (est > 0 ? ' · ' + cur + est : '') + ')') : ('菜單 (' + s.menu.items.length + ' 道)')) + '</div>'
         + showItems.map((it) => '<div class="menu-row"><span>' + (it.recommended ? '⭐ ' : '') + hesc(it.name) + (it.qty ? ' <b>×' + it.qty + '</b>' : '') + (it.forWhom ? ' (' + hesc(it.forWhom) + ')' : '') + '</span>'
           + '<span>' + (it.price != null ? cur + it.price : hesc(it.priceText || '')) + '</span></div>').join("")
         + '</div>';
@@ -5835,13 +5854,17 @@ function shareTripHtml(t) {
       ? ('<div class="att-row">' + segAtts.map((a) => '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div>')
       : "";
     const badgeCls = s.type === "hike" ? "t hike" : "t";
-    return '<div class="p"><div class="' + badgeCls + '">' + hesc(s.type || "plan") + '</div><div class="b"><b>' + hesc(s.name || "Booking") + "</b>"
-      + (s.note ? "<br>" + hesc(s.note) : "") + (s.address ? '<br><span class="a">' + hesc(s.address) + "</span>" : "")
+    const typeLabel = typeNames[s.type] || s.type || "行程";
+    return '<div class="p">'
+      + '<div class="p-top"><span class="' + badgeCls + '">' + hesc(typeLabel) + '</span>' + (when ? '<span class="w">' + hesc(when) + '</span>' : '') + '</div>'
+      + '<div class="b"><div class="ttl">' + hesc(s.name || "Booking") + '</div>'
+      + (s.note ? '<div class="n">' + hesc(s.note) + '</div>' : '')
+      + (s.address ? '<div class="a">' + hesc(s.address) + '</div>' : '')
       + gpxHtml + menuHtml + segAttHtml
-      + '</div><div class="w">' + hesc(when) + "</div></div>";
+      + '</div></div>';
   }).join("");
   const tripLinksHtml = (Array.isArray(t.links) && t.links.length)
-    ? ('<div class="sec-box"><h3>🔗 網友攻略與參考連結</h3>' + t.links.map((l) =>
+    ? ('<div class="sec-box"><h3>🔗 參考連結</h3>' + t.links.map((l) =>
         '<a class="lnk-item" href="' + hesc(l.url) + '" target="_blank" rel="noopener"><b>' + hesc(l.title || l.url) + '</b>'
         + (l.recommendedBy ? ' <span class="tag">' + hesc(l.recommendedBy) + '</span>' : '')
         + (l.summary ? '<div class="lnk-sum">' + hesc(l.summary) + '</div>' : '')
@@ -5849,32 +5872,34 @@ function shareTripHtml(t) {
     : "";
   const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
   const tripAttsHtml = tripAtts.length
-    ? ('<div class="sec-box"><h3>📂 旅程附件檔案</h3><div class="att-row">' + tripAtts.map((a) =>
+    ? ('<div class="sec-box"><h3>📂 旅程附件</h3><div class="att-row">' + tripAtts.map((a) =>
         '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div></div>')
     : "";
   const dateLabel = undecided
-    ? ("時間未定 · " + tripDayCount(t) + " 天行程" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
-    : (hesc(t.start || "") + " – " + hesc(t.end || ""));
+    ? ("時間未定 · " + tripDayCount(t) + " 天" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
+    : (fmtDateShort(t.start) + " – " + fmtDateShort(t.end));
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
     + "<title>" + hesc(t.label || t.to || "Trip") + "</title>"
-    + "<style>body{font-family:-apple-system,Segoe UI,sans-serif;background:#f4efe4;color:#16130c;margin:0;padding:28px 18px;display:flex;justify-content:center}"
-    + "main{max-width:560px;width:100%}h1{font-size:30px;margin:0 0 4px}.d{color:#756d5e;margin:0 0 22px;font-size:15px}"
-    + ".p{display:flex;gap:12px;background:#fff;border:1px solid #e5decd;border-radius:14px;padding:14px 16px;margin-bottom:10px;align-items:flex-start}"
-    + ".t{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1b8a57;background:rgba(27,138,87,.1);padding:3px 8px;border-radius:999px;flex:0 0 auto;margin-top:2px}"
+    + "<style>body{font-family:-apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans TC',sans-serif;background:#ECE7DC;color:#16130c;margin:0;padding:28px 16px;display:flex;justify-content:center;font-size:16px;line-height:1.6}"
+    + "main{max-width:680px;width:100%}h1{font-size:28px;line-height:1.25;margin:0 0 6px}.d{color:#5e5648;margin:0 0 22px;font-size:15px}"
+    + ".p{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid rgba(22,19,12,.12);border-radius:16px;padding:16px 18px;margin-bottom:12px}"
+    + ".p-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}"
+    + ".t{font-size:14px;font-weight:700;color:#1b8a57;background:rgba(27,138,87,.1);padding:3px 10px;border-radius:999px}"
     + ".t.hike{color:#0D9488;background:rgba(13,148,136,.12)}"
-    + ".b{flex:1;line-height:1.5;font-size:15px;min-width:0}.a{color:#756d5e}.w{flex:0 0 auto;font-size:13px;color:#756d5e;white-space:nowrap}"
-    + ".gpx-box,.menu-box{margin-top:8px;padding:8px 10px;background:#f7f4ec;border:1px solid #e5decd;border-radius:10px}"
-    + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;font-weight:600;color:#0f5132;font-family:ui-monospace,monospace}"
-    + ".gpx-svg{width:100%;height:40px;margin-top:6px;display:block}"
-    + ".menu-hdr{font-size:12.5px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0;border-top:1px dashed #e5decd}"
-    + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;background:#efe9db;color:#16130c;text-decoration:none;border:1px solid #dcd3bf}"
-    + ".sec-box{background:#fff;border:1px solid #e5decd;border-radius:14px;padding:14px 16px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:15px}"
-    + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:#16130c;text-decoration:none}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:13px;color:#756d5e;margin-top:2px}.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:#f0eadc;color:#756d5e}"
-    + "footer{margin-top:22px;color:#a9a190;font-size:12px}</style>"
-    + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + dateLabel + (t.timezone ? " · 🕒 " + hesc(t.timezone) : "") + "</p>"
-    + (rows || "<p class='d'>No plans on this trip yet.</p>")
+    + ".w{font-size:14px;font-family:ui-monospace,monospace;color:#5e5648}"
+    + ".b{width:100%;min-width:0;line-height:1.65;font-size:15px}.ttl{font-weight:700;font-size:17px;color:#16130c;margin-bottom:3px}.n{color:#16130c;margin-top:2px}.a{color:#5e5648;margin-top:3px}"
+    + ".gpx-box,.menu-box{margin-top:10px;padding:10px 12px;background:#f7f4ec;border:1px solid #e5decd;border-radius:10px}"
+    + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;font-weight:600;color:#0f5132;font-family:ui-monospace,monospace}"
+    + ".gpx-svg{width:100%;height:44px;margin-top:6px;display:block}"
+    + ".menu-hdr{font-size:14px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0;border-top:1px dashed #e5decd}"
+    + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:14px;padding:4px 12px;border-radius:999px;background:#efe9db;color:#16130c;text-decoration:none;border:1px solid #dcd3bf}"
+    + ".sec-box{background:#fff;border:1px solid rgba(22,19,12,.12);border-radius:16px;padding:16px 18px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:16px}"
+    + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:#16130c;text-decoration:none;font-size:15px}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:14px;color:#5e5648;margin-top:2px}.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:#f0eadc;color:#5e5648}"
+    + "footer{margin-top:22px;color:#756d5e;font-size:14px}</style>"
+    + "<main><h1>" + hesc(t.label || t.to || "Trip") + "</h1><p class='d'>" + hesc(t.to || "") + " · " + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + "</p>"
+    + (rows || "<p class='d'>尚無行程細項。</p>")
     + tripLinksHtml + tripAttsHtml
-    + "<footer>Shared read-only · plans update live as the trip owner adds them</footer></main>";
+    + "<footer>唯讀分享頁 · 行程與原旅程即時同步</footer></main>";
 }
 // Minimal, standards-happy ICS: one all-day event per trip, plans in the description.
 function icsEscape(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }

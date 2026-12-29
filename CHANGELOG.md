@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.12.1] - 2026-12-29
+
+### Improved / 介面降噪、深層路由與排版修正
+- **SPA 路由直達與 History API 整合 ([travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html), [worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js), [wrangler.toml](file:///home/antigravity/tbdavid2019/888travel/wrangler.toml))**：
+  - 新增 `/app/*` 清潔路由（`/app/drafts`、`/app/timeline`、`/app/past`、`/app/calendar`、`/app/map`、`/app/trip/:id`、`/app/trip/:id/:sid`、`/app/settings`、`/app/copilot`），支援網址列同步更新、瀏覽器上一頁/下一頁（`popstate`）及 Worker `env.ASSETS` 直接載入回退。
+- **精簡上方工具列與 Apple HIG 排版修復 ([travel-app.html](file:///home/antigravity/tbdavid2019/888travel/travel-app.html), [worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js))**：
+  - 將頁首控制列收斂為分段式語言切換鈕 `[ 繁 | EN ]` 與 `38px` 圓形圖示按鈕，大幅減少視覺佔用。
+  - 重構唯讀分享頁（`shareTripHtml`）為上標籤＋時間列、下滿寬內文卡片，修正窄螢幕中文斷行成單字孤行問題，並全站落實繁體中文 ≥ 14px 最小字級與 UI 降噪。
+
 ## [2.12.0] - 2026-12-29
 
 ### Added / 全方位旅行檔案庫、多模態智慧匯入與餐廳菜單點餐預選

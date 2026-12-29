@@ -40,10 +40,17 @@
   @keyframes dashFlow{to{background-position:-16px 0}}
 
   /* header */
-  .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;animation:riseIn .6s ease both}
-  .brand h1{font-family:var(--display);font-weight:800;font-size:clamp(54px,9vw,104px);line-height:.82;letter-spacing:-.035em;margin:0 0 12px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:20px;animation:riseIn .6s ease both}
+  .brand h1{font-family:var(--display);font-weight:800;font-size:clamp(54px,9vw,104px);line-height:.82;letter-spacing:-.035em;margin:0 0 10px}
   .brand p{font-size:16px;color:var(--muted);margin:0;max-width:440px;line-height:1.45}
-  .ctl{display:flex;align-items:center;gap:10px;flex-shrink:0;flex-wrap:wrap}
+  .ctl{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}
+  .lang-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(22,19,12,.065);border:1px solid rgba(22,19,12,.12)}
+  .lang-seg button{border:none;background:transparent;color:var(--muted);font-family:var(--body);font-weight:700;font-size:14px;padding:5px 12px;border-radius:999px;cursor:pointer;line-height:1.25;transition:all .15s ease}
+  .lang-seg button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(22,19,12,.12)}
+  .ctl-ico{width:38px;height:38px;padding:0;border-radius:50%;border:1px solid rgba(22,19,12,.12);background:rgba(22,19,12,.055);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .15s ease;flex-shrink:0}
+  .ctl-ico:hover{background:var(--card);box-shadow:0 4px 12px rgba(22,19,12,.08);transform:translateY(-1px)}
+  .ctl-ico:disabled{opacity:.6;cursor:wait}
+  .ctl-ico.spinning svg{animation:copilotSpin .8s linear infinite}
   .status{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.12em;padding:7px 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;text-transform:uppercase}
   .status .dot{width:6px;height:6px;border-radius:50%;display:inline-block;background:currentColor}
   .status.local{color:var(--muted);background:rgba(117,109,94,.1);border:1px solid rgba(117,109,94,.24)}
@@ -845,6 +852,7 @@
     .trip-photo{height:170px;min-height:0}
     .plan{grid-template-columns:1fr;row-gap:6px}
     .plan .pmeta{justify-content:flex-start;flex-wrap:wrap}
+    .plan .when{white-space:normal}
     .trip.menu-open{overflow:visible;position:relative;z-index:20}
     .share-scrim{flex-direction:column;align-items:safe center;justify-content:flex-start;gap:16px;padding:16px}
     .ig-card{width:min(92vw,432px);height:auto}
@@ -990,12 +998,15 @@
       <p id="brandDesc">Every trip - its flights, stays and rides - on one living timeline.</p>
     </div>
     <div class="ctl">
-      <button class="btn" id="copilotBtn" title="AI 行程特助 / AI Travel Copilot"></button>
-      <button class="btn" id="langBtn" title="切換語言 / Switch language">繁中 / EN</button>
-      <button class="btn" id="refreshBtn" style="display:none">Sync now</button>
-      <button class="btn" id="shareBtn">Share</button>
-      <button class="btn" id="helpBtn">Help</button>
-      <button class="btn" id="setBtn">Settings</button>
+      <div class="lang-seg" id="langSeg" role="group" aria-label="Language">
+        <button type="button" data-setlang="zh-TW" id="langZhBtn">繁</button>
+        <button type="button" data-setlang="en" id="langEnBtn">EN</button>
+      </div>
+      <button class="ctl-ico" id="copilotBtn" title="AI 助理 / AI Copilot" aria-label="AI Copilot"></button>
+      <button class="ctl-ico" id="refreshBtn" style="display:none" title="立即同步 / Sync" aria-label="Sync"></button>
+      <button class="ctl-ico" id="shareBtn" title="分享 / Share" aria-label="Share"></button>
+      <button class="ctl-ico" id="helpBtn" title="說明 / Help" aria-label="Help"></button>
+      <button class="ctl-ico" id="setBtn" title="設定 / Settings" aria-label="Settings"></button>
     </div>
   </header>
 
@@ -2315,18 +2326,19 @@
     document.title = isZH() ? "888漫步旅遊 · 888travel" : "888travel · 888漫步旅遊";
     var bd = document.getElementById("brandDesc");
     if(bd) bd.textContent = isZH() ? "將所有航班、住宿與交通接駁，整合於動態旅程時間軸。" : "Every trip - its flights, stays and rides - on one living timeline.";
-    var lb = document.getElementById("langBtn");
-    if(lb) lb.innerHTML = lucideIcon('globe', 16) + ' <span>' + (isZH() ? "English" : "繁體中文") + '</span>';
+    var lzh = document.getElementById("langZhBtn"), len = document.getElementById("langEnBtn");
+    if(lzh) lzh.classList.toggle("active", isZH());
+    if(len) len.classList.toggle("active", !isZH());
     var rb = document.getElementById("refreshBtn");
-    if(rb) rb.innerHTML = lucideIcon('refresh-cw', 16) + ' <span>' + (isZH() ? "立即同步" : "Sync now") + '</span>';
+    if(rb){ rb.innerHTML = lucideIcon('refresh-cw', 17); rb.title = isZH() ? "立即同步" : "Sync now"; rb.setAttribute("aria-label", rb.title); }
     var sb = document.getElementById("shareBtn");
-    if(sb) sb.innerHTML = lucideIcon('share-2', 16) + ' <span>' + (isZH() ? "分享" : "Share") + '</span>';
+    if(sb){ sb.innerHTML = lucideIcon('share-2', 17); sb.title = isZH() ? "分享" : "Share"; sb.setAttribute("aria-label", sb.title); }
     var hb = document.getElementById("helpBtn");
-    if(hb) hb.innerHTML = lucideIcon('help-circle', 16) + ' <span>' + (isZH() ? "說明" : "Help") + '</span>';
+    if(hb){ hb.innerHTML = lucideIcon('help-circle', 17); hb.title = isZH() ? "說明" : "Help"; hb.setAttribute("aria-label", hb.title); }
     var stb = document.getElementById("setBtn");
-    if(stb) stb.innerHTML = lucideIcon('settings', 16) + ' <span>' + (isZH() ? "設定" : "Settings") + '</span>';
+    if(stb){ stb.innerHTML = lucideIcon('settings', 17); stb.title = isZH() ? "設定" : "Settings"; stb.setAttribute("aria-label", stb.title); }
     var cbtn = document.getElementById("copilotBtn");
-    if(cbtn) cbtn.innerHTML = lucideIcon('sparkles', 16) + ' <span id="copilotBtnText">' + (isZH() ? "AI 助理" : "AI Copilot") + '</span>';
+    if(cbtn){ cbtn.innerHTML = lucideIcon('sparkles', 17); cbtn.title = isZH() ? "AI 助理" : "AI Copilot"; cbtn.setAttribute("aria-label", cbtn.title); }
     var ct = document.getElementById("copilotTitleText");
     if(ct) ct.textContent = isZH() ? "AI 行程特助" : "AI Travel Copilot";
     var cs = document.getElementById("copilotSubText");
@@ -2395,7 +2407,7 @@
         '<div class="hero-photo"><img src="'+esc(next.photo||destPhoto(next.to,1200))+'"'+(next.photo?'':' data-city="'+esc(next.to)+'"')+' alt="'+esc(next.to)+'"><div class="hero-fade"></div></div>'+
       '</div>';
     var b=document.getElementById("heroOpen");
-    if(b)b.onclick=function(){tab="upcoming";setActiveTab();openSet[next.id]=true;render();var r=document.querySelector('.trip[data-id="'+next.id+'"]');if(r)r.scrollIntoView({behavior:"smooth",block:"start"});};
+    if(b)b.onclick=function(){tab="upcoming";setActiveTab();openSet[next.id]=true;activeRouteTripId=next.id;pushAppRoute("/app/trip/"+encodeURIComponent(next.id));render();var r=document.querySelector('.trip[data-id="'+next.id+'"]');if(r)r.scrollIntoView({behavior:"smooth",block:"start"});};
   }
 
   /* ===================== stats (preserved values, new look) ===================== */
@@ -2764,10 +2776,101 @@
 
   function setActiveTab(){document.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("active",x.dataset.tab===tab);});}
 
+  var ROUTE_TABS = { upcoming: 1, drafts: 1, timeline: 1, past: 1, calendar: 1, map: 1 };
+  var activeRouteTripId = null, activeRouteSid = null, isApplyingRoute = false;
+  function routeBasePath(tabName){
+    var t = tabName || tab || "upcoming";
+    return t === "upcoming" ? "/app" : ("/app/" + t);
+  }
+  function pushAppRoute(path, replace){
+    if(isApplyingRoute || location.protocol === "file:") return;
+    if(!path) path = routeBasePath();
+    if(location.pathname === path) return;
+    try{
+      if(replace) history.replaceState(null, "", path);
+      else history.pushState(null, "", path);
+    }catch(e){}
+  }
+  function parseAppRoute(){
+    var p = (location.pathname || "/app").replace(/\/+$/, "");
+    var mTrip = p.match(/^\/app\/trips?\/([^\/]+)(?:\/([^\/]+))?$/);
+    if(mTrip){
+      return { tripId: decodeURIComponent(mTrip[1]), sid: mTrip[2] ? decodeURIComponent(mTrip[2]) : null };
+    }
+    var mTab = p.match(/^\/app\/([a-z]+)$/);
+    if(mTab){
+      if(ROUTE_TABS[mTab[1]]) return { tab: mTab[1] };
+      if(mTab[1] === "settings") return { modal: "settings" };
+      if(mTab[1] === "copilot") return { modal: "copilot" };
+    }
+    var qs = new URLSearchParams(location.search || "");
+    if(qs.get("trip")) return { tripId: qs.get("trip"), sid: qs.get("plan") || null };
+    if(qs.get("tab") && ROUTE_TABS[qs.get("tab")]) return { tab: qs.get("tab") };
+    return { tab: "upcoming" };
+  }
+  function applyAppRoute(scrollToTarget){
+    var r = parseAppRoute();
+    isApplyingRoute = true;
+    try{
+      if(r.tripId){
+        var target = trips.find(function(x){ return x.id === r.tripId; });
+        if(target){
+          tab = isUndecided(target) ? "drafts" : (isPastTrip(target) ? "past" : "upcoming");
+          setActiveTab();
+          openSet[target.id] = true;
+          activeRouteTripId = target.id;
+          activeRouteSid = r.sid || null;
+          render();
+          if(scrollToTarget){
+            var card = document.querySelector('.trip[data-id="'+target.id+'"]');
+            if(card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          if(r.sid){
+            openPlan(target.id, r.sid);
+          } else {
+            scrim.classList.remove("show");
+          }
+          return;
+        }
+      }
+      activeRouteTripId = null;
+      activeRouteSid = null;
+      if(r.modal === "settings"){
+        render();
+        var setBtnEl = document.getElementById("setBtn");
+        if(setBtnEl) setBtnEl.click();
+        return;
+      }
+      if(r.modal === "copilot"){
+        render();
+        if(typeof openCopilot === "function") openCopilot(null);
+        return;
+      }
+      scrim.classList.remove("show");
+      if(typeof copilotScrim !== "undefined" && copilotScrim) copilotScrim.classList.remove("show");
+      if(r.tab && ROUTE_TABS[r.tab] && tab !== r.tab){
+        tab = r.tab;
+        setActiveTab();
+      }
+      render();
+    }finally{
+      isApplyingRoute = false;
+    }
+  }
+  window.addEventListener("popstate", function(){ applyAppRoute(false); });
+
   /* ===================== modal system (new look) ===================== */
   var scrim=document.getElementById("scrim"),modal=document.getElementById("modal");
   function openModal(html){modal.innerHTML=html;scrim.classList.add("show");}
-  function closeModal(){scrim.classList.remove("show");}
+  function closeModal(){
+    scrim.classList.remove("show");
+    if(activeRouteSid){
+      activeRouteSid = null;
+      pushAppRoute(activeRouteTripId && openSet[activeRouteTripId] ? ("/app/trip/" + encodeURIComponent(activeRouteTripId)) : routeBasePath());
+    } else if(location.pathname === "/app/settings"){
+      pushAppRoute(activeRouteTripId && openSet[activeRouteTripId] ? ("/app/trip/" + encodeURIComponent(activeRouteTripId)) : routeBasePath());
+    }
+  }
   scrim.addEventListener("click",function(e){if(e.target===scrim)closeModal();});
 
   function field(label,id,type,val,ph,opt,labelId){return '<div class="field"><label'+(labelId?' id="'+labelId+'"':'')+'>'+label+(opt?' <span class="opt">'+opt+'</span>':'')+'</label><input id="'+id+'" type="'+type+'" value="'+esc(val==null?"":val)+'" placeholder="'+esc(ph)+'"></div>';}
@@ -3449,6 +3552,10 @@
   function openPlan(tripId,sid){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=(tr.segments||[]).find(function(x){return x.sid===sid;});if(!s)return;
+    activeRouteTripId = tripId;
+    activeRouteSid = sid;
+    openSet[tripId] = true;
+    pushAppRoute("/app/trip/" + encodeURIComponent(tripId) + "/" + encodeURIComponent(sid));
     var cc=cat(s.type);
     var when=fmtSegWhen(s, tr);
     var raw=s.address||"";
@@ -4589,7 +4696,7 @@
   }
 
   /* ===================== events ===================== */
-  document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){tab=b.dataset.tab;setActiveTab();render();};});
+  document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){tab=b.dataset.tab;activeRouteTripId=null;activeRouteSid=null;setActiveTab();pushAppRoute(routeBasePath(tab));render();};});
   document.getElementById("addBtn").onclick=function(){modal.dataset.editId="";openModal(tripForm({}, tab==="drafts"));bindModal();};
 
   function changePhoto(id){
@@ -5023,7 +5130,7 @@
     else if(t.dataset.sharetrip){shareTrip(t.dataset.sharetrip);}
     else if(t.dataset.photo){changePhoto(t.dataset.photo);}
     else if(t.dataset.plan){var pp=t.dataset.plan.split("|");openPlan(pp[0],pp[1]);}
-    else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];render();}
+    else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];if(openSet[id]){activeRouteTripId=id;activeRouteSid="";pushAppRoute("/app/trip/"+encodeURIComponent(id));}else{if(activeRouteTripId===id){activeRouteTripId="";activeRouteSid="";}pushAppRoute(routeBasePath());}render();}
     else if(t.dataset.togglenote){var nid=t.dataset.togglenote;openNotesSet[nid]=!openNotesSet[nid];render();}
   });
 
@@ -5111,7 +5218,7 @@
     bindShareCommon();
   }
   document.getElementById("shareBtn").onclick=openShare;
-  var lbEl = document.getElementById("langBtn"); if(lbEl) lbEl.onclick=function(){ setLang(isZH() ? "en" : "zh-TW"); };
+  var langSegEl = document.getElementById("langSeg"); if(langSegEl) langSegEl.onclick=function(e){ var btn=e.target.closest("[data-setlang]"); if(btn){ setLang(btn.getAttribute("data-setlang")); } };
   function copyText(text,msg){msg=msg||"Copied";if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){toast(msg);},function(){fb(text,msg);});else fb(text,msg);
     function fb(t,m){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast(m);}catch(e){toast("Copy failed");}document.body.removeChild(ta);}}
   // Companion link: the worker mints a private read-only URL for this one trip.
@@ -5180,6 +5287,7 @@
 
   /* ===================== settings (preserved: worker URL, export/import, clear) ===================== */
   document.getElementById("setBtn").onclick=function(){
+    pushAppRoute("/app/settings");
     var currentUser = getCurrentUser();
     var isAdmin = Boolean(currentUser && currentUser.role === "admin");
     var snap=JSON.stringify({version:2,home:home,trips:trips,wishes:wishes},null,2);
@@ -7448,13 +7556,13 @@
   function planCount(){var s=0;trips.forEach(function(t){s+=(t.segments||[]).length;});return{trips:trips.length,plans:s};}
   async function syncNow(){
     if(!settings.workerUrl){toast("Local mode - set a worker URL in Settings to sync");return;}
-    var b=document.getElementById("refreshBtn"),old=b?b.textContent:"";
-    if(b){b.textContent="Syncing\u2026";b.disabled=true;}
+    var b=document.getElementById("refreshBtn");
+    if(b){b.classList.add("spinning");b.disabled=true;}
     toast("Syncing \u2014 calendar & email\u2026 this can take a minute");
     var before=planCount();
     try{await fetch(settings.workerUrl+"/sync",{method:"POST",headers:authHeaders()});}catch(e){}
     await refresh();
-    if(b){b.disabled=false;b.textContent=old;}
+    if(b){b.disabled=false;b.classList.remove("spinning");}
     var after=planCount(),bits=[];
     if(after.trips>before.trips)bits.push((after.trips-before.trips)+" new trip"+(after.trips-before.trips>1?"s":""));
     if(after.plans>before.plans)bits.push((after.plans-before.plans)+" new plan"+(after.plans-before.plans>1?"s":""));
@@ -7550,6 +7658,7 @@
 
   function openCopilot(tripId){
     copilotTripId = tripId || null;
+    pushAppRoute("/app/copilot");
     if(copilotScrim) copilotScrim.classList.add("show");
     updateCopilotContextUI();
 
@@ -7563,6 +7672,9 @@
 
   function closeCopilot(){
     if(copilotScrim) copilotScrim.classList.remove("show");
+    if(location.pathname === "/app/copilot"){
+      pushAppRoute(activeRouteTripId && openSet[activeRouteTripId] ? ("/app/trip/" + encodeURIComponent(activeRouteTripId)) : routeBasePath());
+    }
   }
 
   function scrollCopilotToBottom(){
@@ -8031,7 +8143,8 @@
       await loadServerSettings();
       await refresh();
       if(!trips.length)await syncNow();   // first open against an empty store: auto-pull from Calendar
-    }else{render();}
+      applyAppRoute(true);
+    }else{applyAppRoute(true);}
   })();
 })();
 </script>
