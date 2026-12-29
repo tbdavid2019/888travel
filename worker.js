@@ -918,8 +918,10 @@ export default {
       const store = await loadStore(env, targetUid);
       const t = targetTripId ? store.trips[targetTripId] : Object.values(store.trips).find((x) => x.shareToken === tok);
       if (!t) return new Response("Not found", { status: 404 });
+      const logMedia = (t.logs || []).filter((lg) => lg && lg.shareable !== false).flatMap((lg) => lg.media || []);
       const allAtts = [...(t.attachments || []), ...((t.segments || []).flatMap((s) => s.attachments || []))];
-      const ref = allAtts.find((a) => a && a.id === fid && a.kind !== "ticket");
+      const ref = allAtts.find((a) => a && a.id === fid && (a.kind !== "ticket" || a.shareable === true))
+        || logMedia.find((a) => a && a.id === fid);
       if (!ref) return new Response("Forbidden or not found", { status: 404 });
       const hit = await readVaultFile(env, targetUid, fid);
       if (!hit) return new Response("Not found", { status: 404 });
@@ -948,8 +950,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.12.0\"",
-          "X-888travel-Version": "2.12.0"
+          "ETag": "\"v2.13.0\"",
+          "X-888travel-Version": "2.13.0"
         }
       }));
     }
@@ -959,8 +961,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.12.0\"",
-          "X-888travel-Version": "2.12.0"
+          "ETag": "\"v2.13.0\"",
+          "X-888travel-Version": "2.13.0"
         }
       }));
     }
@@ -971,8 +973,8 @@ export default {
         headers: {
           "Content-Type": (isMd ? "text/markdown" : "text/plain") + "; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.12.0\"",
-          "X-888travel-Version": "2.12.0"
+          "ETag": "\"v2.13.0\"",
+          "X-888travel-Version": "2.13.0"
         }
       }));
     }
@@ -1000,9 +1002,12 @@ export default {
             label: t.label || "",
             notes: t.notes || "",
             timezone: t.timezone || "",
+            homeTimezone: t.homeTimezone || "",
+            currency: t.currency || "",
             photo: t.photo || "",
             links: t.links || [],
             attachments: t.attachments || [],
+            logs: t.logs || [],
             updatedAt: t.updatedAt || null,
             segmentCount: (t.segments || []).length,
             segments: t.segments || []
@@ -1045,9 +1050,12 @@ export default {
           label: body.label ? String(body.label).trim() : "",
           notes: body.notes ? String(body.notes).trim() : "",
           timezone: body.timezone ? String(body.timezone).trim() : "",
+          homeTimezone: body.homeTimezone ? String(body.homeTimezone).trim() : "",
+          currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
           photo: body.photo ? String(body.photo).trim() : "",
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
+          logs: sanitizeLogsList(body.logs),
           segments: initialSegs,
           updatedAt: Date.now()
         };
@@ -1130,6 +1138,11 @@ export default {
         if (body.openNow !== undefined) s.openNow = body.openNow;
         if (body.mapsUrl !== undefined) s.mapsUrl = body.mapsUrl;
         if (body.placeId !== undefined) s.placeId = body.placeId;
+        if (body.videoUrl !== undefined) {
+          const vu = String(body.videoUrl || "").trim();
+          if (/^https?:\/\/\S+/i.test(vu)) s.videoUrl = vu.slice(0, 600);
+          else delete s.videoUrl;
+        }
         if (body.gpx === null) {
           delete s.gpx;
         } else if (body.gpx && typeof body.gpx === "object") {
@@ -1234,10 +1247,13 @@ export default {
           if (body.label !== undefined) t.label = String(body.label).trim();
           if (body.notes !== undefined) t.notes = String(body.notes).trim();
           if (body.timezone !== undefined) t.timezone = String(body.timezone).trim();
+          if (body.homeTimezone !== undefined) t.homeTimezone = String(body.homeTimezone).trim();
+          if (body.currency !== undefined) t.currency = String(body.currency).trim().toUpperCase().slice(0, 8);
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
           if (body.links !== undefined) t.links = sanitizeLinksList(body.links);
           if (body.attachments !== undefined) t.attachments = sanitizeAttachmentsList(body.attachments);
+          if (body.logs !== undefined) t.logs = sanitizeLogsList(body.logs);
           let pendingCalDelete = "";
           if (body.dateUndecided === true) {
             if (!isUndecidedTrip(t)) {
@@ -1323,7 +1339,7 @@ export default {
         return cors(json({
           ok: true,
           service: "888travel",
-          version: "2.12.0",
+          version: "2.13.0",
           instance: url.origin,
           serverTime: new Date().toISOString(),
           totalTrips: trips.length,
@@ -1333,6 +1349,11 @@ export default {
           capabilities: [
             "trips_crud",
             "gpx_hiking",
+            "trail_video",
+            "tickets_pass",
+            "dual_timezone",
+            "fx_rates",
+            "field_logs",
             "files_vault",
             "multimodal_ingest",
             "reference_links",
@@ -1340,7 +1361,7 @@ export default {
             "markdown_export"
           ],
           docs: {
-            version: "2.12.0",
+            version: "2.13.0",
             llmsTxt: url.origin + "/llms.txt",
             llmsFullTxt: url.origin + "/llms-full.txt",
             skillMd: url.origin + "/skill.md"
@@ -1521,7 +1542,7 @@ export default {
       if (url.pathname === "/api/v1/files" && request.method === "POST") {
         try {
           const ct = (request.headers.get("Content-Type") || "").toLowerCase();
-          let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "", parseGpx = true;
+          let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "", parseGpx = true, shareable = undefined;
           if (ct.includes("multipart/form-data")) {
             const fd = await request.formData();
             const f = fd.get("file");
@@ -1534,6 +1555,7 @@ export default {
             tripId = String(fd.get("tripId") || "");
             sid = String(fd.get("sid") || "");
             parseGpx = fd.get("parseGpx") !== "false";
+            if (fd.get("shareable") !== null) shareable = fd.get("shareable") === "true";
           } else {
             const body = await request.json().catch(() => null);
             if (!body || typeof body !== "object") return cors(json({ error: "Invalid request body" }, 400));
@@ -1547,9 +1569,13 @@ export default {
             tripId = String(body.tripId || "");
             sid = String(body.sid || "");
             parseGpx = body.parseGpx !== false;
+            if (body.shareable !== undefined) shareable = Boolean(body.shareable);
           }
-          if ((fileName.toLowerCase().endsWith(".gpx") || mime.includes("gpx")) && kind === "other") kind = "gpx";
-          const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid });
+          const lowerFn = fileName.toLowerCase();
+          if ((lowerFn.endsWith(".gpx") || mime.includes("gpx")) && kind === "other") kind = "gpx";
+          else if ((mime.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lowerFn)) && kind === "other") kind = "video";
+          else if ((mime.startsWith("audio/") || /\.(m4a|mp3|wav|ogg|aac)$/i.test(lowerFn)) && kind === "other") kind = "audio";
+          const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid, shareable });
           let parsedGpx = null;
           if (parseGpx && (fileName.toLowerCase().endsWith(".gpx") || mime.includes("gpx"))) {
             try {
@@ -1704,6 +1730,35 @@ export default {
         const t = store.trips[tripId];
         if (!t) return cors(json({ error: "Trip not found" }, 404));
         t.links = (t.links || []).filter((l) => l.id !== lid);
+        t.updatedAt = Date.now();
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, deleted: true, id: lid }));
+      }
+
+      // POST /api/v1/trips/:id/logs - Add or update field journal / avoid reflection log (text, audio, video)
+      const tripLogsMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/logs\/?$/);
+      if (tripLogsMatch && request.method === "POST") {
+        const tripId = tripLogsMatch[1];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        const body = await request.json().catch(() => null);
+        const clean = sanitizeLogEntry(body);
+        if (!clean) return cors(json({ error: "Provide 'text' or 'media' attachment" }, 400));
+        t.logs = sanitizeLogsList([clean, ...(t.logs || []).filter((x) => x.id !== clean.id)]);
+        t.updatedAt = Date.now();
+        await saveStore(env, store, currentUid);
+        return cors(json({ ok: true, log: clean, logs: t.logs }, 201));
+      }
+
+      // DELETE /api/v1/trips/:id/logs/:lid - Delete a field log entry
+      const tripLogDelMatch = url.pathname.match(/^\/api\/v1\/trips\/([a-zA-Z0-9_-]+)\/logs\/([a-zA-Z0-9_-]+)\/?$/);
+      if (tripLogDelMatch && request.method === "DELETE") {
+        const tripId = tripLogDelMatch[1], lid = tripLogDelMatch[2];
+        const store = await loadStore(env, currentUid);
+        const t = store.trips[tripId];
+        if (!t) return cors(json({ error: "Trip not found" }, 404));
+        t.logs = (t.logs || []).filter((l) => l.id !== lid);
         t.updatedAt = Date.now();
         await saveStore(env, store, currentUid);
         return cors(json({ ok: true, deleted: true, id: lid }));
@@ -2179,7 +2234,7 @@ export default {
     if (url.pathname === "/files" && request.method === "POST") {
       try {
         const ct = (request.headers.get("Content-Type") || "").toLowerCase();
-        let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "";
+        let fileName = "", mime = "", bytes = null, kind = "other", note = "", tripId = "", sid = "", shareable = undefined;
         if (ct.includes("multipart/form-data")) {
           const fd = await request.formData();
           const f = fd.get("file");
@@ -2191,6 +2246,7 @@ export default {
           note = String(fd.get("note") || "");
           tripId = String(fd.get("tripId") || "");
           sid = String(fd.get("sid") || "");
+          if (fd.get("shareable") !== null) shareable = fd.get("shareable") === "true";
         } else {
           const body = await request.json().catch(() => null);
           if (!body || typeof body !== "object") return cors(json({ error: "Invalid JSON body" }, 400));
@@ -2203,8 +2259,13 @@ export default {
           note = String(body.note || "");
           tripId = String(body.tripId || "");
           sid = String(body.sid || "");
+          if (body.shareable !== undefined) shareable = Boolean(body.shareable);
         }
-        const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid });
+        const lowerAppFn = fileName.toLowerCase();
+        if ((lowerAppFn.endsWith(".gpx") || mime.includes("gpx")) && kind === "other") kind = "gpx";
+        else if ((mime.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lowerAppFn)) && kind === "other") kind = "video";
+        else if ((mime.startsWith("audio/") || /\.(m4a|mp3|wav|ogg|aac)$/i.test(lowerAppFn)) && kind === "other") kind = "audio";
+        const saved = await saveVaultFile(env, currentUid, { name: fileName, mime, bytes, kind, note, tripId, sid, shareable });
         return cors(json({ ok: true, file: saved.ref }, 201));
       } catch (err) {
         return cors(json({ error: err && err.message ? err.message : String(err) }, 400));
@@ -2239,6 +2300,33 @@ export default {
           "Content-Disposition": `attachment; filename*=UTF-8''${slug}.md`
         }
       }));
+    }
+
+    // Field logs (/trips/:id/logs and /trips/:id/logs/:lid)
+    const appTripLogsMatch = url.pathname.match(/^\/trips\/([a-zA-Z0-9_-]+)\/logs\/?$/);
+    if (appTripLogsMatch && request.method === "POST") {
+      const tripId = appTripLogsMatch[1];
+      const store = await loadStore(env, currentUid);
+      const t = store.trips[tripId];
+      if (!t) return cors(json({ error: "Trip not found" }, 404));
+      const body = await request.json().catch(() => null);
+      const clean = sanitizeLogEntry(body);
+      if (!clean) return cors(json({ error: "Provide 'text' or 'media' attachment" }, 400));
+      t.logs = sanitizeLogsList([clean, ...(t.logs || []).filter((x) => x.id !== clean.id)]);
+      t.updatedAt = Date.now();
+      await saveStore(env, store, currentUid);
+      return cors(json({ ok: true, log: clean, logs: t.logs }, 201));
+    }
+    const appTripLogDelMatch = url.pathname.match(/^\/trips\/([a-zA-Z0-9_-]+)\/logs\/([a-zA-Z0-9_-]+)\/?$/);
+    if (appTripLogDelMatch && request.method === "DELETE") {
+      const tripId = appTripLogDelMatch[1], lid = appTripLogDelMatch[2];
+      const store = await loadStore(env, currentUid);
+      const t = store.trips[tripId];
+      if (!t) return cors(json({ error: "Trip not found" }, 404));
+      t.logs = (t.logs || []).filter((l) => l.id !== lid);
+      t.updatedAt = Date.now();
+      await saveStore(env, store, currentUid);
+      return cors(json({ ok: true, deleted: true, id: lid }));
     }
 
     // Resend Email Delivery Settings
@@ -2562,13 +2650,18 @@ export default {
         const staleCalId = (!wasUndecided && undecided && existing.calEventId) ? existing.calEventId : "";
         const nextLinks = body.links !== undefined ? sanitizeLinksList(body.links) : sanitizeLinksList(existing.links || []);
         const nextAtts = body.attachments !== undefined ? sanitizeAttachmentsList(body.attachments) : sanitizeAttachmentsList(existing.attachments || []);
+        const nextLogs = body.logs !== undefined ? sanitizeLogsList(body.logs) : sanitizeLogsList(existing.logs || []);
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
           calEventId: staleCalId ? "" : (existing.calEventId || ""),
-          label: body.label, notes: body.notes || "", timezone: body.timezone !== undefined ? body.timezone : (existing.timezone || ""),
+          label: body.label, notes: body.notes || "",
+          timezone: body.timezone !== undefined ? body.timezone : (existing.timezone || ""),
+          homeTimezone: body.homeTimezone !== undefined ? body.homeTimezone : (existing.homeTimezone || ""),
+          currency: body.currency !== undefined ? String(body.currency || "").trim().toUpperCase().slice(0, 8) : (existing.currency || ""),
           links: nextLinks,
           attachments: nextAtts,
+          logs: nextLogs,
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
         if (undecided) clampDraftSegments(store.trips[id], days);
@@ -2610,8 +2703,11 @@ export default {
           dateUndecided: undecided, days, versionTag,
           label: body.label || "", notes: body.notes || "",
           timezone: body.timezone || "",
+          homeTimezone: body.homeTimezone || "",
+          currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
+          logs: sanitizeLogsList(body.logs),
           segments: initSegs,
           photo: body.photo || "", updatedAt: Date.now() };
         if (undecided) clampDraftSegments(store.trips[id], days);
@@ -4147,7 +4243,7 @@ function sanitizeAttachmentRef(raw) {
   const id = String(raw.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
   const name = String(raw.name || "").trim().slice(0, 160);
   if (!id || !name) return null;
-  const allowedKinds = ["ticket", "gpx", "menu", "doc", "screenshot", "other"];
+  const allowedKinds = ["ticket", "pass", "gpx", "menu", "doc", "screenshot", "video", "audio", "other"];
   const kind = allowedKinds.includes(raw.kind) ? raw.kind : "other";
   const out = {
     id,
@@ -4157,6 +4253,7 @@ function sanitizeAttachmentRef(raw) {
     kind,
     createdAt: Number(raw.createdAt) || Date.now()
   };
+  if (raw.shareable !== undefined) out.shareable = Boolean(raw.shareable);
   if (raw.note) out.note = String(raw.note).trim().slice(0, 300);
   if (raw.extractedText) out.extractedText = String(raw.extractedText).trim().slice(0, 2000);
   return out;
@@ -4172,6 +4269,39 @@ function sanitizeAttachmentsList(arr) {
     seen.add(clean.id);
     out.push(clean);
     if (out.length >= 30) break;
+  }
+  return out;
+}
+
+function sanitizeLogEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const text = String(raw.text || "").trim().slice(0, 2000);
+  const media = sanitizeAttachmentsList(raw.media || []);
+  if (!text && !media.length) return null;
+  const allowedTags = ["avoid", "tip", "highlight"];
+  const tag = allowedTags.includes(raw.tag) ? raw.tag : "tip";
+  const out = {
+    id: String(raw.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || ("log_" + uid()),
+    tag,
+    text,
+    shareable: raw.shareable !== false,
+    media,
+    createdAt: Number(raw.createdAt) || Date.now()
+  };
+  if (raw.sid) out.sid = String(raw.sid).trim().slice(0, 64);
+  return out;
+}
+
+function sanitizeLogsList(arr) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const clean = sanitizeLogEntry(item);
+    if (!clean || seen.has(clean.id)) continue;
+    seen.add(clean.id);
+    out.push(clean);
+    if (out.length >= 60) break;
   }
   return out;
 }
@@ -4739,20 +4869,26 @@ async function fetchLinkContext(urlStr) {
   };
 }
 
-async function saveVaultFile(env, uid, { name, mime, bytes, kind = "other", note = "", extractedText = "", tripId = "", sid = "" }) {
+async function saveVaultFile(env, uid, { name, mime, bytes, kind = "other", note = "", extractedText = "", tripId = "", sid = "", shareable = undefined }) {
   const targetUid = uid || "usr_admin";
   if (!bytes || bytes.byteLength === 0) throw new Error("Empty file");
   if (bytes.byteLength > 10 * 1024 * 1024) throw new Error("檔案大小不可超過 10 MB / File exceeds 10 MB limit");
   const fid = "f_" + randHex(8);
   const cleanName = String(name || "file").replace(/[\\/\r\n<>:"|?*]+/g, "_").trim().slice(0, 160) || "file";
-  const cleanMime = String(mime || "application/octet-stream").trim().slice(0, 120);
+  let cleanMime = String(mime || "application/octet-stream").trim().slice(0, 120);
+  if (cleanMime === "application/octet-stream") {
+    const extM = cleanName.toLowerCase().match(/\.(mp4|mov|webm|m4a|mp3|wav|ogg|aac)$/);
+    const extMap = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac" };
+    if (extM && extMap[extM[1]]) cleanMime = extMap[extM[1]];
+  }
   const meta = {
     id: fid,
     uid: targetUid,
     name: cleanName,
     mime: cleanMime,
     size: bytes.byteLength,
-    kind: ["ticket", "gpx", "menu", "doc", "screenshot", "other"].includes(kind) ? kind : "other",
+    kind: ["ticket", "pass", "gpx", "menu", "doc", "screenshot", "video", "audio", "other"].includes(kind) ? kind : "other",
+    ...(shareable !== undefined ? { shareable: Boolean(shareable) } : {}),
     note: String(note || "").trim().slice(0, 300),
     extractedText: String(extractedText || "").trim().slice(0, 2000),
     tripId: tripId ? String(tripId).trim() : "",
@@ -4859,7 +4995,7 @@ async function deleteVaultFile(env, uid, fid) {
 
 function serveVaultFileResponse(meta, bytes, forceDownload = false) {
   const mime = (meta.mime || "application/octet-stream").toLowerCase();
-  const safeInline = /^(image\/(png|jpeg|jpg|webp|gif|avif)|application\/pdf|text\/(plain|markdown|csv)|application\/json)/.test(mime);
+  const safeInline = /^(image\/(png|jpeg|jpg|webp|gif|avif)|application\/pdf|text\/(plain|markdown|csv)|application\/json|video\/(mp4|webm|quicktime|ogg)|audio\/(mpeg|mp4|webm|ogg|wav|aac|x-m4a))/.test(mime);
   const disp = (forceDownload || !safeInline) ? "attachment" : "inline";
   const safeFn = encodeURIComponent(meta.name || "file");
   const outMime = (!safeInline && (mime.includes("html") || mime.includes("svg"))) ? "text/plain; charset=utf-8" : (meta.mime || "application/octet-stream");
@@ -4881,7 +5017,8 @@ function tripToMarkdown(t) {
   lines.push("");
   lines.push(`- **Route**: ${t.from || "?"} → ${t.to || "?"}`);
   lines.push(`- **Dates**: ${undecided ? `Undecided (${days} days${t.versionTag ? ` · ${t.versionTag}` : ""})` : `${t.start} ~ ${t.end} (${days} days)`}`);
-  if (t.timezone) lines.push(`- **Timezone**: \`${t.timezone}\``);
+  if (t.timezone) lines.push(`- **Timezone**: \`${t.timezone}\`${t.homeTimezone && t.homeTimezone !== t.timezone ? ` (Home: \`${t.homeTimezone}\`)` : ""}`);
+  if (t.currency) lines.push(`- **Currency**: \`${t.currency}\``);
   lines.push("");
   if (t.notes) {
     lines.push("## Notes & Overview");
@@ -4901,6 +5038,7 @@ function tripToMarkdown(t) {
       if (s.address) lines.push(`- **Address**: ${s.address}`);
       if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push(`- **Confirmation**: \`${s.conf}\``);
       if (s.note) lines.push(`- **Notes**: ${s.note}`);
+      if (s.videoUrl) lines.push(`- **Video**: ${s.videoUrl}`);
       if (s.gpx && s.gpx.distanceKm) {
         const g = s.gpx;
         const durSec = g.movingSec || g.totalSec || Math.round((g.estSec || 0) * (g.paceFactor || 1));
@@ -4927,6 +5065,16 @@ function tripToMarkdown(t) {
       }
       lines.push("");
     }
+  }
+  if (Array.isArray(t.logs) && t.logs.length) {
+    lines.push("## Field Logs & Reflections");
+    lines.push("");
+    const tagLbl = { avoid: "⚠️ Avoid / Lesson", tip: "💡 Tip", highlight: "⭐ Highlight" };
+    for (const lg of t.logs) {
+      const mStr = (lg.media && lg.media.length) ? ` [${lg.media.map((m) => m.name).join(", ")}]` : "";
+      lines.push(`- **${tagLbl[lg.tag] || "💡 Note"}**: ${lg.text || ""}${mStr}`);
+    }
+    lines.push("");
   }
   if (Array.isArray(t.links) && t.links.length) {
     lines.push("## Reference Links & Guides");
@@ -5389,6 +5537,9 @@ function buildManualSegment(s) {
     mapsUrl: s.mapsUrl ? String(s.mapsUrl) : "",
     placeId: s.placeId ? String(s.placeId) : ""
   };
+  if (s.videoUrl && /^https?:\/\/\S+/i.test(String(s.videoUrl).trim())) {
+    segObj.videoUrl = String(s.videoUrl).trim().slice(0, 600);
+  }
   if (s.gpx && typeof s.gpx === "object") {
     const cleanGpx = sanitizeGpxPayload(s.gpx);
     if (cleanGpx) segObj.gpx = cleanGpx;
@@ -5906,19 +6057,60 @@ function shareTripHtml(t) {
         + (s.fallback.note ? '<div class="fb-note">' + hesc(s.fallback.note) + '</div>' : '')
         + '</div>';
     }
-    const segAtts = (Array.isArray(s.attachments) ? s.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
-    const segAttHtml = segAtts.length
-      ? ('<div class="att-row">' + segAtts.map((a) => '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div>')
-      : "";
+    const shareAtts = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && (a.kind !== "ticket" || a.shareable === true) && t.shareToken);
+    const renderAttGroup = (arr) => {
+      if (!arr.length) return "";
+      const pills = [], players = [];
+      arr.forEach((a) => {
+        const href = '/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id);
+        const mm = String(a.mime || "").toLowerCase();
+        if (mm.startsWith("video/") || a.kind === "video") {
+          players.push('<div class="media-wrap"><div class="media-lbl">🎬 ' + hesc(a.name) + '</div><video class="media-player" controls playsinline preload="metadata" src="' + href + '"></video></div>');
+        } else if (mm.startsWith("audio/") || a.kind === "audio") {
+          players.push('<div class="media-wrap"><div class="media-lbl">🎙️ ' + hesc(a.name) + '</div><audio class="media-audio" controls preload="metadata" src="' + href + '"></audio></div>');
+        } else {
+          const ico = (a.kind === "ticket" || a.kind === "pass") ? "🎫 " : "📎 ";
+          pills.push('<a class="att-pill' + ((a.kind === "ticket" || a.kind === "pass") ? ' tkt' : '') + '" href="' + href + '" target="_blank" rel="noopener">' + ico + hesc(a.name) + '</a>');
+        }
+      });
+      return (pills.length ? '<div class="att-row">' + pills.join("") + '</div>' : '') + players.join("");
+    };
+    const segAttHtml = renderAttGroup(shareAtts(s.attachments));
+
+    let videoHtml = "";
+    if (s.videoUrl) {
+      const ytM = String(s.videoUrl).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+      if (ytM) {
+        const yid = ytM[1];
+        videoHtml = '<div class="vid-card" data-ytid="' + hesc(yid) + '">'
+          + '<img src="https://i.ytimg.com/vi/' + hesc(yid) + '/hqdefault.jpg" alt="路線影片縮圖" loading="lazy">'
+          + '<button type="button" class="vid-play">▶ 觀看實景 / 路線影片</button>'
+          + '</div>';
+      } else {
+        videoHtml = '<div class="att-row"><a class="att-pill" href="' + hesc(s.videoUrl) + '" target="_blank" rel="noopener">🎬 觀看路線影片 ↗</a></div>';
+      }
+    }
+
+    const segLogs = (Array.isArray(t.logs) ? t.logs : []).filter((lg) => lg && lg.shareable !== false && lg.sid && lg.sid === s.sid);
+    const segLogsHtml = segLogs.map((lg) => {
+      const tagMap = { avoid: "⚠️ 避坑提醒", tip: "💡 隨行心得", highlight: "⭐ 推薦亮點" };
+      return '<div class="log-box ' + hesc(lg.tag || "tip") + '">'
+        + '<div class="log-tag">' + (tagMap[lg.tag] || "💡 隨行紀錄") + '</div>'
+        + (lg.text ? '<div class="log-txt">' + hesc(lg.text) + '</div>' : '')
+        + renderAttGroup(shareAtts(lg.media))
+        + '</div>';
+    }).join("");
 
     const sideCls = idx % 2 === 0 ? "side-r" : "side-l";
     const startAttr = hesc(s.start || "");
     const endAttr = hesc(s.end || "");
     const wxSlot = s.start ? ('<span class="wx-slot" data-wx-at="' + hesc(s.start) + '" data-seg-type="' + hesc(typeKey) + '"></span>') : '';
+    const dualWhenSlot = s.start && s.start.length > 10 ? '<div class="opp-dual" data-dual-at="' + hesc(s.start) + '"></div>' : '';
 
     return '<div class="tl-item ' + sideCls + '" data-idx="' + idx + '" data-start="' + startAttr + '" data-end="' + endAttr + '" style="--nc:' + col + '">'
       + '<div class="tl-opp">'
       + (when ? '<div class="opp-when">' + hesc(when) + '</div>' : '')
+      + dualWhenSlot
       + '<div class="opp-meta">' + wxSlot + '<span class="rt-pill" data-rt-pill></span></div>'
       + '</div>'
       + '<div class="tl-axis"><span class="tl-line-top"></span><span class="tl-dot" title="' + hesc(typeLabel) + '">' + ico + '</span><span class="tl-line-bot"></span></div>'
@@ -5933,7 +6125,7 @@ function shareTripHtml(t) {
       + '<div class="ttl">' + hesc(s.name || "行程項目") + '</div>'
       + (s.note ? '<div class="n">' + hesc(s.note) + '</div>' : '')
       + (addrText || mapsUrl ? '<div class="a">' + (addrText ? '<span>📍 ' + hesc(addrText) + '</span>' : '') + (mapsUrl ? ' <a class="map-link" href="' + hesc(mapsUrl) + '" target="_blank" rel="noopener">導航 ↗</a>' : '') + '</div>' : '')
-      + fbHtml + gpxHtml + menuHtml + segAttHtml
+      + fbHtml + gpxHtml + videoHtml + menuHtml + segAttHtml + segLogsHtml
       + '</div></div>';
   };
 
@@ -5970,6 +6162,31 @@ function shareTripHtml(t) {
       + '</div>')
     : "";
 
+  const matchedSids = new Set(segs.map((s) => s.sid));
+  const tripLogs = (Array.isArray(t.logs) ? t.logs : []).filter((lg) => lg && lg.shareable !== false && (!lg.sid || !matchedSids.has(lg.sid)));
+  const renderAttMediaInline = (arr) => {
+    const clean = (Array.isArray(arr) ? arr : []).filter((a) => a && (a.kind !== "ticket" || a.shareable === true) && t.shareToken);
+    if (!clean.length) return "";
+    return clean.map((a) => {
+      const href = '/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id);
+      const mm = String(a.mime || "").toLowerCase();
+      if (mm.startsWith("video/") || a.kind === "video") return '<div class="media-wrap"><div class="media-lbl">🎬 ' + hesc(a.name) + '</div><video class="media-player" controls playsinline preload="metadata" src="' + href + '"></video></div>';
+      if (mm.startsWith("audio/") || a.kind === "audio") return '<div class="media-wrap"><div class="media-lbl">🎙️ ' + hesc(a.name) + '</div><audio class="media-audio" controls preload="metadata" src="' + href + '"></audio></div>';
+      const ico = (a.kind === "ticket" || a.kind === "pass") ? "🎫 " : "📎 ";
+      return '<a class="att-pill' + ((a.kind === "ticket" || a.kind === "pass") ? ' tkt' : '') + '" href="' + href + '" target="_blank" rel="noopener">' + ico + hesc(a.name) + '</a>';
+    }).join("");
+  };
+  const tripLogsHtml = tripLogs.length
+    ? ('<div class="sec-box"><h3>📝 隨行紀錄與避坑提醒</h3>' + tripLogs.map((lg) => {
+        const tagMap = { avoid: "⚠️ 避坑提醒", tip: "💡 隨行心得", highlight: "⭐ 推薦亮點" };
+        return '<div class="log-box ' + hesc(lg.tag || "tip") + '" style="margin-top:8px">'
+          + '<div class="log-tag">' + (tagMap[lg.tag] || "💡 隨行紀錄") + '</div>'
+          + (lg.text ? '<div class="log-txt">' + hesc(lg.text) + '</div>' : '')
+          + renderAttMediaInline(lg.media)
+          + '</div>';
+      }).join("") + '</div>')
+    : "";
+
   const tripLinksHtml = (Array.isArray(t.links) && t.links.length)
     ? ('<div class="sec-box"><h3>🔗 參考連結</h3>' + t.links.map((l) =>
         '<a class="lnk-item" href="' + hesc(l.url) + '" target="_blank" rel="noopener"><b>' + hesc(l.title || l.url) + '</b>'
@@ -5977,10 +6194,9 @@ function shareTripHtml(t) {
         + (l.summary ? '<div class="lnk-sum">' + hesc(l.summary) + '</div>' : '')
         + '</a>').join("") + '</div>')
     : "";
-  const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && a.kind !== "ticket" && t.shareToken);
+  const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && (a.kind !== "ticket" || a.shareable === true) && t.shareToken);
   const tripAttsHtml = tripAtts.length
-    ? ('<div class="sec-box"><h3>📂 旅程附件</h3><div class="att-row">' + tripAtts.map((a) =>
-        '<a class="att-pill" href="/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id) + '" target="_blank" rel="noopener">📎 ' + hesc(a.name) + '</a>').join("") + '</div></div>')
+    ? ('<div class="sec-box"><h3>📂 旅程附件與票券</h3><div class="att-row">' + renderAttMediaInline(tripAtts) + '</div></div>')
     : "";
   const totalDays = tripDayCount(t);
   const dateLabel = undecided
@@ -5993,6 +6209,8 @@ function shareTripHtml(t) {
     end: t.end || "",
     undecided: undecided,
     timezone: t.timezone || "",
+    homeTimezone: t.homeTimezone || "Asia/Taipei",
+    currency: t.currency || "",
     gpxCoord: gpxCoord
   }).replace(/</g, "\\u003c");
 
@@ -6017,6 +6235,10 @@ function shareTripHtml(t) {
     + ".tele-k{font-size:14px;color:rgba(244,239,228,.68);display:flex;align-items:center;justify-content:space-between;gap:8px}"
     + ".tele-v{font-size:16px;font-weight:700;color:#FFF;font-variant-numeric:tabular-nums}"
     + ".tele-sub{font-size:14px;color:rgba(244,239,228,.82);display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:2px}"
+    + ".fx-card{margin-top:12px;background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:10px 15px;display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}"
+    + ".fx-card.show{display:flex}"
+    + ".fx-conv{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}"
+    + ".fx-inp{width:96px;padding:5px 9px;border-radius:8px;border:1px solid rgba(244,239,228,.25);background:rgba(0,0,0,.25);color:#fff;font-family:var(--mono);font-size:14px;text-align:right}"
     + ".wx-warn{display:inline-block;background:rgba(232,154,43,.22);color:#FCD34D;border:1px solid rgba(252,211,77,.35);padding:2px 9px;border-radius:8px;font-size:14px;font-weight:600;margin-top:4px}"
     + ".tl-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 14px}"
     + ".day-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}"
@@ -6053,6 +6275,8 @@ function shareTripHtml(t) {
     + ".tl-item.side-l .tl-opp{grid-column:3;align-items:flex-start;text-align:left}"
     + ".tl-item.side-l .tl-card{grid-column:1}"
     + ".opp-when{font-family:var(--mono);font-size:14.5px;font-weight:700;color:var(--ink)}"
+    + ".opp-dual{font-size:14px;color:var(--muted)}"
+    + ".opp-dual:empty{display:none}"
     + ".opp-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}"
     + ".tl-item.side-r .opp-meta{justify-content:flex-end}"
     + ".wx-slot:empty,.rt-pill:empty,.mob-rt:empty,.mob-wx:empty,.tab-wx:empty,.ms-wx:empty{display:none}"
@@ -6077,8 +6301,21 @@ function shareTripHtml(t) {
     + ".gpx-box,.menu-box{margin-top:10px;padding:10px 12px;background:var(--soft);border:1px solid #e5decd;border-radius:12px}"
     + ".gpx-chips{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;font-weight:600;color:#0f5132;font-family:var(--mono)}"
     + ".gpx-svg{width:100%;height:44px;margin-top:6px;display:block}"
+    + ".vid-card{margin-top:10px;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9}"
+    + ".vid-card img{width:100%;height:100%;object-fit:cover;display:block;opacity:.88}"
+    + ".vid-card iframe{width:100%;height:100%;border:0;display:block}"
+    + ".vid-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,19,12,.86);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 18px;font-family:var(--body);font-size:14.5px;font-weight:700;cursor:pointer}"
+    + ".media-wrap{margin-top:8px;background:var(--soft);border:1px solid #e5decd;border-radius:12px;padding:8px 10px}"
+    + ".media-lbl{font-size:14px;font-weight:600;color:var(--muted);margin-bottom:5px}"
+    + ".media-player{width:100%;max-height:260px;border-radius:8px;display:block;background:#000}"
+    + ".media-audio{width:100%;height:38px;display:block}"
+    + ".log-box{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#F8FAFC;font-size:14.5px}"
+    + ".log-box.avoid{background:#FEF2F2;border-color:rgba(220,38,38,.25)}"
+    + ".log-box.highlight{background:#FFFBEB;border-color:rgba(217,119,6,.28)}"
+    + ".log-tag{font-size:14px;font-weight:700;margin-bottom:2px}.log-txt{color:var(--ink);overflow-wrap:anywhere}"
     + ".menu-hdr{font-size:14px;font-weight:700;color:#7c2d12;margin-bottom:4px}.menu-row{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:4px 0;border-top:1px dashed #e5decd}"
     + ".att-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.att-pill{display:inline-block;font-size:14px;padding:4px 12px;border-radius:999px;background:#efe9db;color:var(--ink);text-decoration:none;border:1px solid #dcd3bf}"
+    + ".att-pill.tkt{background:rgba(30,64,255,.1);border-color:rgba(30,64,255,.25);color:#1E40FF;font-weight:600}"
     + ".sec-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:16px}"
     + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:var(--ink);text-decoration:none;font-size:15px}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:14px;color:var(--muted);margin-top:2px}.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:#f0eadc;color:var(--muted)}"
     + "footer{margin-top:26px;text-align:center;color:#756d5e;font-size:14px}"
@@ -6106,23 +6343,31 @@ function shareTripHtml(t) {
     + '<h1>' + hesc(t.label || t.to || "Trip") + '</h1>'
     + '<p class="hero-sub">' + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + '</p>'
     + '<div class="telemetry">'
-    + '<div class="tele-card"><div class="tele-k"><span>🕒 目的地真實時間</span><span id="tzLabel">' + hesc(t.timezone || "Asia/Taipei") + '</span></div><div class="tele-v" id="liveClock">--:--:--</div><div class="tele-sub" id="liveNext">讀取行程時間軸…</div></div>'
+    + '<div class="tele-card"><div class="tele-k"><span>🕒 目的地真實時間</span><span id="tzLabel">' + hesc(t.timezone || "Asia/Taipei") + '</span></div><div class="tele-v" id="liveClock">--:--:--</div><div class="tele-sub" id="dualClockSub"></div><div class="tele-sub" id="liveNext">讀取行程時間軸…</div></div>'
     + '<div class="tele-card"><div class="tele-k"><span>🌤️ 即時氣象與預報</span><span id="wxLocLabel">' + hesc(t.to || "") + '</span></div><div class="tele-v" id="liveWxNow">偵測天氣中…</div><div class="tele-sub" id="liveWxDays"></div></div>'
-    + '</div></section>'
+    + '</div>'
+    + '<div class="fx-card" id="fxCard"><div style="font-size:14.5px;color:#F4EFE4">💱 <strong id="fxRateTxt">讀取匯率…</strong></div><div class="fx-conv"><input type="number" id="fxForInp" class="fx-inp" value="1000" min="0" step="any"><span id="fxCurLbl" style="font-size:14px">JPY</span><span>⇄</span><input type="number" id="fxTwdInp" class="fx-inp" value="" min="0" step="any"><span style="font-size:14px">TWD</span></div></div>'
+    + '</section>'
     + '<div class="tl-bar">' + dayTabsHtml
     + '<div class="mode-seg" id="modeSeg"><button type="button" class="active" data-mode="alt">交錯時間軸</button><button type="button" data-mode="vert">垂直單側軸</button></div>'
     + '</div>'
     + '<div class="tl-now-banner" id="nowBanner"><span class="pulse-dot"></span><span id="nowBannerTxt"></span></div>'
     + '<div class="tl-wrap" id="tlWrap">' + (timelineBody || '<p>尚無行程細項。</p>') + '</div>'
-    + tripLinksHtml + tripAttsHtml
+    + tripLogsHtml + tripLinksHtml + tripAttsHtml
     + '<footer>唯讀分享頁 · 行程、即時時間與氣象自動同步</footer></main>'
     + '<script>'
     + '(function(){'
     + 'var TRIP=' + clientPayload + ';'
-    + 'var tz=TRIP.timezone||"Asia/Taipei";'
+    + 'var tz=TRIP.timezone||"Asia/Taipei",homeTz=TRIP.homeTimezone||"Asia/Taipei";'
+    + 'document.querySelectorAll(".vid-card[data-ytid]").forEach(function(card){'
+    + '  var btn=card.querySelector(".vid-play");if(!btn)return;'
+    + '  btn.onclick=function(){var yid=card.getAttribute("data-ytid");card.innerHTML="<iframe src=\\"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(yid)+"?autoplay=1\\" allow=\\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture\\" allowfullscreen></iframe>";};'
+    + '});'
     + 'var modeSeg=document.getElementById("modeSeg");'
-    + 'if(modeSeg){modeSeg.onclick=function(e){var b=e.target.closest("[data-mode]");if(!b)return;var m=b.getAttribute("data-mode");document.body.classList.toggle("tl-vert",m==="vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});try{localStorage.setItem("share:tlmode",m);}catch(err){}};'
-    + 'try{if(localStorage.getItem("share:tlmode")==="vert"){document.body.classList.add("tl-vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x.getAttribute("data-mode")==="vert");});}}catch(err){}}'
+    + 'if(modeSeg){'
+    + '  modeSeg.onclick=function(e){var b=e.target.closest("[data-mode]");if(!b)return;var m=b.getAttribute("data-mode");document.body.classList.toggle("tl-vert",m==="vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});try{localStorage.setItem("share:tlmode",m);}catch(err){}};'
+    + '  try{if(localStorage.getItem("share:tlmode")==="vert"){document.body.classList.add("tl-vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x.getAttribute("data-mode")==="vert");});}}catch(err){}'
+    + '}'
     + 'var dayTabs=document.getElementById("dayTabs");'
     + 'if(dayTabs){dayTabs.onclick=function(e){var b=e.target.closest("[data-dayfilter]");if(!b)return;var df=b.getAttribute("data-dayfilter");dayTabs.querySelectorAll(".day-tab").forEach(function(x){x.classList.toggle("active",x===b);});document.querySelectorAll(".tl-day-sec").forEach(function(sec){sec.style.display=(df==="all"||sec.getAttribute("data-day")===df)?"":"none";});};}'
     + 'function wallToEpoch(iso,zone){'
@@ -6133,11 +6378,31 @@ function shareTripHtml(t) {
     + '  var mp={};ps.forEach(function(p){if(p.type!=="literal")mp[p.type]=+p.value;});var hv=mp.hour===24?0:mp.hour;'
     + '  return utc-(Date.UTC(mp.year,mp.month-1,mp.day,hv,mp.minute,mp.second)-utc);}catch(e){return utc;}'
     + '}'
+    + 'function tzOffHrs(zone){try{var now=new Date(),u=new Date(now.toLocaleString("en-US",{timeZone:"UTC"})),z=new Date(now.toLocaleString("en-US",{timeZone:zone}));return (z-u)/3600e3;}catch(e){return 0;}}'
     + 'function fmtDiff(ms){var sec=Math.max(0,Math.floor(ms/1000)),d=Math.floor(sec/86400),h=Math.floor((sec%86400)/3600),m=Math.floor((sec%3600)/60);if(d>0)return d+"天"+h+"小時";if(h>0)return h+"小時"+m+"分";return Math.max(1,m)+"分鐘";}'
+    + 'function renderDualItemTimes(){'
+    + '  var same=(tz===homeTz);'
+    + '  document.querySelectorAll("[data-dual-at]").forEach(function(el){'
+    + '    if(same){el.textContent="";return;}'
+    + '    var ms=wallToEpoch(el.getAttribute("data-dual-at"),tz);if(isNaN(ms))return;'
+    + '    try{var ht=new Intl.DateTimeFormat("zh-TW",{timeZone:homeTz,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(ms));'
+    + '    el.textContent="🏠 家鄉 "+ht;}catch(e){}'
+    + '  });'
+    + '}'
+    + 'renderDualItemTimes();'
     + 'function updateClock(){'
     + '  var now=Date.now();'
     + '  try{var clk=new Intl.DateTimeFormat("zh-TW",{timeZone:tz,month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(now));'
     + '  document.getElementById("liveClock").textContent=clk;}catch(e){document.getElementById("liveClock").textContent=new Date(now).toLocaleString();}'
+    + '  var dualEl=document.getElementById("dualClockSub");'
+    + '  if(dualEl){'
+    + '    if(tz!==homeTz){'
+    + '      try{var hClk=new Intl.DateTimeFormat("zh-TW",{timeZone:homeTz,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(now));'
+    + '      var diffH=Math.round((tzOffHrs(tz)-tzOffHrs(homeTz))*10)/10;'
+    + '      var diffTxt=diffH===0?"同時間":(diffH>0?("快 "+diffH+" 小時"):("慢 "+Math.abs(diffH)+" 小時"));'
+    + '      dualEl.textContent="🏠 家鄉時間 "+hClk+"（"+diffTxt+"）";}catch(e){dualEl.textContent="";}'
+    + '    }else{dualEl.textContent="";}'
+    + '  }'
     + '  var items=Array.prototype.slice.call(document.querySelectorAll(".tl-item"));'
     + '  var liveItem=null,nextItem=null;'
     + '  items.forEach(function(el){'
@@ -6178,6 +6443,25 @@ function shareTripHtml(t) {
     + '  }else{phaseEl.className="rt-phase";phaseEl.textContent="已同步";nextEl.textContent="";}'
     + '}'
     + 'updateClock();setInterval(updateClock,1000);'
+    + 'var CC_CUR={JP:"JPY",KR:"KRW",US:"USD",CA:"CAD",GB:"GBP",TH:"THB",VN:"VND",ID:"IDR",MY:"MYR",SG:"SGD",HK:"HKD",MO:"MOP",CN:"CNY",AU:"AUD",NZ:"NZD",CH:"CHF",NO:"NOK",SE:"SEK",DK:"DKK",FR:"EUR",DE:"EUR",IT:"EUR",ES:"EUR",PT:"EUR",NL:"EUR",BE:"EUR",AT:"EUR",GR:"EUR",FI:"EUR",IE:"EUR",TW:"TWD"};'
+    + 'async function loadFx(cur){'
+    + '  cur=String(cur||"").toUpperCase();if(!cur||cur==="TWD")return;'
+    + '  try{'
+    + '    var r=await fetch("https://open.er-api.com/v6/latest/TWD");if(!r.ok)return;'
+    + '    var d=await r.json();if(!d||!d.rates||!d.rates[cur])return;'
+    + '    var twdToCur=d.rates[cur],curToTwd=1/twdToCur;'
+    + '    var card=document.getElementById("fxCard"),txt=document.getElementById("fxRateTxt"),fInp=document.getElementById("fxForInp"),tInp=document.getElementById("fxTwdInp"),lbl=document.getElementById("fxCurLbl");'
+    + '    if(!card||!fInp||!tInp)return;'
+    + '    lbl.textContent=cur;'
+    + '    var perUnit=curToTwd>=1?curToTwd.toFixed(2):curToTwd.toFixed(3);'
+    + '    txt.textContent="即時匯率：1 "+cur+" ≈ NT$"+perUnit+"（NT$100 ≈ "+Math.round(100*twdToCur)+" "+cur+"）";'
+    + '    var defAmt=twdToCur>=10?1000:100;fInp.value=defAmt;tInp.value=Math.round(defAmt*curToTwd);'
+    + '    fInp.oninput=function(){var v=parseFloat(fInp.value);tInp.value=isNaN(v)?"":Math.round(v*curToTwd*10)/10;};'
+    + '    tInp.oninput=function(){var v=parseFloat(tInp.value);fInp.value=isNaN(v)?"":Math.round(v*twdToCur*10)/10;};'
+    + '    card.classList.add("show");'
+    + '  }catch(e){}'
+    + '}'
+    + 'if(TRIP.currency)loadFx(TRIP.currency);'
     + 'function wIcon(c){c=+c;if(c===0)return"☀️";if(c<=3)return"⛅";if(c<=48)return"🌫️";if(c<=67)return"🌧️";if(c<=77)return"❄️";if(c<=82)return"🌦️";if(c<=86)return"🌨️";return"⛈️";}'
     + 'function wDesc(c){c=+c;if(c===0)return"晴朗";if(c<=2)return"多雲時晴";if(c===3)return"陰天多雲";if(c<=48)return"起霧";if(c<=55)return"毛毛雨";if(c<=67)return"下雨";if(c<=77)return"降雪";if(c<=82)return"陣雨";return"雷雨";}'
     + 'async function geoSearch(q,lang){try{var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language="+(lang||"zh")+"&name="+encodeURIComponent(q));if(!r.ok)return null;var d=await r.json();return (d.results&&d.results[0])||null;}catch(e){return null;}}'
@@ -6197,7 +6481,8 @@ function shareTripHtml(t) {
     + '  try{'
     + '    var g=await resolveGeo(TRIP.to);'
     + '    if(!g){nowEl.textContent="暫無目的地座標";return;}'
-    + '    if(!TRIP.timezone&&g.timezone){tz=g.timezone;document.getElementById("tzLabel").textContent=tz;updateClock();}'
+    + '    if(!TRIP.timezone&&g.timezone){tz=g.timezone;document.getElementById("tzLabel").textContent=tz;renderDualItemTimes();updateClock();}'
+    + '    if(!TRIP.currency&&g.country_code&&CC_CUR[g.country_code])loadFx(CC_CUR[g.country_code]);'
     + '    var base="https://api.open-meteo.com/v1/forecast?latitude="+g.latitude+"&longitude="+g.longitude+"&timezone=auto&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset&hourly=temperature_2m,precipitation_probability,weather_code";'
     + '    var url=base;'
     + '    var today=new Date();'
@@ -7192,6 +7477,12 @@ const LLMS_TXT = `# 888漫步旅遊 · 888travel
 
 > Single-tenant, privacy-first personal travel hub with multi-language itinerary planning, live calendar subscriptions, Google Places verification, contingency fallback management, and a dedicated RESTful Agent API.
 
+## ⚠️ MANDATORY: Always Check Latest API & Skill Version Before Calling
+**Every LLM Agent MUST verify the live API/Skill version on every session or before issuing write/sync calls:**
+1. Call \`GET /api/v1/status\` (or check response header \`X-888travel-Version\`).
+2. Compare \`version\` (currently \`2.13.0\`) and \`capabilities\` against your cached prompt/skill instructions.
+3. If \`version\` or \`capabilities\` differs, **immediately re-fetch** [/skill.md](https://travel.david888.com/skill.md) and [/llms-full.txt](https://travel.david888.com/llms-full.txt) before calling other endpoints.
+
 ## Overview
 888travel is a personal travel command center designed to run serverlessly on Cloudflare Workers and Cloudflare KV. It aggregates bookings from Google Calendar, Gmail, and manual user inputs into a unified, chronological timeline.
 
@@ -7202,7 +7493,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - [/llms-full.txt](https://travel.david888.com/llms-full.txt): Comprehensive API documentation, full JSON schemas, and usage examples.
 
 ## Key Capabilities & Rules
-1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`).
+1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`), including \`timezone\`, \`homeTimezone\` (dual-clock comparison), and \`currency\`.
 2. **Granular Segment Planning**: Append, edit, or remove itinerary segments individually or in high-performance batches (\`POST\`, \`PUT\`, \`DELETE /api/v1/trips/:id/segments\`).
 3. **8 Standard Categories**:
    - \`flight\` ✈️: Airline flights, layovers, and airport terminals.
@@ -7211,8 +7502,8 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
    - \`rail\` 🚆: Trains, Shinkansen, high-speed rail, metro, and scenic rail.
    - \`car\` 🚗: Rental cars and vehicle hire pick-up and drop-off.
    - \`ride\` 🚕: Taxis, airport transfers, and private chauffeurs.
-   - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
-   - \`other\` 📍: Attractions, museums, activities, and meetings.
+   - \`hike\` 🥾: Hiking trails, mountaineering routes, GPX tracks, and trail videos (\`videoUrl\`).
+   - \`other\` 📍: Attractions, museums, tickets/passes, activities, and meetings.
 4. **Smart Contingency & Fallback Plans**: Attach alternative backup plans to any item. Support 1-click in-app promotion and programmatic 1-click swap (\`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`).
 5. **Google Places Discovery**: Search verified real-world places, opening hours, Google ratings, review counts, and Maps links (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`).
 6. **Wishlist Radar & Airfare Tracking**: Maintain future destinations, target budgets, and travel months (\`GET\`, \`POST\`, \`DELETE /api/v1/wishes\`).
@@ -7221,9 +7512,9 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 9. **In-App AI Copilot Chat**: Query 888travel's internal AI travel assistant with active trip context to generate structured proposal cards (\`POST /api/v1/copilot/chat\`).
 10. **Manual Invariant Protection**: All items created via the Agent API are stamped with \`source: "manual"\`. They will NEVER be overwritten or deleted by automated background calendar or email synchronization.
 11. **Instance Health & Status**: Inspect instance health, version, trip counts, and active integration flags (\`GET /api/v1/status\`).
-12. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and attach tickets, PDFs, screenshots, Markdown/DOCX docs, and GPX trails (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
+12. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and stream tickets/passes (\`kind: "ticket"|"pass"\`, optional \`shareable\`), PDFs, screenshots, videos (\`video/mp4|mov|webm\`), audio recordings (\`audio/m4a|mp3|wav\`), Markdown/DOCX docs, and GPX trails (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
 13. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
-14. **Reference Links, Restaurant Pre-Orders & Markdown Export**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), pre-select restaurant menu dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export trips as Markdown (\`GET /api/v1/trips/:id/export\`).
+14. **Reference Links, Trail Videos, Pre-Orders & Field Logs**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), attach YouTube/video trail links (\`videoUrl\`), record post-visit lessons/avoid notes with voice/video media (\`POST\`/\`DELETE /api/v1/trips/:id/logs\`), pre-select restaurant dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export Markdown (\`GET /api/v1/trips/:id/export\`).
 
 ## Quick API Reference
 
@@ -7233,23 +7524,25 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - Content-Type: \`application/json\` (or \`multipart/form-data\` for file uploads)
 
 ### Endpoints Index
-- \`GET /api/v1/status\`: Instance health, metrics, capabilities, and integrations status.
-- \`GET /api/v1/trips\`: List all trips with summary metrics, links, attachments, and segments.
-- \`POST /api/v1/trips\`: Create a new trip with destination, dates, notes, and optional initial segments.
+- \`GET /api/v1/status\`: **Call before every workflow** — instance health, \`version\`, \`capabilities\`, \`docs\` URLs, and integrations.
+- \`GET /api/v1/trips\`: List all trips with summary metrics, links, attachments, logs, and segments.
+- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`timezone\`, \`homeTimezone\`, \`currency\`, notes, and optional initial segments.
 - \`GET /api/v1/trips/:id\`: Retrieve single trip details by ID.
-- \`PUT /api/v1/trips/:id\`: Update trip destination, dates, timezone, photo, links, attachments, or notes.
+- \`PUT /api/v1/trips/:id\`: Update trip destination, dates, \`timezone\`, \`homeTimezone\`, \`currency\`, photo, links, attachments, logs, or notes.
 - \`DELETE /api/v1/trips/:id\`: Delete a trip and its itinerary.
 - \`GET /api/v1/trips/:id/export\`: Export a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
 - \`POST /api/v1/trips/:id/links\`: Add or update a traveler reference link bookmark on a trip.
 - \`DELETE /api/v1/trips/:id/links/:lid\`: Remove a reference link bookmark from a trip.
-- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional fallback, gpx, menu, attachments).
+- \`POST /api/v1/trips/:id/logs\`: Add or update a trip/segment field log (\`avoid\`, \`tip\`, \`highlight\`, optional text & \`media[]\` audio/video/image).
+- \`DELETE /api/v1/trips/:id/logs/:lid\`: Remove a field log entry from a trip.
+- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional \`fallback\`, \`gpx\`, \`videoUrl\`, \`menu\`, \`attachments\`).
 - \`PUT /api/v1/trips/:id/segments/:sid\`: Update an existing segment.
 - \`DELETE /api/v1/trips/:id/segments/:sid\`: Delete an itinerary segment with automatic tombstoning.
 - \`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`: 1-Click swap primary plan with its backup fallback plan.
 - \`PUT /api/v1/trips/:id/segments/:sid/menu\`: Set or update restaurant menu items and pre-ordered quantities/diners.
 - \`GET /api/v1/files\`: List files in user's KV File Vault (optional \`?tripId=\`).
-- \`POST /api/v1/files\`: Upload a file via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`), optionally attaching to \`tripId\`/\`sid\` and parsing \`.gpx\`.
-- \`GET /api/v1/files/:fid\`: Download or preview a stored file (\`?download=1\` forces attachment download).
+- \`POST /api/v1/files\`: Upload a file (ticket/pass, video, audio, PDF, image, Markdown, DOCX, GPX) via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`), optionally setting \`shareable\` and attaching to \`tripId\`/\`sid\`.
+- \`GET /api/v1/files/:fid\`: Download or inline-stream a stored file (\`?download=1\` forces attachment download).
 - \`DELETE /api/v1/files/:fid\`: Delete a file from KV and unlink from trips/segments.
 - \`POST /api/v1/gpx/parse\`: Parse GPX XML on the server into distance/elevation/DIN 33466 duration/splits (\`apply=true\` creates a \`hike\` segment).
 - \`POST /api/v1/ingest\`: Multimodal & document ingestion for flight screenshots, PDFs, Markdown, DOCX, URLs, GPX, and restaurant menus.
@@ -7265,13 +7558,14 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 
 ## Getting Started for Agents
 1. Have the user generate an Agent API Key in the web app under Settings -> AI Agent Integration.
-2. Verify connectivity and check \`version\` / \`capabilities\` / \`docs\` with \`GET /api/v1/status\` or \`GET /api/v1/trips\`.
-3. If \`status.version\` or \`status.capabilities\` changed since your last session, immediately re-fetch [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) to discover newly added endpoints and schemas.
+2. **Always** call \`GET /api/v1/status\` before each run to check \`version\` and \`capabilities\`.
+3. If \`status.version\` or \`status.capabilities\` changed since your last read, immediately re-fetch [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) before taking action.
 `;
 
 const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
 
 > Machine-readable specification and guide for AI Agents, autonomous planners, and automation systems integrating with 888travel.
+> **⚠️ MANDATORY AGENT RULE**: Before every invocation/workflow, call \`GET /api/v1/status\` and verify \`version\` (\`2.13.0\`) + \`capabilities\`. Re-fetch \`/skill.md\` or \`/llms-full.txt\` whenever \`version\` changes.
 
 ---
 
@@ -7324,7 +7618,10 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "label": "Tokyo Autumn Voyage",     // string (human-friendly trip title)
   "notes": "Flight booked via BR198", // string (free-text trip notes)
   "timezone": "Asia/Tokyo",           // string (IANA timezone, e.g. "Asia/Tokyo")
+  "homeTimezone": "Asia/Taipei",      // string (optional home TZ for dual-clock display)
+  "currency": "JPY",                  // string (optional ISO currency code for FX rates)
   "photo": "https://example.com/p.jpg", // string (optional custom banner photo URL)
+  "logs": [],                         // FieldLog[] (optional field notes, avoid lessons, audio/video recordings)
   "segments": [],                     // Segment[] (itinerary plans)
   "updatedAt": 1729000000000          // number (epoch timestamp ms)
 }
@@ -7345,6 +7642,7 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "startTime": "18:00",               // string (optional HH:mm for undated drafts)
   "endTime": "19:30",                 // string (optional HH:mm for undated drafts)
   "conf": "RES-889900",               // string (optional confirmation / booking reference)
+  "videoUrl": "https://youtu.be/...", // string (optional YouTube or trail/route video URL)
   "source": "manual",                 // string (always "manual" for agent items)
   "rating": 4.5,                      // number (optional Google rating, 1.0 - 5.0)
   "userRatingsTotal": 2450,           // number (optional total review count)
@@ -7375,6 +7673,19 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 }
 \`\`\`
 
+### FieldLog Schema (\`trip.logs[]\`)
+\`\`\`json
+{
+  "id": "log_abc123",                 // string (auto-assigned if omitted)
+  "sid": "s_123456",                  // string (optional linked segment ID)
+  "tag": "avoid",                     // string ("avoid" | "tip" | "highlight")
+  "text": "Arrive before 11:00 or queue exceeds 1 hour",
+  "shareable": true,                  // boolean (default true; false hides from shared companion page)
+  "media": [],                        // AttachmentRef[] (voice audio or field video stored in KV Vault)
+  "createdAt": 1729000000000          // number (epoch timestamp ms)
+}
+\`\`\`
+
 ### Wishlist Item Schema
 \`\`\`json
 {
@@ -7396,16 +7707,16 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
 ### 4.1 System & Diagnostics
 
 #### \`GET /api/v1/status\`
-Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, metric counts, and configured integrations. Already-connected agents should check \`version\` / \`capabilities\` on session start and re-fetch \`docs.llmsFullTxt\` or \`docs.skillMd\` when upgraded.
+Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, metric counts, and configured integrations. **MANDATORY**: All agents MUST call this endpoint before every workflow/call and re-fetch \`docs.llmsFullTxt\` / \`docs.skillMd\` if \`version\` or \`capabilities\` changed.
 - **Request**: No body required.
 - **Response**: \`200 OK\`
 \`\`\`json
 {
   "ok": true,
   "service": "888travel",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "instance": "https://travel.david888.com",
-  "serverTime": "2026-12-28T12:00:00.000Z",
+  "serverTime": "2026-12-29T00:00:00.000Z",
   "totalTrips": 4,
   "upcomingTrips": 4,
   "draftTrips": 0,
@@ -7413,6 +7724,11 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
   "capabilities": [
     "trips_crud",
     "gpx_hiking",
+    "trail_video",
+    "tickets_pass",
+    "dual_timezone",
+    "fx_rates",
+    "field_logs",
     "files_vault",
     "multimodal_ingest",
     "reference_links",
@@ -7420,7 +7736,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "markdown_export"
   ],
   "docs": {
-    "version": "2.12.0",
+    "version": "2.13.0",
     "llmsTxt": "https://travel.david888.com/llms.txt",
     "llmsFullTxt": "https://travel.david888.com/llms-full.txt",
     "skillMd": "https://travel.david888.com/skill.md"
@@ -7743,13 +8059,19 @@ Parses travel artifacts into structured segments, confirmation codes, restaurant
 
 ---
 
-### 4.10 Reference Links, Restaurant Pre-Orders & Markdown Export
+### 4.10 Reference Links, Trail Videos, Field Logs, Pre-Orders & Markdown Export
 
 #### \`POST /api/v1/trips/:id/links\`
 Adds or updates a traveler reference link (\`{ "url": "https://...", "title": "...", "category": "food|hike|stay|transport|guide|shopping|other", "recommendedBy": "Friend", "summary": "..." }\`).
 
 #### \`DELETE /api/v1/trips/:id/links/:lid\`
 Removes a reference link bookmark from the trip.
+
+#### \`POST /api/v1/trips/:id/logs\`
+Adds or updates a field journal / reflection / avoid-lesson note (\`{ "sid": "optional_seg_id", "tag": "avoid|tip|highlight", "text": "...", "shareable": true, "media": [{ "id": "f_...", ... }] }\`). Upload voice/video recordings via \`POST /api/v1/files\` first and attach their returned \`file\` refs in \`media\`.
+
+#### \`DELETE /api/v1/trips/:id/logs/:lid\`
+Deletes a field log entry from the trip.
 
 #### \`PUT /api/v1/trips/:id/segments/:sid/menu\`
 Sets or updates restaurant menu items and pre-ordered quantities (\`{ "currency": "JPY", "sourceUrl": "...", "items": [{ "name": "...", "originalName": "...", "price": 1800, "recommended": true, "qty": 2, "forWhom": "Me" }] }\`). Send \`null\` to clear.
@@ -7760,12 +8082,15 @@ Exports a single trip dossier as Markdown (\`?format=markdown\`, default) or JSO
 
 const SKILL_MD = `---
 name: 888travel-planner
-description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, and wishlist radar skill for 888travel.
+version: "2.13.0"
+description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, field logging, and wishlist radar skill for 888travel.
 ---
 
 # 888travel Travel Planner Skill
 
-Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items, Google Places discovery, contingency fallback plans, wishlist radar, backups, and synchronizations.
+> **⚠️ MANDATORY PRE-CALL CHECK**: Before EVERY task or API call sequence, call \`GET /api/v1/status\` and verify \`version\` (\`2.13.0\`) and \`capabilities\`. If the live version differs from your cached skill/instructions, **immediately re-fetch** \`/skill.md\` (\`docs.skillMd\`) and \`/llms-full.txt\` (\`docs.llmsFullTxt\`) before proceeding.
+
+Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items (including GPX trails, trail videos \`videoUrl\`, and tickets/passes), Google Places discovery, contingency fallback plans, field logs (\`avoid\`/\`tip\`/\`highlight\` + audio/video), wishlist radar, backups, and synchronizations.
 
 ## Configuration & Headers
 - **Base URL**: \`https://<your-instance-domain>/api/v1\`
@@ -7959,7 +8284,7 @@ Query 888travel's internal AI copilot with active trip context.
   \`\`\`
 
 ### 20. \`upload_file\` / \`list_files\` / \`get_file\` / \`delete_file\`
-Manage binary & text travel artifacts (PDF e-tickets, screenshots, \`.md\`, \`.docx\`, \`.gpx\`) in the KV File Vault.
+Manage binary & text travel artifacts (tickets/passes with \`shareable\`, trail videos \`video/*\`, voice logs \`audio/*\`, PDFs, screenshots, \`.md\`, \`.docx\`, \`.gpx\`) in the KV File Vault.
 - **Methods**: \`POST /api/v1/files\`, \`GET /api/v1/files\`, \`GET /api/v1/files/:fid\`, \`DELETE /api/v1/files/:fid\`
 
 ### 21. \`parse_gpx\`
@@ -7979,16 +8304,21 @@ Populate or update restaurant menu dishes, original names, prices, and pre-order
 - **Method**: \`PUT /api/v1/trips/:id/segments/:sid/menu\`
 
 ### 25. \`export_trip_markdown\`
-Export a trip itinerary (including GPX stats, restaurant pre-orders, and links) as Markdown or JSON.
+Export a trip itinerary (including GPX stats, restaurant pre-orders, field logs, and links) as Markdown or JSON.
 - **Method**: \`GET /api/v1/trips/:id/export?format=markdown\`
+
+### 26. \`manage_field_logs\`
+Record post-visit reflections, tips, or avoid warnings (optionally linked to \`sid\` and attaching voice/video \`media\` uploaded via \`POST /api/v1/files\`).
+- **Methods**: \`POST /api/v1/trips/:id/logs\`, \`DELETE /api/v1/trips/:id/logs/:lid\`
 
 ---
 
 ## Operational Guidelines for Agents
-- On the start of a new conversation, call \`GET /api/v1/status\` first. If \`version\` or \`capabilities\` has changed since your cached instructions, re-fetch \`/skill.md\` or \`/llms-full.txt\` (\`docs.skillMd\` / \`docs.llmsFullTxt\`) before planning.
-- When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\`.
+- **ALWAYS check latest API/Skill before calling**: At the start of every task/invocation, call \`GET /api/v1/status\`. If \`version\` or \`capabilities\` has changed since your cached instructions, **immediately re-fetch** \`/skill.md\` or \`/llms-full.txt\` (\`docs.skillMd\` / \`docs.llmsFullTxt\`) before making other API calls.
+- When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\` (set \`timezone\`, \`homeTimezone\`, and \`currency\` for international travel).
+- For hiking or scenic trails, attach \`videoUrl\` (YouTube or trail video link) alongside \`.gpx\` data when available; for attractions/museums, attach tickets (\`kind: "ticket"\` or \`"pass"\`).
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
-- When the user provides ticket screenshots, PDFs, Markdown/Docs files, \`.gpx\` trails, restaurant menus, or friend recommendation URLs, use \`POST /api/v1/ingest\`, \`POST /api/v1/files\`, or \`POST /api/v1/gpx/parse\`.
+- When the user shares lessons learned, warnings to avoid future mistakes, or voice/video reflections during/after a trip, record them via \`POST /api/v1/trips/:id/logs\`.
 - In \`note\`, include key operational details such as flight times (\`09:00-11:30\`), confirmation codes, or booking deadlines.
 - Use \`search_places\` before adding dining or attractions to ensure accurate names, ratings, and addresses.
 `;

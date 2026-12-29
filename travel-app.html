@@ -1917,11 +1917,40 @@
   function fmtDist(km){return useUS()?Math.round(km*0.621371).toLocaleString("en-US")+" mi":Math.round(km).toLocaleString("en-US")+" km";}
   function fmtTemp(c){return useUS()?Math.round(c*9/5+32):Math.round(c);}
   function tempUnit(){return useUS()?"°F":"°C";}
+  var fxTwdCache=null;
   async function fxRates(){
     if(fxCache)return fxCache;
     try{var ls=localStorage.getItem("fx");if(ls){var o=JSON.parse(ls);if(o.t&&Date.now()-o.t<864e5)return fxCache=o.r;}}catch(e){}
     try{var r=await fetch("https://open.er-api.com/v6/latest/EUR");if(r.ok){var d=await r.json();if(d&&d.rates){fxCache=d.rates;try{localStorage.setItem("fx",JSON.stringify({t:Date.now(),r:d.rates}));}catch(e){}return d.rates;}}}catch(e){}
     return null;
+  }
+  async function fxTwdRates(){
+    if(fxTwdCache)return fxTwdCache;
+    try{var ls=localStorage.getItem("fx_twd");if(ls){var o=JSON.parse(ls);if(o.t&&Date.now()-o.t<864e5)return fxTwdCache=o.r;}}catch(e){}
+    try{var r=await fetch("https://open.er-api.com/v6/latest/TWD");if(r.ok){var d=await r.json();if(d&&d.rates){fxTwdCache=d.rates;try{localStorage.setItem("fx_twd",JSON.stringify({t:Date.now(),r:d.rates}));}catch(e){}return d.rates;}}}catch(e){}
+    return null;
+  }
+  async function openFxModal(cur){
+    cur=String(cur||"JPY").toUpperCase();
+    var rates=await fxTwdRates();
+    var twdToCur=(rates&&rates[cur])?rates[cur]:null;
+    var curToTwd=twdToCur?(1/twdToCur):null;
+    var defAmt=twdToCur?(twdToCur>=10?1000:100):100;
+    openModal('<h3>💱 '+(isZH()?"即時匯率換算":"Currency Converter")+' ('+esc(cur)+' ⇄ TWD)</h3>'+
+      (curToTwd
+        ? ('<div style="font-size:15px;color:var(--muted);margin-bottom:14px">1 '+esc(cur)+' ≈ <b style="color:var(--ink)">NT$'+(curToTwd>=1?curToTwd.toFixed(2):curToTwd.toFixed(3))+'</b> · NT$100 ≈ <b style="color:var(--ink)">'+Math.round(100*twdToCur)+' '+esc(cur)+'</b></div>'+
+           '<div class="two">'+
+             '<div class="field"><label>'+esc(cur)+'</label><input id="fxm_for" type="number" step="any" value="'+defAmt+'"></div>'+
+             '<div class="field"><label>TWD (NT$)</label><input id="fxm_twd" type="number" step="any" value="'+Math.round(defAmt*curToTwd*10)/10+'"></div>'+
+           '</div>')
+        : '<div class="hint">'+(isZH()?"目前無法取得即時匯率，請確認網路連線。":"Unable to fetch live rates.")+'</div>')+
+      '<div class="modal-actions"><button class="btn solid" id="fxm_close">'+(isZH()?"關閉":"Close")+'</button></div>');
+    document.getElementById("fxm_close").onclick=closeModal;
+    var fI=document.getElementById("fxm_for"),tI=document.getElementById("fxm_twd");
+    if(fI&&tI&&curToTwd){
+      fI.oninput=function(){var v=parseFloat(fI.value);tI.value=isNaN(v)?"":Math.round(v*curToTwd*10)/10;};
+      tI.oninput=function(){var v=parseFloat(tI.value);fI.value=isNaN(v)?"":Math.round(v*twdToCur*10)/10;};
+    }
   }
   function wIcon(c){c=+c;if(c===0)return"☀️";if(c<=3)return"⛅";if(c<=48)return"🌫️";if(c<=67)return"🌧️";if(c<=77)return"❄️";if(c<=82)return"🌦️";if(c<=86)return"🌨️";return"⛈️";}
   function fmtMoney(n){return n>=100?String(Math.round(n)):n>=10?n.toFixed(1):n.toFixed(2);}
@@ -2023,12 +2052,18 @@
     var destTz = t.timezone || (g && g.timezone) || IATA_TZ[(t.to||"").toUpperCase()];
     if(destTz){
       var curDestTime = fmtDestTime(destTz);
-      var homeTzVal = getHomeTz();
+      var homeTzVal = t.homeTimezone || getHomeTz();
       var diffStr = fmtTimeDiff(destTz, homeTzVal);
       var offsetStr = fmtUtcOffset(destTz);
       var cityName = (destTz.split("/")[1]||destTz).replace(/_/g," ");
-      var tip = (isZH() ? "目的地時區: " : "Destination TZ: ") + destTz + " (" + offsetStr + ")\n" + (isZH() ? "本人出發地時區: " : "Home TZ: ") + homeTzVal;
-      parts.push('<span class="di tz-chip" title="'+esc(tip)+'" style="cursor:help">🕒 <strong class="tz-live-clock" data-tz="'+esc(destTz)+'" style="font-variant-numeric:tabular-nums;font-weight:700">'+(curDestTime||"")+'</strong> <span class="tz-diff" style="opacity:.9">('+cityName+' · '+diffStr+')</span></span>');
+      var tip = (isZH() ? "目的地時區: " : "Destination TZ: ") + destTz + " (" + offsetStr + ")\n" + (isZH() ? "出發地時區: " : "Home TZ: ") + homeTzVal;
+      if(destTz !== homeTzVal){
+        var curHomeTime = fmtDestTime(homeTzVal);
+        var homeCity = (homeTzVal.split("/")[1]||homeTzVal).replace(/_/g," ");
+        parts.push('<span class="di tz-chip" title="'+esc(tip)+'" style="cursor:help">🕒 '+esc(cityName)+' <strong class="tz-live-clock" data-tz="'+esc(destTz)+'" style="font-variant-numeric:tabular-nums;font-weight:700">'+(curDestTime||"")+'</strong> · 🏠 '+esc(homeCity)+' <strong class="tz-live-clock" data-tz="'+esc(homeTzVal)+'" style="font-variant-numeric:tabular-nums;font-weight:700">'+(curHomeTime||"")+'</strong> <span class="tz-diff" style="opacity:.85">('+diffStr+')</span></span>');
+      } else {
+        parts.push('<span class="di tz-chip" title="'+esc(tip)+'" style="cursor:help">🕒 <strong class="tz-live-clock" data-tz="'+esc(destTz)+'" style="font-variant-numeric:tabular-nums;font-weight:700">'+(curDestTime||"")+'</strong> <span class="tz-diff" style="opacity:.9">('+cityName+' · '+diffStr+')</span></span>');
+      }
     }
 
     var w=await weatherFor(g.lat,g.lon,t.start,t.end);
@@ -2038,8 +2073,17 @@
       parts.push('<span class="di">'+nowBit+wIcon(w.code)+' '+fmtTemp(w.lo)+'-'+fmtTemp(w.hi)+tempUnit()+rainBit+(w.typical?(isZH()?' <em>常態氣候</em>':' <em>typical</em>'):'')+'</span>');
       hydrateTripWx(t.id, w);
     }
-    if(ci.cur==="EUR"){parts.push('<span class="di">💶 '+(isZH()?"歐元":"Euro")+'</span>');}
-    else if(ci.cur){var fx=await fxRates();if(fx&&fx[ci.cur]){var pe=fx[ci.cur],pu=fx.USD?fx[ci.cur]/fx.USD:0;parts.push('<span class="di">💱 €1='+fmtMoney(pe)+' '+ci.cur+(pu?' · $1='+fmtMoney(pu):'')+'</span>');}else parts.push('<span class="di">💱 '+ci.cur+'</span>');}
+    var curCode = (t.currency || ci.cur || "").toUpperCase();
+    if(curCode && curCode !== "TWD"){
+      var twdFx=await fxTwdRates();
+      if(twdFx&&twdFx[curCode]){
+        var rateToTwd=1/twdFx[curCode];
+        var unitStr=rateToTwd>=1?rateToTwd.toFixed(2):rateToTwd.toFixed(3);
+        parts.push('<button type="button" class="di" data-openfx="'+esc(curCode)+'" style="cursor:pointer" title="'+(isZH()?"點擊開啟匯率換算":"Click to convert")+'">💱 1 '+esc(curCode)+'≈NT$'+unitStr+'</button>');
+      } else {
+        parts.push('<span class="di">💱 '+esc(curCode)+'</span>');
+      }
+    }
     if(ci.plug)parts.push('<span class="di">🔌 '+(isZH()?"規格 ":"Type ")+ci.plug+(ci.volt?' · '+ci.volt:'')+'</span>');
     if(ci.em)parts.push('<span class="di">🆘 '+ci.em+'</span>');
     node.innerHTML=parts.join('');
@@ -2656,8 +2700,9 @@
     var lnkCnt = (s.links && s.links.length) ? s.links.length : 0;
     var menuItems = (s.menu && Array.isArray(s.menu.items)) ? s.menu.items : [];
     var preItems = menuItems.filter(function(it){ return (it.qty || 0) > 0; });
-    if(attCnt || lnkCnt || menuItems.length){
+    if(attCnt || lnkCnt || menuItems.length || s.videoUrl){
       metaPills = '<div class="seg-meta-pills">';
+      if(s.videoUrl) metaPills += '<span class="seg-mpill">'+lucideIcon('video',11)+' '+(isZH()?'路線影片':'Video')+'</span>';
       if(attCnt) metaPills += '<span class="seg-mpill file">'+lucideIcon('paperclip',11)+' '+attCnt+(isZH()?' 份附件':' file'+(attCnt>1?'s':''))+'</span>';
       if(lnkCnt) metaPills += '<span class="seg-mpill">'+lucideIcon('link',11)+' '+lnkCnt+(isZH()?' 個連結':' link'+(lnkCnt>1?'s':''))+'</span>';
       if(preItems.length){
@@ -2745,7 +2790,7 @@
     var lnks = Array.isArray(t.links) ? t.links : [];
     if(!atts.length && !lnks.length) return "";
     var attChips = atts.map(function(a){
-      var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : "file-text");
+      var iconNm = (a.mime && a.mime.indexOf("image/") === 0) ? "image" : (a.kind === "gpx" ? "mountain" : (a.kind === "video" || (a.mime && a.mime.indexOf("video/") === 0) ? "film" : (a.kind === "audio" || (a.mime && a.mime.indexOf("audio/") === 0) ? "mic" : (a.kind === "ticket" || a.kind === "pass" ? "ticket" : "file-text"))));
       return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(a.id)+'" title="'+esc(a.name)+'">'+
         lucideIcon(iconNm, 14)+'<span class="nm">'+esc(a.name)+'</span>'+
         '<button type="button" class="rm" data-delfile="'+t.id+'|'+esc(a.id)+'" title="'+(isZH()?"刪除":"Delete")+'">&times;</button></span>';
@@ -2757,6 +2802,34 @@
         '<button type="button" class="rm" data-dellink="'+t.id+'|'+esc(l.id)+'" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:0 2px" title="'+(isZH()?"移除":"Remove")+'">&times;</button></span>';
     }).join("");
     return '<div class="hub-strip"><div class="hub-body">' + attChips + lnkChips + '</div></div>';
+  }
+  function renderTripLogsStrip(t){
+    var logs = Array.isArray(t.logs) ? t.logs : [];
+    if(!logs.length) return "";
+    var tagMap = {
+      avoid: isZH() ? "⚠️ 避坑" : "⚠️ Avoid",
+      tip: isZH() ? "💡 心得" : "💡 Tip",
+      highlight: isZH() ? "⭐ 亮點" : "⭐ Highlight"
+    };
+    return '<div class="hub-strip" style="background:rgba(255,250,235,.55)"><div class="hub-body" style="flex-direction:column;align-items:stretch;gap:8px;width:100%">' +
+      logs.map(function(lg){
+        var mediaChips = (lg.media || []).map(function(m){
+          var ico = (m.mime && m.mime.indexOf("audio/") === 0) ? "mic" : ((m.mime && m.mime.indexOf("video/") === 0) ? "film" : "paperclip");
+          return '<span class="att-chip" data-prevfile="'+t.id+'|'+esc(m.id)+'">'+lucideIcon(ico, 13)+'<span class="nm">'+esc(m.name)+'</span></span>';
+        }).join("");
+        return '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)">'+
+          '<div style="min-width:0;flex:1">'+
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px">'+
+              '<span style="font-size:14px;font-weight:700">'+(tagMap[lg.tag]||tagMap.tip)+'</span>'+
+              (lg.sid ? '<span style="font-size:14px;color:var(--muted)">· '+(esc(((t.segments||[]).find(function(x){return x.sid===lg.sid;})||{}).name||""))+'</span>' : '')+
+            '</div>'+
+            (lg.text ? '<div style="font-size:14.5px;color:var(--ink);overflow-wrap:anywhere">'+esc(lg.text)+'</div>' : '')+
+            (mediaChips ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+mediaChips+'</div>' : '')+
+          '</div>'+
+          '<button type="button" class="ico-act del" data-dellog="'+t.id+'|'+esc(lg.id)+'" title="'+(isZH()?"刪除紀錄":"Delete")+'" style="opacity:.7">&times;</button>'+
+        '</div>';
+      }).join("") +
+    '</div></div>';
   }
   function tripCard(t){
     var undecided=isUndecided(t);
@@ -2785,6 +2858,9 @@
       '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多":"More")+'" style="padding:8px 12px">⋯</button>'+
       '<div class="card-menu" id="cmenu_'+t.id+'">'+
         '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',15)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
+        '<button type="button" data-addlog="'+t.id+'">'+lucideIcon('mic',15)+' <span>'+(isZH()?"隨行紀錄 / 避坑":"Field Log / Avoid")+'</span></button>'+
+        '<button type="button" data-upfile="'+t.id+'">'+lucideIcon('paperclip',15)+' <span>'+(isZH()?"上傳票券 / 影片":"Upload Ticket / Media")+'</span></button>'+
+        '<button type="button" data-addlink="'+t.id+'">'+lucideIcon('link',15)+' <span>'+(isZH()?"新增攻略連結":"Add Link")+'</span></button>'+
         '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
         (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
         '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
@@ -2806,6 +2882,7 @@
       '</div>'+
       (t.notes?renderTripNotes(t):'')+
       renderTripHubStrip(t)+
+      renderTripLogsStrip(t)+
       '<button class="toggle" data-toggle="'+t.id+'"><span class="lbl">'+(isZH()?("行程規劃"+(segCnt?" ("+segCnt+")":"")):("ITINERARY"+(segCnt?" ("+segCnt+")":"")))+'</span>'+
         '<span class="rgt">'+(openSet[t.id]?(isZH()?"收合":"Hide"):(isZH()?"展開":"Show"))+' <span class="caret">'+(openSet[t.id]?"▲":"▼")+'</span></span></button>'+
       itinerary(t)+
@@ -3356,12 +3433,22 @@
     '</div>';
 
     var segAttList = Array.isArray(s.attachments) ? s.attachments : [];
-    var segAttHtml = '<div style="margin:6px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
-      '<div id="g_att_pills" class="hub-row" style="flex:1;min-width:0">'+(segAttList.map(function(a, idx){
-        return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
+    var segAttHtml = '<div style="margin:6px 0 12px;display:flex;flex-direction:column;gap:8px">'+
+      '<div id="g_att_pills" class="hub-row">'+(segAttList.map(function(a, idx){
+        var isTkt = a.kind === "ticket" || a.kind === "pass";
+        return '<span class="att-chip"><span>'+(isTkt?"🎫 ":"")+esc(a.name)+'</span>'+(isTkt?'<button type="button" class="mini" data-segattshare="'+idx+'" style="padding:2px 7px;min-height:24px;font-size:13px">'+(a.shareable?(isZH()?"🔗 分享":"Shared"):(isZH()?"🔒 私密":"Private"))+'</button>':'')+'<button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
       }).join(""))+'</div>'+
-      '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx" style="display:none">'+
-      '<button type="button" class="mini" id="g_att_add" style="min-height:30px;padding:4px 11px;font-size:14px">'+lucideIcon('paperclip',12)+' '+(isZH()?"附加檔案":"Attach")+'</button>'+
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
+        '<select id="g_att_kind" style="flex:1;min-width:140px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);font-size:14px">'+
+          '<option value="auto">'+(isZH()?"📎 自動判斷類型":"📎 Auto detect")+'</option>'+
+          '<option value="ticket">'+(isZH()?"🎫 門票 / 憑證 (預設私密)":"🎫 Ticket / Pass")+'</option>'+
+          '<option value="pass">'+(isZH()?"🎟️ 景點門票 (分享頁可看)":"🎟️ Shareable Ticket")+'</option>'+
+          '<option value="video">'+(isZH()?"🎬 實景／路線影片":"🎬 Video")+'</option>'+
+          '<option value="doc">'+(isZH()?"📝 文件 / PDF / 截圖":"📝 Doc / Screenshot")+'</option>'+
+        '</select>'+
+        '<input type="file" id="g_att_file" accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx,.mp4,.mov,.webm,.m4a,.mp3,.wav,video/*,audio/*" style="display:none">'+
+        '<button type="button" class="mini" id="g_att_add" style="min-height:34px;padding:5px 12px;font-size:14px">'+lucideIcon('paperclip',13)+' '+(isZH()?"附加檔案 / 門票 / 影片":"Attach Ticket / Media")+'</button>'+
+      '</div>'+
     '</div>';
 
     // Fallback Plan Accordion
@@ -3391,6 +3478,7 @@
       placesSearchHtml+
       field(p.noteLabel,"g_note","text",s.note,p.notePh,optL,"g_note_lbl")+
       whenFieldsHtml+
+      field(isZH()?"🎬 路線影片 / YouTube 連結":"🎬 Route Video / YouTube URL","g_video_url","url",s.videoUrl||"","https://youtu.be/... / https://www.youtube.com/watch?v=...",optL,"g_video_lbl")+
       field(isZH()?"預訂確認代碼":"Confirmation","g_conf","text",showConf,p.confPh,optL,"g_conf_lbl")+
       fbHtml+
       '<div class="err" id="gerr"></div>'+
@@ -3822,12 +3910,42 @@
 
     var gpxDashHtml = renderGpxDashboardHtml(s, tr);
     var menuDashHtml = renderMenuDashboardHtml(s, tr);
+    var videoHtml = "";
+    if(s.videoUrl){
+      var ytM = String(s.videoUrl).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+      if(ytM){
+        var yid = ytM[1];
+        videoHtml = '<div id="pd_vid_box" style="margin-top:12px;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9">' +
+          '<img src="https://i.ytimg.com/vi/'+esc(yid)+'/hqdefault.jpg" style="width:100%;height:100%;object-fit:cover;display:block;opacity:.88" alt="Video">' +
+          '<button type="button" id="pd_vid_play" data-ytid="'+esc(yid)+'" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,19,12,.86);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:9px 18px;font-size:14.5px;font-weight:700;cursor:pointer">▶ '+(isZH()?"觀看實景 / 路線影片":"Play Route Video")+'</button>' +
+        '</div>';
+      } else {
+        videoHtml = '<div style="margin-top:10px"><a class="att-chip" href="'+esc(s.videoUrl)+'" target="_blank" rel="noopener" style="text-decoration:none">'+lucideIcon('film',14)+'<span>'+(isZH()?"觀看路線影片 ↗":"Watch Video ↗")+'</span></a></div>';
+      }
+    }
     var segAtts = Array.isArray(s.attachments) ? s.attachments : [];
     var segAttHtml = segAtts.length ? ('<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(244,239,228,.45)">'+
-      '<div style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px">'+lucideIcon('paperclip',14)+' '+(isZH()?"附件":"Attachments")+'</div>'+
+      '<div style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:6px">'+lucideIcon('paperclip',14)+' '+(isZH()?"門票 / 影片 / 附件":"Tickets &amp; Attachments")+'</div>'+
       '<div class="hub-row">' + segAtts.map(function(a){
-        return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon('file-text',13)+'<span class="nm">'+esc(a.name)+'</span></span>';
+        var ico = (a.kind === "ticket" || a.kind === "pass") ? "ticket" : ((a.mime && a.mime.indexOf("video/") === 0) ? "film" : ((a.mime && a.mime.indexOf("audio/") === 0) ? "mic" : "file-text"));
+        return '<span class="att-chip" data-pdprev="'+esc(a.id)+'">'+lucideIcon(ico,13)+'<span class="nm">'+esc(a.name)+'</span></span>';
       }).join("") + '</div>'+
+    '</div>') : "";
+
+    var segLogs = (Array.isArray(tr.logs) ? tr.logs : []).filter(function(lg){ return lg && lg.sid === s.sid; });
+    var segLogsHtml = segLogs.length ? ('<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">'+
+      segLogs.map(function(lg){
+        var tagLbl = lg.tag === "avoid" ? (isZH()?"⚠️ 避坑提醒":"⚠️ Avoid") : (lg.tag === "highlight" ? (isZH()?"⭐ 亮點":"⭐ Highlight") : (isZH()?"💡 心得":"💡 Tip"));
+        var bg = lg.tag === "avoid" ? "rgba(220,38,38,.06)" : "rgba(244,239,228,.6)";
+        var mChips = (lg.media || []).map(function(m){
+          return '<span class="att-chip" data-pdprev="'+esc(m.id)+'">'+lucideIcon((m.mime&&m.mime.indexOf("audio/")===0)?"mic":"film",13)+'<span class="nm">'+esc(m.name)+'</span></span>';
+        }).join("");
+        return '<div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:'+bg+'">'+
+          '<div style="font-size:14px;font-weight:700;margin-bottom:2px">'+tagLbl+'</div>'+
+          (lg.text?'<div style="font-size:14.5px;color:var(--ink);overflow-wrap:anywhere">'+esc(lg.text)+'</div>':'')+
+          (mChips?'<div class="hub-row" style="margin-top:6px">'+mChips+'</div>':'')+
+        '</div>';
+      }).join("")+
     '</div>') : "";
 
     openModal('<h3 style="margin-bottom:6px">'+esc(s.name||(isZH()?"規劃項目":"Plan"))+'</h3>'+
@@ -3836,14 +3954,25 @@
       (addrText?'<div class="pd-row"><div class="pd-k">'+(isZH()?"地址地點":"Address")+'</div><div class="pd-v">'+esc(addrText)+'</div></div>':'')+
       (showConf?'<div class="pd-row"><div class="pd-k">'+(isZH()?"確認代碼":"Confirmation")+'</div><div class="pd-v mono">'+esc(showConf)+'</div></div>':'')+
       gpxDashHtml+
+      videoHtml+
       menuDashHtml+
       segAttHtml+
+      segLogsHtml+
       fbHtml+
       '<div class="modal-actions">'+
         (mapsUrl?'<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" href="'+esc(mapsUrl)+'" target="_blank" rel="noopener">'+lucideIcon('map-pin',14)+' <span>'+(isZH()?(gpxTrailhead?"導航至登山口":"地圖導航"):(gpxTrailhead?"Trailhead Maps":"Maps"))+'</span></a>':'')+
+        '<button class="btn" id="pd_log" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('mic',14)+' <span>'+(isZH()?"隨行紀錄":"Log")+'</span></button>'+
         '<button class="btn" id="pd_edit" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('pencil',14)+' <span>'+(isZH()?"編輯":"Edit")+'</span></button><button class="btn solid" id="pd_close" style="display:inline-flex;align-items:center;gap:6px">'+lucideIcon('check',14)+' <span>'+(isZH()?"關閉":"Close")+'</span></button></div>');
     document.getElementById("pd_close").onclick=closeModal;
     document.getElementById("pd_edit").onclick=function(){openSeg(tripId,sid);};
+    document.getElementById("pd_log").onclick=function(){openTripLogModal(tripId,sid);};
+    var vidPlay = document.getElementById("pd_vid_play");
+    if(vidPlay){
+      vidPlay.onclick = function(){
+        var box = document.getElementById("pd_vid_box"), yid = vidPlay.dataset.ytid;
+        if(box && yid) box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/'+encodeURIComponent(yid)+'?autoplay=1" style="width:100%;height:100%;border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+      };
+    }
     if(s.gpx) mountGpxDashboard(tr, s);
     mountMenuDashboard(tr, s);
     modal.querySelectorAll("[data-pdprev]").forEach(function(el){
@@ -4086,10 +4215,17 @@
     function renderSegAttPills(){
       if(!attPills) return;
       attPills.innerHTML = currentSegAttachments.map(function(a, idx){
-        return '<span class="att-chip"><span>'+esc(a.name)+'</span><button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
+        var isTkt = a.kind === "ticket" || a.kind === "pass";
+        return '<span class="att-chip"><span>'+(isTkt?"🎫 ":"")+esc(a.name)+'</span>'+(isTkt?'<button type="button" class="mini" data-segattshare="'+idx+'" style="padding:2px 7px;min-height:24px;font-size:13px">'+(a.shareable?(isZH()?"🔗 分享":"Shared"):(isZH()?"🔒 私密":"Private"))+'</button>':'')+'<button type="button" class="rm" data-segattrm="'+idx+'">&times;</button></span>';
       }).join("");
       attPills.querySelectorAll("[data-segattrm]").forEach(function(b){
         b.onclick = function(){ currentSegAttachments.splice(parseInt(b.dataset.segattrm,10), 1); renderSegAttPills(); };
+      });
+      attPills.querySelectorAll("[data-segattshare]").forEach(function(b){
+        b.onclick = function(){
+          var a = currentSegAttachments[parseInt(b.dataset.segattshare,10)];
+          if(a){ a.shareable = !a.shareable; renderSegAttPills(); }
+        };
       });
     }
     renderSegAttPills();
@@ -4110,8 +4246,16 @@
           fd.append("file", file);
           fd.append("tripId", tr.id);
           if(sid) fd.append("sid", sid);
+          var selKind = document.getElementById("g_att_kind") ? document.getElementById("g_att_kind").value : "auto";
           var curT = document.getElementById("g_type") ? document.getElementById("g_type").value : "other";
-          fd.append("kind", curT === "restaurant" ? "menu" : ((curT === "flight" || curT === "rail" || curT === "hotel") ? "ticket" : "doc"));
+          var fnLow = (file.name || "").toLowerCase();
+          var resolvedKind = selKind !== "auto" ? selKind : (
+            (file.type && file.type.indexOf("video/") === 0) || /\.(mp4|mov|webm)$/.test(fnLow) ? "video" :
+            ((file.type && file.type.indexOf("audio/") === 0) || /\.(m4a|mp3|wav|ogg)$/.test(fnLow) ? "audio" :
+            (curT === "restaurant" ? "menu" : ((curT === "flight" || curT === "rail" || curT === "hotel") ? "ticket" : "doc")))
+          );
+          if(resolvedKind === "pass"){ fd.append("kind", "pass"); fd.append("shareable", "true"); }
+          else { fd.append("kind", resolvedKind); if(resolvedKind === "ticket") fd.append("shareable", "false"); }
           var res = await fetch((settings.workerUrl || "") + "/files", { method: "POST", headers: authHeaders(), body: fd });
           var d = await res.json();
           if(!res.ok || !d.ok) throw new Error(d.error || "Upload failed");
@@ -4369,7 +4513,7 @@
   async function saveSeg(){
     var tripId=modal.dataset.segTrip,sid=modal.dataset.segSid;
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
-    var type=val("g_type"),name=val("g_name"),addr=val("g_addr"),conf=val("g_conf"),note=val("g_note");
+    var type=val("g_type"),name=val("g_name"),addr=val("g_addr"),conf=val("g_conf"),note=val("g_note"),videoUrl=val("g_video_url");
     var undecided=isUndecided(tr);
     var start="", end="", segDay=null, segEndDay=null, startTime=normTime(val("g_start_time")), endTime=normTime(val("g_end_time"));
     if(undecided){
@@ -4402,6 +4546,7 @@
       end: end,
       source: "manual"
     };
+    if(videoUrl && /^https?:\/\/\S+/i.test(videoUrl)) segData.videoUrl = videoUrl;
     if(segDay) segData.day = segDay;
     if(segEndDay) segData.endDay = segEndDay;
     if(startTime) segData.startTime = startTime;
@@ -4449,6 +4594,7 @@
         segData.source = "manual";
         segData.conf = conf || s.conf;
         Object.assign(s, segData);
+        if(!segData.videoUrl) delete s.videoUrl;
         if(!currentGpx) delete s.gpx;
         if(!currentSegAttachments || !currentSegAttachments.length) delete s.attachments;
         if(!currentSegLinks || !currentSegLinks.length) delete s.links;
@@ -4951,6 +5097,9 @@
     ((tr && tr.segments) || []).forEach(function(s){
       (s.attachments || []).forEach(function(a){ all.push(a); });
     });
+    ((tr && tr.logs) || []).forEach(function(lg){
+      (lg.media || []).forEach(function(a){ all.push(a); });
+    });
     return all.find(function(a){ return a && a.id === fid; }) || { id: fid, name: "file", mime: "" };
   }
 
@@ -4977,6 +5126,10 @@
       };
       if(ct.indexOf("image/") === 0){
         bodyEl.innerHTML = '<img class="preview-img" src="'+blobUrl+'" alt="'+esc(att.name)+'">';
+      } else if(ct.indexOf("video/") === 0 || /\.(mp4|mov|webm)$/i.test(att.name)){
+        bodyEl.innerHTML = '<video controls playsinline style="width:100%;max-height:60dvh;border-radius:12px;background:#000" src="'+blobUrl+'"></video>';
+      } else if(ct.indexOf("audio/") === 0 || /\.(m4a|mp3|wav|ogg|aac)$/i.test(att.name)){
+        bodyEl.innerHTML = '<audio controls style="width:100%" src="'+blobUrl+'"></audio>';
       } else if(ct.indexOf("application/pdf") === 0){
         bodyEl.innerHTML = '<iframe class="preview-frame" src="'+blobUrl+'"></iframe>';
       } else if(ct.indexOf("text/markdown") === 0 || /\.md$/i.test(att.name)){
@@ -4995,16 +5148,19 @@
 
   function openQuickUploadModal(tripId){
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
-    openModal('<h3>📂 '+(isZH()?"上傳檔案":"Upload Files")+'</h3>'+
+    openModal('<h3>📂 '+(isZH()?"上傳檔案 / 票券 / 影片":"Upload Files")+'</h3>'+
       '<div class="field"><label>'+(isZH()?"分類":"Category")+'</label><select id="up_kind">'+
-        '<option value="ticket">'+(isZH()?"🎫 機票 / 車票 / 訂房憑證":"🎫 Ticket / Booking")+'</option>'+
+        '<option value="ticket">'+(isZH()?"🎫 機票 / 門票憑證 (預設私密)":"🎫 Ticket / Booking (Private)")+'</option>'+
+        '<option value="pass">'+(isZH()?"🎟️ 景點門票 (分享頁可看)":"🎟️ Attraction Ticket (Shareable)")+'</option>'+
+        '<option value="video">'+(isZH()?"🎬 實景／路線影片":"🎬 Video")+'</option>'+
+        '<option value="audio">'+(isZH()?"🎙️ 現場語音紀錄":"🎙️ Voice Memo")+'</option>'+
         '<option value="screenshot">'+(isZH()?"🖼️ 截圖 / 圖片":"🖼️ Screenshot / Image")+'</option>'+
         '<option value="doc">'+(isZH()?"📝 Markdown / PDF / 攻略文件":"📝 Markdown / PDF / Docs")+'</option>'+
         '<option value="menu">'+(isZH()?"🍽️ 餐廳菜單":"🍽️ Restaurant Menu")+'</option>'+
         '<option value="other">'+(isZH()?"📎 其他檔案":"📎 Other")+'</option>'+
       '</select></div>'+
-      '<div class="field"><label>'+(isZH()?"選擇檔案（可多選）":"Select File(s)")+'</label><input id="up_files" type="file" multiple accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx"></div>'+
-      '<div class="field"><label>'+(isZH()?"備註說明 (選填)":"Note (optional)")+'</label><input id="up_note" placeholder="'+(isZH()?"例：長榮去程電子機票、高山路線攻略":"e.g. Outbound e-ticket or guide")+'"></div>'+
+      '<div class="field"><label>'+(isZH()?"選擇檔案（可多選）":"Select File(s)")+'</label><input id="up_files" type="file" multiple accept=".pdf,.md,.txt,.docx,.png,.jpg,.jpeg,.webp,.gif,.gpx,.mp4,.mov,.webm,.m4a,.mp3,.wav,video/*,audio/*"></div>'+
+      '<div class="field"><label>'+(isZH()?"備註說明 (選填)":"Note (optional)")+'</label><input id="up_note" placeholder="'+(isZH()?"例：長榮去程電子機票、高山路線影片":"e.g. Outbound e-ticket or guide")+'"></div>'+
       '<div class="err" id="up_err"></div>'+
       '<div class="modal-actions"><button class="btn" id="up_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="up_save">'+(isZH()?"開始上傳":"Upload")+'</button></div>');
     document.getElementById("up_cancel").onclick = closeModal;
@@ -5016,11 +5172,14 @@
       var btn = document.getElementById("up_save"); btn.disabled = true; btn.textContent = isZH()?"上傳中…":"Uploading…";
       try{
         tr.attachments = tr.attachments || [];
+        var selKind = document.getElementById("up_kind").value || "other";
         for(var i = 0; i < files.length; i++){
           var fd = new FormData();
           fd.append("file", files[i]);
           fd.append("tripId", tr.id);
-          fd.append("kind", document.getElementById("up_kind").value || "other");
+          fd.append("kind", selKind);
+          if(selKind === "pass") fd.append("shareable", "true");
+          else if(selKind === "ticket") fd.append("shareable", "false");
           fd.append("note", document.getElementById("up_note").value || "");
           var res = await fetch((settings.workerUrl || "") + "/files", { method: "POST", headers: authHeaders(), body: fd });
           var d = await res.json();
@@ -5034,6 +5193,162 @@
         errEl.textContent = err && err.message ? err.message : "Upload failed";
       }finally{
         btn.disabled = false; btn.textContent = isZH()?"開始上傳":"Upload";
+      }
+    };
+  }
+
+  function openTripLogModal(tripId, defaultSid){
+    var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
+    var segOpts = '<option value="">'+(isZH()?"整趟旅程":"Whole Trip")+'</option>' +
+      (tr.segments || []).map(function(s){
+        return '<option value="'+esc(s.sid)+'"'+(defaultSid===s.sid?' selected':'')+'>'+esc(s.name)+'</option>';
+      }).join("");
+    openModal('<h3>📝 '+(isZH()?"隨行紀錄 / 避坑提醒":"Field Log / Reflection")+'</h3>'+
+      '<div class="two">'+
+        '<div class="field"><label>'+(isZH()?"紀錄類型":"Tag")+'</label><select id="log_tag">'+
+          '<option value="avoid">'+(isZH()?"⚠️ 避坑提醒（未來注意）":"⚠️ Avoid / Lesson")+'</option>'+
+          '<option value="tip">'+(isZH()?"💡 隨行心得 / 筆記":"💡 Tip / Reflection")+'</option>'+
+          '<option value="highlight">'+(isZH()?"⭐ 超推亮點":"⭐ Highlight")+'</option>'+
+        '</select></div>'+
+        '<div class="field"><label>'+(isZH()?"對應行程項目":"Segment")+'</label><select id="log_sid">'+segOpts+'</select></div>'+
+      '</div>'+
+      '<div class="field"><label>'+(isZH()?"紀錄內容":"Notes")+'</label><textarea id="log_text" rows="3" placeholder="'+(isZH()?"記下路況、排隊地雷、停車訣竅或現場感想…":"Record trail condition, queue tips, parking notes…")+'"></textarea></div>'+
+      '<div class="field"><label>'+(isZH()?"現場錄音 / 錄影 / 媒體":"Voice / Video / Photo")+'</label>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
+          '<button type="button" class="mini" id="log_rec_aud">🎙️ '+(isZH()?"現場錄音":"Record Audio")+'</button>'+
+          '<button type="button" class="mini" id="log_rec_vid">🎥 '+(isZH()?"現場錄影":"Record Video")+'</button>'+
+          '<button type="button" class="mini" id="log_pick_btn">📁 '+(isZH()?"選取音訊/影片/照片":"Pick File")+'</button>'+
+          '<input id="log_files" type="file" multiple accept="audio/*,video/*,image/*,.m4a,.mp3,.wav,.mp4,.mov,.webm" style="display:none">'+
+        '</div>'+
+        '<div id="log_rec_status" style="font-size:14px;color:var(--coral);display:none"></div>'+
+        '<video id="log_vid_prev" muted playsinline style="display:none;width:100%;max-height:180px;border-radius:10px;background:#000;margin-bottom:8px"></video>'+
+        '<div id="log_media_list" class="hub-row"></div>'+
+      '</div>'+
+      '<label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px"><input type="checkbox" id="log_shareable" checked style="width:auto"> '+(isZH()?"允許在唯讀分享頁顯示":"Visible on shared link")+'</label>'+
+      '<div class="err" id="log_err"></div>'+
+      '<div class="modal-actions"><button class="btn" id="log_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="log_save">'+(isZH()?"儲存紀錄":"Save Log")+'</button></div>');
+
+    var stagedBlobs = [];
+    var mediaRec = null, mediaStream = null, recTimer = null, recSec = 0;
+    var statusEl = document.getElementById("log_rec_status");
+    var prevVid = document.getElementById("log_vid_prev");
+    var mediaListEl = document.getElementById("log_media_list");
+    var audBtn = document.getElementById("log_rec_aud"), vidBtn = document.getElementById("log_rec_vid");
+
+    function stopStream(){
+      if(recTimer){ clearInterval(recTimer); recTimer = null; }
+      if(mediaStream){ mediaStream.getTracks().forEach(function(tk){ tk.stop(); }); mediaStream = null; }
+      if(prevVid){ prevVid.style.display = "none"; prevVid.srcObject = null; }
+      if(audBtn) audBtn.textContent = "🎙️ " + (isZH()?"現場錄音":"Record Audio");
+      if(vidBtn) vidBtn.textContent = "🎥 " + (isZH()?"現場錄影":"Record Video");
+      if(statusEl) statusEl.style.display = "none";
+    }
+    function renderStagedMedia(){
+      mediaListEl.innerHTML = stagedBlobs.map(function(b, idx){
+        return '<span class="att-chip"><span>'+esc(b.name)+' ('+Math.max(1,Math.round(b.size/1024))+' KB)</span><button type="button" class="rm" data-logrm="'+idx+'">&times;</button></span>';
+      }).join("");
+      mediaListEl.querySelectorAll("[data-logrm]").forEach(function(b){
+        b.onclick = function(){ stagedBlobs.splice(parseInt(b.dataset.logrm,10), 1); renderStagedMedia(); };
+      });
+    }
+    async function toggleRec(withVideo){
+      if(mediaRec && mediaRec.state === "recording"){
+        mediaRec.stop();
+        return;
+      }
+      if(!navigator.mediaDevices || !window.MediaRecorder){
+        toast(isZH()?"此瀏覽器不支援即時錄製，請使用「選取音訊/影片/照片」":"Use file picker instead");
+        return;
+      }
+      try{
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: "environment" } : false });
+        if(withVideo && prevVid){ prevVid.srcObject = mediaStream; prevVid.style.display = "block"; prevVid.play().catch(function(){}); }
+        var chunks = [];
+        mediaRec = new MediaRecorder(mediaStream);
+        mediaRec.ondataavailable = function(ev){ if(ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        mediaRec.onstop = function(){
+          var mime = mediaRec.mimeType || (withVideo ? "video/webm" : "audio/webm");
+          var ext = mime.indexOf("mp4") >= 0 ? (withVideo ? "mp4" : "m4a") : "webm";
+          var blob = new Blob(chunks, { type: mime });
+          var fname = (withVideo ? "field_video_" : "field_voice_") + new Date().toISOString().slice(11,19).replace(/:/g,"") + "." + ext;
+          stagedBlobs.push(new File([blob], fname, { type: mime }));
+          stopStream();
+          renderStagedMedia();
+        };
+        recSec = 0;
+        mediaRec.start();
+        if(statusEl){ statusEl.style.display = "block"; statusEl.textContent = "🔴 " + (isZH()?"錄製中 0s（再次點擊停止）":"Recording 0s (tap again to stop)"); }
+        if(withVideo && vidBtn) vidBtn.textContent = "⏹️ " + (isZH()?"停止錄影":"Stop Video");
+        if(!withVideo && audBtn) audBtn.textContent = "⏹️ " + (isZH()?"停止錄音":"Stop Audio");
+        recTimer = setInterval(function(){
+          recSec++;
+          if(statusEl) statusEl.textContent = "🔴 " + (isZH()?("錄製中 "+recSec+"s（再次點擊停止）"):("Recording "+recSec+"s"));
+        }, 1000);
+      }catch(err){
+        stopStream();
+        toast(isZH()?"無法取得麥克風／相機權限，請改用選取檔案":"Mic/camera denied; pick a file instead");
+      }
+    }
+    if(audBtn) audBtn.onclick = function(){ toggleRec(false); };
+    if(vidBtn) vidBtn.onclick = function(){ toggleRec(true); };
+    var pickBtn = document.getElementById("log_pick_btn"), fInp = document.getElementById("log_files");
+    if(pickBtn && fInp){
+      pickBtn.onclick = function(){ fInp.click(); };
+      fInp.onchange = function(){
+        for(var i=0;i<(fInp.files||[]).length;i++) stagedBlobs.push(fInp.files[i]);
+        renderStagedMedia();
+        fInp.value = "";
+      };
+    }
+    document.getElementById("log_cancel").onclick = function(){ stopStream(); closeModal(); };
+    document.getElementById("log_save").onclick = async function(){
+      if(mediaRec && mediaRec.state === "recording"){ mediaRec.stop(); await new Promise(function(r){ setTimeout(r, 250); }); }
+      stopStream();
+      var errEl = document.getElementById("log_err"); errEl.textContent = "";
+      var txt = val("log_text");
+      if(!txt && !stagedBlobs.length){ errEl.textContent = isZH()?"請輸入心得內容或錄製影音":"Enter note or attach media"; return; }
+      var btn = document.getElementById("log_save"); btn.disabled = true; btn.textContent = isZH()?"儲存中…":"Saving…";
+      try{
+        var uploadedMedia = [];
+        if(stagedBlobs.length){
+          if(!settings.workerUrl) throw new Error(isZH()?"上傳錄音／影片需連線至雲端 Worker":"Connect Worker to upload media");
+          for(var i=0;i<stagedBlobs.length;i++){
+            var fd = new FormData();
+            fd.append("file", stagedBlobs[i]);
+            fd.append("kind", (stagedBlobs[i].type||"").indexOf("video/")===0 ? "video" : ((stagedBlobs[i].type||"").indexOf("audio/")===0 ? "audio" : "other"));
+            fd.append("shareable", document.getElementById("log_shareable").checked ? "true" : "false");
+            var upRes = await fetch((settings.workerUrl||"") + "/files", { method:"POST", headers: authHeaders(), body: fd });
+            var upD = await upRes.json();
+            if(!upRes.ok || !upD.ok) throw new Error(upD.error || "Upload failed");
+            uploadedMedia.push(upD.file);
+          }
+        }
+        var payload = {
+          tag: document.getElementById("log_tag").value || "tip",
+          sid: document.getElementById("log_sid").value || "",
+          text: txt,
+          shareable: document.getElementById("log_shareable").checked,
+          media: uploadedMedia
+        };
+        if(settings.workerUrl){
+          var r = await fetch((settings.workerUrl||"") + "/trips/" + encodeURIComponent(tr.id) + "/logs", {
+            method:"POST", headers: Object.assign({"Content-Type":"application/json"}, authHeaders()), body: JSON.stringify(payload)
+          });
+          var d = await r.json();
+          if(!r.ok || !d.ok) throw new Error(d.error || "Save failed");
+          tr.logs = d.logs;
+        } else {
+          payload.id = "log_" + uid();
+          payload.createdAt = Date.now();
+          tr.logs = [payload].concat(tr.logs || []);
+        }
+        await save("trips", trips);
+        closeModal(); render();
+        toast(isZH()?"✓ 已儲存隨行紀錄！":"✓ Field log saved!");
+      }catch(err){
+        errEl.textContent = err && err.message ? err.message : "Failed";
+      }finally{
+        btn.disabled = false; btn.textContent = isZH()?"儲存紀錄":"Save Log";
       }
     };
   }
@@ -5312,7 +5627,7 @@
   });
 
   document.getElementById("list").addEventListener("click",function(e){
-    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip]");
+    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-openfx],[data-addlog],[data-dellog],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip]");
     if(!t)return;
     if(t.dataset.moremenu){
       e.stopPropagation();
@@ -5328,6 +5643,22 @@
     else if(t.dataset.magic){openMagicIngestModal(t.dataset.magic);}
     else if(t.dataset.upfile){openQuickUploadModal(t.dataset.upfile);}
     else if(t.dataset.addlink){openAddLinkModal(t.dataset.addlink);}
+    else if(t.dataset.openfx){e.stopPropagation();openFxModal(t.dataset.openfx);}
+    else if(t.dataset.addlog){openTripLogModal(t.dataset.addlog);}
+    else if(t.dataset.dellog){
+      e.stopPropagation();
+      var dlg=t.dataset.dellog.split("|");
+      var trLg=trips.find(function(x){return x.id===dlg[0];});
+      if(trLg && confirm(isZH()?"確定刪除此隨行紀錄嗎？":"Delete this field log?")){
+        trLg.logs=(trLg.logs||[]).filter(function(lg){return lg.id!==dlg[1];});
+        save("trips",trips);
+        render();
+        toast(isZH()?"已刪除隨行紀錄":"Field log deleted");
+        if(settings.workerUrl){
+          fetch((settings.workerUrl||"")+"/trips/"+encodeURIComponent(dlg[0])+"/logs/"+encodeURIComponent(dlg[1]),{method:"DELETE",headers:authHeaders()}).catch(function(){});
+        }
+      }
+    }
     else if(t.dataset.exportmd){openTripExportModal(t.dataset.exportmd);}
     else if(t.dataset.prevfile){var pf=t.dataset.prevfile.split("|");openFilePreviewModal(pf[0],pf[1]);}
     else if(t.dataset.delfile){

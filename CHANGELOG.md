@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.13.0] - 2026-12-29
+
+### Added / 實戰功能擴充（登山影片、票券隔離、雙時區、即時匯率與隨行避坑紀錄）
+- **登山路線影片整合（`videoUrl` 與 Vault 影片）**：
+  - 行程細項支援貼上 YouTube 路線實拍連結（於行程明細與 `/t/:token` 分享頁顯示封面與點擊嵌入式播放器），亦支援上傳 `.mp4` / `.mov` / `.webm` 實拍短片並可直接在 App 與分享頁內播放。
+- **出國門票／憑證管理與隱私隔離（`ticket` / `pass`）**：
+  - 細項表單與快速上傳支援「門票／憑證 (`ticket`)」與「票券 (`pass`)」類型；高敏門票 QR Code 預設不對 `/t/:token` 分享連結公開（可個別切換「私密／分享」）。
+- **出國雙時區即時顯示（`雙時區`）**：
+  - App 旅程卡片與 `/t/:token` 唯讀分享頁於目的地與出發地時區不同時，並排顯示目的地與台灣／出發地即時時鐘與時差（含分享頁單站節點之出發地對照時間）。
+- **匯率顯示與即時換算器（`匯率`）**：
+  - 自動依目的地幣別取得最新台幣匯率（`1 <CUR> ≈ NT$...`），支援在 App Modal 與 `/t/:token` 分享頁即時雙向換算外幣與新台幣（`TWD`）。
+- **旅程隨行紀錄／避坑反思（`Field Logs` + `MediaRecorder`）**：
+  - 新增 `POST`/`DELETE /api/v1/trips/:id/logs` 與 `/trips/:id/logs`，支援以文字、現場錄音（`audio`）、錄影（`video`）或圖片記錄「避坑提醒 / 小技巧 / 亮點」，可綁定特定行程站點並匯出至 Markdown。
+- **LLM Agent API / Skill 每次呼叫強制版次檢查**：
+  - 更新 `/llms.txt`、`/llms-full.txt`、`/skill.md`（`v2.13.0`）與 `/api/v1/status`，明確規範任何 AI Agent 在每次流程呼叫前須先檢查 `version` 與 `X-888travel-Version`，若有升級須重新抓取最新技能與規格書。
+
 ## [2.12.2] - 2026-12-29
 
 ### Added / 旅伴分享頁與 App 時間軸全面升級（MUI Alternating + ReUI Milestone + 即時時間與氣象）
