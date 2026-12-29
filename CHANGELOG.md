@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **中文／台灣開源自動配圖＋交通部觀光署最新開放資料即時串接（`media.taiwan.net.tw`）**：
   - 升級 [`wikiImage`](file:///home/antigravity/tbdavid2019/888travel/travel-app.html) 與 [`cityPhoto`](file:///home/antigravity/tbdavid2019/888travel/travel-app.html)：支援中文維基百科（`zh.wikipedia.org`）、Wikimedia Commons 風景圖庫與台灣地名斷詞（如 `南投溪頭`、`嘉義阿里山`、`伊達邵`），過濾 SVG 地圖／衛星縮圖，徹底修正台灣目的地退回通用相機預設圖之問題。
   - 新增零資料庫膨脹的按需代理端點（`GET /taiwan/travel`、`GET /taiwan/travel/detail`、`GET /taiwan/photo` 與 Agent RESTful `/api/v1/taiwan/*`），可即時搜尋交通部觀光署最新景點、活動、步道、自行車道與開放授權風景圖，並在「更換封面相片」與「+ 匯入 → 🇹🇼 觀光署最新」直接預覽與一鍵加入行程。
+- **Agent `/llms.txt`、`/skill.md` 與版本偵測同步強化（[worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js)）**：
+  - 統一抽出 `API_VERSION`（`2.14.0`），並於所有 CORS／API 回應標頭暴露 `X-888travel-Version` 與 `ETag`，同時要求外部 LLM Agent 每次新會話或版本異動時同步重抓 `/llms.txt`、`/skill.md` 與 `/llms-full.txt`。
 
 ## [2.13.0] - 2026-12-29
 

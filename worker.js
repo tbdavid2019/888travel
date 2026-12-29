@@ -10,6 +10,8 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
+const API_VERSION = "2.14.0";
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -950,8 +952,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.14.0\"",
-          "X-888travel-Version": "2.14.0"
+          "ETag": `"v${API_VERSION}"`,
+          "X-888travel-Version": API_VERSION
         }
       }));
     }
@@ -961,8 +963,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.14.0\"",
-          "X-888travel-Version": "2.14.0"
+          "ETag": `"v${API_VERSION}"`,
+          "X-888travel-Version": API_VERSION
         }
       }));
     }
@@ -973,8 +975,8 @@ export default {
         headers: {
           "Content-Type": (isMd ? "text/markdown" : "text/plain") + "; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.14.0\"",
-          "X-888travel-Version": "2.14.0"
+          "ETag": `"v${API_VERSION}"`,
+          "X-888travel-Version": API_VERSION
         }
       }));
     }
@@ -1339,7 +1341,7 @@ export default {
         return cors(json({
           ok: true,
           service: "888travel",
-          version: "2.14.0",
+          version: API_VERSION,
           instance: url.origin,
           serverTime: new Date().toISOString(),
           totalTrips: trips.length,
@@ -1362,7 +1364,7 @@ export default {
             "markdown_export"
           ],
           docs: {
-            version: "2.14.0",
+            version: API_VERSION,
             llmsTxt: url.origin + "/llms.txt",
             llmsFullTxt: url.origin + "/llms-full.txt",
             skillMd: url.origin + "/skill.md"
@@ -7659,6 +7661,8 @@ function cors(res) {
   h.set("Access-Control-Allow-Origin", "*");
   h.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   h.set("Access-Control-Allow-Headers", "Content-Type, X-Auth, Authorization");
+  h.set("Access-Control-Expose-Headers", "X-888travel-Version, ETag");
+  if (!h.has("X-888travel-Version")) h.set("X-888travel-Version", API_VERSION);
   return new Response(res.body, { status: res.status, headers: h });
 }
 
@@ -7668,11 +7672,11 @@ const LLMS_TXT = `# 888漫步旅遊 · 888travel
 
 > Single-tenant, privacy-first personal travel hub with multi-language itinerary planning, live calendar subscriptions, Google Places verification, Taiwan Tourism Open Data integration, contingency fallback management, and a dedicated RESTful Agent API.
 
-## ⚠️ MANDATORY: Always Check Latest API & Skill Version Before Calling
-**Every LLM Agent MUST verify the live API/Skill version on every session or before issuing write/sync calls:**
-1. Call \`GET /api/v1/status\` (or check response header \`X-888travel-Version\`).
-2. Compare \`version\` (currently \`2.14.0\`) and \`capabilities\` against your cached prompt/skill instructions.
-3. If \`version\` or \`capabilities\` differs, **immediately re-fetch** [/skill.md](https://travel.david888.com/skill.md) and [/llms-full.txt](https://travel.david888.com/llms-full.txt) before calling other endpoints.
+## ⚠️ MANDATORY: Re-Fetch Latest Docs & Check Version Before Calling
+**Never rely on stale cached \`/llms.txt\`, \`/llms-full.txt\`, or \`/skill.md\` from memory or past sessions:**
+1. At the start of every new session or workflow, call \`GET /api/v1/status\` (or check header \`X-888travel-Version\` / \`ETag\` on any response).
+2. Compare live \`version\` (currently \`${API_VERSION}\`) and \`capabilities\` against your cached copy.
+3. If \`version\` or \`capabilities\` differs—or if you have not fetched in the current session—**immediately re-fetch** [/llms.txt](https://travel.david888.com/llms.txt), [/skill.md](https://travel.david888.com/skill.md), and [/llms-full.txt](https://travel.david888.com/llms-full.txt) (append \`?v=<version>\` or send \`Cache-Control: no-cache\` to bypass cache) before calling other endpoints.
 
 ## Overview
 888travel is a personal travel command center designed to run serverlessly on Cloudflare Workers and Cloudflare KV. It aggregates bookings from Google Calendar, Gmail, and manual user inputs into a unified, chronological timeline.
@@ -7752,14 +7756,14 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 
 ## Getting Started for Agents
 1. Have the user generate an Agent API Key in the web app under Settings -> AI Agent Integration.
-2. **Always** call \`GET /api/v1/status\` before each run to check \`version\` and \`capabilities\`.
-3. If \`status.version\` or \`status.capabilities\` changed since your last read, immediately re-fetch [/skill.md](https://travel.david888.com/skill.md) or [/llms-full.txt](https://travel.david888.com/llms-full.txt) before taking action.
+2. **Always** call \`GET /api/v1/status\` before each run to check \`version\`, \`X-888travel-Version\`, and \`capabilities\`.
+3. If \`status.version\` or \`status.capabilities\` changed since your last read (or on a new session), immediately re-fetch [/llms.txt](https://travel.david888.com/llms.txt), [/skill.md](https://travel.david888.com/skill.md), and [/llms-full.txt](https://travel.david888.com/llms-full.txt) before taking action.
 `;
 
 const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
 
 > Machine-readable specification and guide for AI Agents, autonomous planners, and automation systems integrating with 888travel.
-> **⚠️ MANDATORY AGENT RULE**: Before every invocation/workflow, call \`GET /api/v1/status\` and verify \`version\` (\`2.14.0\`) + \`capabilities\`. Re-fetch \`/skill.md\` or \`/llms-full.txt\` whenever \`version\` changes.
+> **⚠️ MANDATORY AGENT RULE**: Before every invocation/workflow, call \`GET /api/v1/status\` and verify \`version\` (\`${API_VERSION}\`) + \`capabilities\`. Re-fetch \`/llms.txt\`, \`/skill.md\`, and \`/llms-full.txt\` whenever \`version\` changes or a new session starts.
 
 ---
 
@@ -7908,7 +7912,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
 {
   "ok": true,
   "service": "888travel",
-  "version": "2.13.0",
+  "version": "${API_VERSION}",
   "instance": "https://travel.david888.com",
   "serverTime": "2026-12-29T00:00:00.000Z",
   "totalTrips": 4,
@@ -7923,6 +7927,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "dual_timezone",
     "fx_rates",
     "field_logs",
+    "taiwan_open_data",
     "files_vault",
     "multimodal_ingest",
     "reference_links",
@@ -7930,7 +7935,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "markdown_export"
   ],
   "docs": {
-    "version": "2.13.0",
+    "version": "${API_VERSION}",
     "llmsTxt": "https://travel.david888.com/llms.txt",
     "llmsFullTxt": "https://travel.david888.com/llms-full.txt",
     "skillMd": "https://travel.david888.com/skill.md"
@@ -8276,13 +8281,13 @@ Exports a single trip dossier as Markdown (\`?format=markdown\`, default) or JSO
 
 const SKILL_MD = `---
 name: 888travel-planner
-version: "2.13.0"
-description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, contingency fallback orchestration, field logging, and wishlist radar skill for 888travel.
+version: "${API_VERSION}"
+description: Comprehensive autonomous travel planning, itinerary management, Google Places exploration, Taiwan Tourism Open Data, contingency fallback orchestration, field logging, and wishlist radar skill for 888travel.
 ---
 
 # 888travel Travel Planner Skill
 
-> **⚠️ MANDATORY PRE-CALL CHECK**: Before EVERY task or API call sequence, call \`GET /api/v1/status\` and verify \`version\` (\`2.13.0\`) and \`capabilities\`. If the live version differs from your cached skill/instructions, **immediately re-fetch** \`/skill.md\` (\`docs.skillMd\`) and \`/llms-full.txt\` (\`docs.llmsFullTxt\`) before proceeding.
+> **⚠️ MANDATORY PRE-CALL CHECK**: Before EVERY task or API call sequence, call \`GET /api/v1/status\` (or check \`X-888travel-Version\`) and verify \`version\` (\`${API_VERSION}\`) and \`capabilities\`. If the live version differs from your cached skill/instructions, **immediately re-fetch** \`/llms.txt\` (\`docs.llmsTxt\`), \`/skill.md\` (\`docs.skillMd\`), and \`/llms-full.txt\` (\`docs.llmsFullTxt\`) before proceeding.
 
 Use this skill when tasked with researching, structuring, modifying, or managing travel itineraries in 888travel. This skill gives you direct RESTful API access to manage multi-day trips, granular itinerary items (including GPX trails, trail videos \`videoUrl\`, and tickets/passes), Google Places discovery, contingency fallback plans, field logs (\`avoid\`/\`tip\`/\`highlight\` + audio/video), wishlist radar, backups, and synchronizations.
 
@@ -8512,7 +8517,7 @@ On-demand search of Taiwan Tourism Administration Open Data (\`media.taiwan.net.
 ---
 
 ## Operational Guidelines for Agents
-- **ALWAYS check latest API/Skill before calling**: At the start of every task/invocation, call \`GET /api/v1/status\`. If \`version\` or \`capabilities\` has changed since your cached instructions, **immediately re-fetch** \`/skill.md\` or \`/llms-full.txt\` (\`docs.skillMd\` / \`docs.llmsFullTxt\`) before making other API calls.
+- **ALWAYS check latest API/Skill before calling**: At the start of every task/invocation, call \`GET /api/v1/status\`. If \`version\` or \`capabilities\` has changed since your cached instructions, **immediately re-fetch** \`/llms.txt\`, \`/skill.md\`, and \`/llms-full.txt\` (\`docs.llmsTxt\` / \`docs.skillMd\` / \`docs.llmsFullTxt\`) before making other API calls.
 - When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\` (set \`timezone\`, \`homeTimezone\`, and \`currency\` for international travel).
 - For hiking or scenic trails, attach \`videoUrl\` (YouTube or trail video link) alongside \`.gpx\` data when available; for attractions/museums, attach tickets (\`kind: "ticket"\` or \`"pass"\`).
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
