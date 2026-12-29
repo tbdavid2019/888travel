@@ -1149,6 +1149,11 @@
   .focus-card-addr{font-size:14.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}
   .focus-map-link{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;color:var(--cobalt);text-decoration:none;background:rgba(30,64,255,.08);padding:3px 11px;border-radius:999px}
   .focus-map-link:hover{background:rgba(30,64,255,.15)}
+  .spots-row{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:7px;align-items:center}
+  .spot-edit-row{display:grid;grid-template-columns:1fr 1.2fr auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-bottom:8px}
+  .spot-edit-row input{width:100%;font-size:14px;padding:6px 9px}
+  .spot-edit-note{grid-column:1 / 3}
+  @media(max-width:560px){.spot-edit-row{grid-template-columns:1fr auto}.spot-edit-note{grid-column:1 / 2}}
   .focus-fb-box{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);font-size:14px;color:var(--ink)}
   .focus-vid-card{margin-top:10px;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9}
   .focus-vid-card img{width:100%;height:100%;object-fit:cover;display:block;opacity:.88}
@@ -2904,10 +2909,33 @@
     }
     return out.sort(segCmp);
   }
+  function spotMapsUrl(sp){
+    if(!sp) return "";
+    if(sp.mapsUrl && /^https?:\/\//i.test(String(sp.mapsUrl))) return String(sp.mapsUrl);
+    var raw = String(sp.address || "");
+    var urlM = raw.match(/https?:\/\/\S+/);
+    if(urlM) return urlM[0];
+    var q = raw.trim() || String(sp.name || "").trim();
+    return q ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q)) : "";
+  }
+  function renderSpotsPillsHtml(spots){
+    if(!Array.isArray(spots) || !spots.length) return "";
+    var html = spots.map(function(sp){
+      if(!sp || (!sp.name && !sp.address && !sp.mapsUrl)) return "";
+      var u = spotMapsUrl(sp);
+      var lbl = sp.name || sp.address || (isZH() ? "導航點" : "Pin");
+      var tip = [sp.address, sp.note].filter(Boolean).join(" · ");
+      return u
+        ? '<a class="focus-map-link" href="' + esc(u) + '" target="_blank" rel="noopener"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>📍 ' + esc(lbl) + ' ↗</a>'
+        : '<span class="focus-map-link"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>📍 ' + esc(lbl) + '</span>';
+    }).filter(Boolean).join("");
+    return html ? ('<div class="spots-row">' + html + '</div>') : "";
+  }
   function renderPlanRow(t, s, rt){
     var cc=cat(s.type);
     var when=fmtSegWhen(s, t);
     var dispAddr=(s.address||"").replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
+    var spotsHtml = renderSpotsPillsHtml(s.spots);
     var hasFb = s.fallback && s.fallback.name;
     var fbBadge = hasFb ? '<span class="fb-badge" title="'+esc(s.fallback.name)+'">'+lucideIcon('shield-check',13)+' <span>'+(isZH()?"備案已就緒":"Backup ready")+'</span></span>' : '';
     var ratingBadge = s.rating ? '<span class="rating-badge">'+lucideIcon('star',13)+' <span>'+s.rating+(s.userRatingsTotal?' ('+s.userRatingsTotal+')':'')+'</span></span>' : '';
@@ -2951,6 +2979,7 @@
         gpxBar+metaPills+
         (s.note?'<div class="sub">'+esc(s.note)+'</div>':'')+
         (dispAddr?'<div class="sub">'+esc(dispAddr)+'</div>':'')+
+        spotsHtml+
         (hasFb?'<div class="sub fb-sub"><span class="fb-tag">'+lucideIcon('shield-check',12)+' '+(isZH()?"備案":"Backup")+'</span> '+esc(s.fallback.name)+(s.fallback.address?' · '+esc(s.fallback.address):'')+'</div>':'')+
       '</div>'+
       '<div class="pmeta">'+(when?'<span class="when">'+esc(when)+'</span>':'')+
@@ -3662,6 +3691,7 @@
           + '<div class="focus-card-ttl">' + esc(s.name || (isZH() ? "規劃項目" : "Plan")) + '</div>'
           + (s.note ? '<div class="focus-card-note">' + esc(s.note) + '</div>' : '')
           + (addrText || mapsUrl ? '<div class="focus-card-addr">' + (addrText ? '<span>📍 ' + esc(addrText) + '</span>' : '') + (mapsUrl ? '<a class="focus-map-link" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener">' + (isZH() ? "導航 ↗" : "Maps ↗") + '</a>' : '') + '</div>' : '')
+          + renderSpotsPillsHtml(s.spots)
           + fbHtml + gpxBar + videoHtml + menuPill + segAttHtml + segLogsHtml
           + '</div></div>';
       }).join("") : '<div class="day-empty" style="text-align:center">' + (isZH() ? "這一天尚未安排細項" : "No plans yet for this day") + '</div>';
@@ -3841,6 +3871,7 @@
             '<div class="tl-alt-ttl">'+esc(s.name||(isZH()?"行程項目":"Plan"))+'</div>'+
             (s.note?'<div class="tl-alt-sub">'+esc(s.note)+'</div>':'')+
             (s.address?'<div class="tl-alt-sub">📍 '+esc((s.address||"").replace(/https?:\/\/\S+/g,"").trim())+'</div>':'')+
+            renderSpotsPillsHtml(s.spots)+
           '</div></div>';
       }).join("");
       return '<div class="tl-alt-ms"><div class="tl-alt-ms-pill" data-jumptrip="'+t.id+'">'+
@@ -4237,6 +4268,23 @@
       '</div>'+
     '</div>';
 
+    var segSpotsList = Array.isArray(s.spots) ? s.spots : [];
+    var hasSpots = segSpotsList.length > 0;
+    var spotsHtml = '<div style="margin:2px 0 12px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(30,64,255,0.02)">'+
+      '<div id="spots_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">'+
+          lucideIcon('map-pin', 14)+
+          '<span>'+(isZH()?"多個導航點 / OR 候選":"Multiple Pins / OR Spots")+'</span>'+
+          (hasSpots ? '<span id="spots_cnt_badge" class="c-badge done" style="font-size:13.5px;padding:2px 8px;font-weight:600">'+segSpotsList.length+(isZH()?" 個":"")+'</span>' : '<span id="spots_cnt_badge" style="display:none"></span>')+
+        '</div>'+
+        '<span id="spots_caret" style="font-size:14px;color:var(--muted)">'+(hasSpots ? '▲' : '▼')+'</span>'+
+      '</div>'+
+      '<div id="spots_fields" style="'+(hasSpots ? '' : 'display:none;')+'margin-top:10px">'+
+        '<div id="g_spots_list"></div>'+
+        '<button type="button" class="mini" id="g_spot_add" style="min-height:32px;padding:4px 12px;font-size:14px">+ '+(isZH()?"新增導航點":"Add Pin")+'</button>'+
+      '</div>'+
+    '</div>';
+
     // Fallback Plan Accordion
     var hasFb = s.fallback && s.fallback.name;
     var fbHtml = '<div style="margin-top:14px;border:1px dashed var(--line);border-radius:10px;padding:12px;background:rgba(255,255,255,0.02)">'+
@@ -4262,6 +4310,7 @@
       field(p.nameLabel,"g_name","text",s.name,p.namePh,"","g_name_lbl")+
       field(p.addrLabel,"g_addr","text",s.address,p.addrPh,optL,"g_addr_lbl")+
       placesSearchHtml+
+      spotsHtml+
       field(p.noteLabel,"g_note","text",s.note,p.notePh,optL,"g_note_lbl")+
       whenFieldsHtml+
       field(isZH()?"🎬 路線影片 / YouTube 連結":"🎬 Route Video / YouTube URL","g_video_url","url",s.videoUrl||"","https://youtu.be/... / https://www.youtube.com/watch?v=...",optL,"g_video_lbl")+
@@ -4734,11 +4783,29 @@
       }).join("")+
     '</div>') : "";
 
+    var segSpots = Array.isArray(s.spots) ? s.spots.filter(function(sp){ return sp && (sp.name || sp.address || sp.mapsUrl); }) : [];
+    var segSpotsHtml = segSpots.length ? ('<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(30,64,255,.03)">'+
+      '<div style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-bottom:8px">'+lucideIcon('map-pin',14)+' '+(isZH()?"多點導航 / 候選地點":"Navigation Pins &amp; Options")+' ('+segSpots.length+')</div>'+
+      '<div style="display:flex;flex-direction:column;gap:8px">'+
+      segSpots.map(function(sp){
+        var su = spotMapsUrl(sp);
+        return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line)">'+
+          '<div style="min-width:0;flex:1">'+
+            '<div style="font-size:14.5px;font-weight:700;color:var(--ink)">'+esc(sp.name || sp.address || "Spot")+(sp.rating?' <span class="rating-badge">★ '+sp.rating+'</span>':'')+'</div>'+
+            (sp.address?'<div style="font-size:13.5px;color:var(--muted);overflow-wrap:anywhere">'+esc(sp.address)+'</div>':'')+
+            (sp.note?'<div style="font-size:14px;color:var(--ink);margin-top:2px;overflow-wrap:anywhere">'+esc(sp.note)+'</div>':'')+
+          '</div>'+
+          (su?'<a class="focus-map-link" href="'+esc(su)+'" target="_blank" rel="noopener">'+(isZH()?"導航 ↗":"Maps ↗")+'</a>':'')+
+        '</div>';
+      }).join("")+
+      '</div></div>') : "";
+
     openModal('<h3 style="margin-bottom:6px">'+esc(s.name||(isZH()?"規劃項目":"Plan"))+'</h3>'+
       '<div class="chips" style="margin-bottom:10px">'+segTypeBadge(s.type)+(when?'<span class="c-date">'+esc(when)+'</span>':'')+ratingHtml+'</div>'+
       (s.note?'<div class="pd-row"><div class="pd-k">'+(isZH()?"詳細內容":"Details")+'</div><div class="pd-v">'+esc(s.note)+'</div></div>':'')+
       (addrText?'<div class="pd-row"><div class="pd-k">'+(isZH()?"地址地點":"Address")+'</div><div class="pd-v">'+esc(addrText)+'</div></div>':'')+
       (showConf?'<div class="pd-row"><div class="pd-k">'+(isZH()?"確認代碼":"Confirmation")+'</div><div class="pd-v mono">'+esc(showConf)+'</div></div>':'')+
+      segSpotsHtml+
       gpxDashHtml+
       videoHtml+
       menuDashHtml+
@@ -4980,6 +5047,7 @@
   var currentSegAttachments = [];
   var currentSegLinks = [];
   var currentSegMenu = null;
+  var currentSegSpots = [];
   function openSeg(tripId,sid,defaultDay){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=sid?(tr.segments||[]).find(function(x){return x.sid===sid;}):{};
@@ -4989,6 +5057,7 @@
     currentSegAttachments = (s && Array.isArray(s.attachments)) ? JSON.parse(JSON.stringify(s.attachments)) : [];
     currentSegLinks = (s && Array.isArray(s.links)) ? JSON.parse(JSON.stringify(s.links)) : [];
     currentSegMenu = (s && s.menu) ? JSON.parse(JSON.stringify(s.menu)) : null;
+    currentSegSpots = (s && Array.isArray(s.spots)) ? JSON.parse(JSON.stringify(s.spots)) : [];
     modal.dataset.segTrip=tripId;modal.dataset.segSid=sid||"";
     openModal(segForm(s||{}, tr, defaultDay));
     document.getElementById("cancelBtn").onclick=closeModal;
@@ -5153,6 +5222,89 @@
       };
     }
 
+    // Multi-Spot / OR Candidates Editor
+    var spotsToggleBtn = document.getElementById("spots_toggle_btn");
+    var spotsFields = document.getElementById("spots_fields");
+    var spotsCaret = document.getElementById("spots_caret");
+    var spotsListEl = document.getElementById("g_spots_list");
+    var spotsAddBtn = document.getElementById("g_spot_add");
+    var spotsCntBadge = document.getElementById("spots_cnt_badge");
+    function syncSpotsFromDom(){
+      if(!spotsListEl) return;
+      var rows = spotsListEl.querySelectorAll(".spot-edit-row");
+      var next = [];
+      rows.forEach(function(row, idx){
+        var prev = currentSegSpots[idx] || {};
+        var nm = (row.querySelector(".sp-name") ? row.querySelector(".sp-name").value : "").trim();
+        var ad = (row.querySelector(".sp-addr") ? row.querySelector(".sp-addr").value : "").trim();
+        var nt = (row.querySelector(".sp-note") ? row.querySelector(".sp-note").value : "").trim();
+        var obj = { name: nm, address: ad, note: nt };
+        if(/^https?:\/\/\S+$/i.test(ad)){
+          obj.mapsUrl = ad;
+          if(prev.address && !/^https?:\/\//i.test(prev.address)) obj.address = prev.address;
+          else obj.address = "";
+        } else if(prev.mapsUrl && ad === (prev.address || "").trim()){
+          obj.mapsUrl = prev.mapsUrl;
+        }
+        if(prev.placeId && ad === (prev.address || "").trim()) obj.placeId = prev.placeId;
+        if(prev.rating != null && ad === (prev.address || "").trim()) obj.rating = prev.rating;
+        next.push(obj);
+      });
+      currentSegSpots = next;
+    }
+    function renderSegSpotsEditor(){
+      if(!spotsListEl) return;
+      spotsListEl.innerHTML = currentSegSpots.map(function(sp, idx){
+        var addrVal = sp.address || sp.mapsUrl || "";
+        return '<div class="spot-edit-row" data-spidx="'+idx+'">'+
+          '<input class="sp-name" type="text" value="'+esc(sp.name||"")+'" placeholder="'+(isZH()?"地點 / 候選名稱（如：一麵堂）":"Pin / Option Name")+'">'+
+          '<input class="sp-addr" type="text" value="'+esc(addrVal)+'" placeholder="'+(isZH()?"地址或 Google 地圖連結（選填）":"Address or Maps URL (optional)")+'">'+
+          '<button type="button" class="ico-act del" data-rmspot="'+idx+'" title="'+(isZH()?"移除":"Remove")+'" style="min-width:30px;height:30px">&times;</button>'+
+          '<input class="sp-note spot-edit-note" type="text" value="'+esc(sp.note||"")+'" placeholder="'+(isZH()?"簡註（選填，如：冷氣開放 / 備選）":"Note (optional)")+'">'+
+        '</div>';
+      }).join("");
+      if(spotsCntBadge){
+        var activeCnt = currentSegSpots.filter(function(x){ return x && (x.name || x.address || x.mapsUrl); }).length;
+        if(activeCnt){
+          spotsCntBadge.className = "c-badge done";
+          spotsCntBadge.style.cssText = "font-size:13.5px;padding:2px 8px;font-weight:600";
+          spotsCntBadge.textContent = activeCnt + (isZH() ? " 個" : "");
+        } else {
+          spotsCntBadge.style.display = "none";
+        }
+      }
+      spotsListEl.querySelectorAll("[data-rmspot]").forEach(function(b){
+        b.onclick = function(){
+          syncSpotsFromDom();
+          currentSegSpots.splice(parseInt(b.dataset.rmspot, 10), 1);
+          renderSegSpotsEditor();
+        };
+      });
+    }
+    renderSegSpotsEditor();
+    if(spotsToggleBtn && spotsFields){
+      spotsToggleBtn.onclick = function(){
+        var isHidden = spotsFields.style.display === "none";
+        spotsFields.style.display = isHidden ? "" : "none";
+        if(spotsCaret) spotsCaret.textContent = isHidden ? "▲" : "▼";
+        if(isHidden && !currentSegSpots.length){
+          currentSegSpots.push({ name: "", address: "", note: "" });
+          renderSegSpotsEditor();
+          var firstInp = spotsListEl && spotsListEl.querySelector(".sp-name");
+          if(firstInp) firstInp.focus();
+        }
+      };
+    }
+    if(spotsAddBtn){
+      spotsAddBtn.onclick = function(){
+        syncSpotsFromDom();
+        currentSegSpots.push({ name: "", address: "", note: "" });
+        renderSegSpotsEditor();
+        var inps = spotsListEl && spotsListEl.querySelectorAll(".sp-name");
+        if(inps && inps.length) inps[inps.length - 1].focus();
+      };
+    }
+
     // Toggle fallback plan accordion
     var fbToggleBtn = document.getElementById("fb_toggle_btn");
     var fbFields = document.getElementById("fb_fields");
@@ -5212,6 +5364,7 @@
               '<div class="places-addr">' + esc(p.address || "") + '</div>' +
               '<div class="places-acts">' +
                 '<button type="button" class="btn mini-btn" data-apply="primary" data-idx="' + idx + '">' + (isZH() ? "套用為主行程" : "Apply as Primary") + '</button>' +
+                '<button type="button" class="btn mini-btn" data-apply="spot" data-idx="' + idx + '">' + (isZH() ? "+ 加入導航點" : "+ Add Pin") + '</button>' +
                 '<button type="button" class="btn mini-btn" data-apply="fallback" data-idx="' + idx + '">' + (isZH() ? "套用為備用方案" : "Apply as Fallback") + '</button>' +
                 '<a class="btn mini-btn" href="' + esc(p.mapsUrl) + '" target="_blank" rel="noopener">🗺️ ' + (isZH() ? "Google 地圖" : "Google Maps") + '</a>' +
               '</div>' +
@@ -5265,6 +5418,20 @@
                 };
                 toast(isZH() ? "✅ 已套用 Google 地點資訊至主行程！" : "Applied place details to primary!");
                 placesBox.style.display = "none";
+              } else if(applyType === "spot"){
+                syncSpotsFromDom();
+                currentSegSpots.push({
+                  name: p.name,
+                  address: p.address || "",
+                  mapsUrl: p.mapsUrl || "",
+                  placeId: p.placeId || "",
+                  rating: p.rating || null,
+                  note: p.rating ? ("⭐ " + p.rating + (p.userRatingsTotal ? " (" + noteReviews + ")" : "") + noteStatus) : ""
+                });
+                if(spotsFields) spotsFields.style.display = "";
+                if(spotsCaret) spotsCaret.textContent = "▲";
+                renderSegSpotsEditor();
+                toast(isZH() ? ("✅ 已加入導航點：" + p.name) : ("Added pin: " + p.name));
               } else if(applyType === "fallback"){
                 // Open fallback fields
                 if(fbFields) fbFields.style.display = "";
@@ -5350,6 +5517,29 @@
     if(currentSegMenu){
       segData.menu = currentSegMenu;
     }
+    var spRows = document.querySelectorAll("#g_spots_list .spot-edit-row");
+    var cleanSpots = [];
+    spRows.forEach(function(row, idx){
+      var prev = currentSegSpots[idx] || {};
+      var nm = (row.querySelector(".sp-name") ? row.querySelector(".sp-name").value : "").trim();
+      var ad = (row.querySelector(".sp-addr") ? row.querySelector(".sp-addr").value : "").trim();
+      var nt = (row.querySelector(".sp-note") ? row.querySelector(".sp-note").value : "").trim();
+      if(!nm && !ad) return;
+      var spObj = { name: nm || ad };
+      if(/^https?:\/\/\S+$/i.test(ad)){
+        spObj.mapsUrl = ad;
+        if(prev.address && !/^https?:\/\//i.test(prev.address)) spObj.address = prev.address;
+      } else {
+        if(ad) spObj.address = ad;
+        if(prev.mapsUrl && ad === (prev.address || "").trim()) spObj.mapsUrl = prev.mapsUrl;
+      }
+      if(nt) spObj.note = nt;
+      if(prev.placeId && ad === (prev.address || "").trim()) spObj.placeId = prev.placeId;
+      if(prev.rating != null && ad === (prev.address || "").trim()) spObj.rating = prev.rating;
+      cleanSpots.push(spObj);
+    });
+    if(cleanSpots.length) segData.spots = cleanSpots.slice(0, 20);
+
     if(fbName){
       segData.fallback = {
         name: fbName,
@@ -5385,6 +5575,7 @@
         if(!currentSegAttachments || !currentSegAttachments.length) delete s.attachments;
         if(!currentSegLinks || !currentSegLinks.length) delete s.links;
         if(!currentSegMenu) delete s.menu;
+        if(!segData.spots || !segData.spots.length) delete s.spots;
         if(!fbName) delete s.fallback;
         if(!segEndDay) delete s.endDay;
         if(!startTime) delete s.startTime;
@@ -6512,6 +6703,13 @@
         var when = fmtSegWhen(s, t) || "TBD";
         lines.push("### [" + (s.type || "other") + "] " + (s.name || "Plan") + " (" + when + ")");
         if(s.address) lines.push("- **Address**: " + s.address);
+        if(Array.isArray(s.spots) && s.spots.length){
+          lines.push("- **Navigation Pins**:");
+          s.spots.forEach(function(sp){
+            var su = spotMapsUrl(sp);
+            lines.push("  - " + (su ? ("[" + (sp.name || sp.address) + "](" + su + ")") : (sp.name || sp.address)) + (sp.address && sp.name ? (" — " + sp.address) : "") + (sp.note ? (" (" + sp.note + ")") : ""));
+          });
+        }
         if(s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push("- **Confirmation**: `" + s.conf + "`");
         if(s.note) lines.push("- **Notes**: " + s.note);
         if(s.gpx && s.gpx.distanceKm) lines.push("- **GPX**: " + gpxSummaryLine(s.gpx));
@@ -9494,6 +9692,15 @@
         newSeg.start = s.start || targetTrip.start || "";
         newSeg.end = s.end || "";
         if(s.day) newSeg.day = parseInt(s.day, 10);
+      }
+      if(Array.isArray(s.spots) && s.spots.length){
+        newSeg.spots = s.spots.filter(function(sp){ return sp && (sp.name || sp.address || sp.mapsUrl); }).slice(0, 20).map(function(sp){
+          var o = { name: String(sp.name || sp.address || "").trim() };
+          if(sp.address) o.address = String(sp.address).trim();
+          if(sp.mapsUrl) o.mapsUrl = String(sp.mapsUrl).trim();
+          if(sp.note) o.note = String(sp.note).trim();
+          return o;
+        });
       }
       if(s.fallback && s.fallback.name){
         newSeg.fallback = {

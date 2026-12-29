@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.14.0";
+const API_VERSION = "2.15.0";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1167,6 +1167,14 @@ export default {
           const cleanMenu = sanitizeMenuPayload(body.menu);
           if (cleanMenu) s.menu = cleanMenu;
         }
+        const spotsIn = body.spots !== undefined ? body.spots : (body.waypoints !== undefined ? body.waypoints : (body.pins !== undefined ? body.pins : body.navPoints));
+        if (spotsIn === null) {
+          delete s.spots;
+        } else if (Array.isArray(spotsIn)) {
+          const cleanSpots = sanitizeSpotsList(spotsIn);
+          if (cleanSpots.length) s.spots = cleanSpots;
+          else delete s.spots;
+        }
         s.source = "manual";
 
         if (body.fallback === null) {
@@ -1356,6 +1364,7 @@ export default {
             "dual_timezone",
             "fx_rates",
             "field_logs",
+            "multi_spot_nav",
             "taiwan_open_data",
             "files_vault",
             "multimodal_ingest",
@@ -2686,6 +2695,10 @@ export default {
           if (out.menu && typeof out.menu === "object") { const cm = sanitizeMenuPayload(out.menu); if (cm) out.menu = cm; else delete out.menu; }
           if (Array.isArray(out.attachments)) out.attachments = sanitizeAttachmentsList(out.attachments);
           if (Array.isArray(out.links)) out.links = sanitizeLinksList(out.links);
+          if (Array.isArray(out.spots)) {
+            const cs = sanitizeSpotsList(out.spots);
+            if (cs.length) out.spots = cs; else delete out.spots;
+          }
           return out;
         });
         const manual = undecided
@@ -2739,6 +2752,10 @@ export default {
           }
           if (Array.isArray(copy.attachments)) copy.attachments = sanitizeAttachmentsList(copy.attachments);
           if (Array.isArray(copy.links)) copy.links = sanitizeLinksList(copy.links);
+          if (Array.isArray(copy.spots)) {
+            const cs = sanitizeSpotsList(copy.spots);
+            if (cs.length) copy.spots = cs; else delete copy.spots;
+          }
           return copy;
         });
         const initSegs = undecided
@@ -3878,7 +3895,7 @@ ${proposalTimeHint}
 :::
 4. 如果旅客只是閒聊、問一般天氣、問建議、或無具體要排入行程的項目，請正常文字回應，不要輸出 :::proposal 區塊。
 5. 每次 proposal 的 segments 請控制在 1 ~ 4 個精選項目以內，質量重於數量。
-6. 對於熱門餐廳或戶外行程，強烈建議主動規劃可行的 fallback (備案方案)。
+6. 對於熱門餐廳或戶外行程，強烈建議主動規劃可行的 fallback (備案方案)。若同一時段有多家候選（例如「三選一」午餐或順遊多點導航），可在該 segment 附上 "spots": [{ "name": "店名", "address": "地址", "note": "特色備註" }]，讓旅客能直接一鍵各自導航。
 7. proposal 內的 JSON 必須是標準 JSON，請勿包含尾隨逗號或註解。`;
 
   function isDegeneratedRepetition(text) {
@@ -4526,6 +4543,50 @@ function sanitizeLinksList(arr) {
     seen.add(clean.url);
     out.push(clean);
     if (out.length >= 50) break;
+  }
+  return out;
+}
+
+function spotMapsUrl(sp) {
+  if (!sp) return "";
+  if (sp.mapsUrl && /^https?:\/\/\S+/i.test(String(sp.mapsUrl))) return String(sp.mapsUrl);
+  const raw = String(sp.address || "");
+  const m = raw.match(/https?:\/\/\S+/);
+  if (m) return m[0];
+  const q = raw.trim() || String(sp.name || "").trim();
+  return q ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q)) : "";
+}
+
+function sanitizeSpotsList(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (let i = 0; i < arr.length && out.length < 20; i++) {
+    const raw = arr[i];
+    if (typeof raw === "string") {
+      const txt = raw.trim().slice(0, 200);
+      if (txt) out.push({ name: txt });
+      continue;
+    }
+    if (!raw || typeof raw !== "object") continue;
+    let name = String(raw.name || raw.label || raw.title || "").trim().slice(0, 160);
+    let address = String(raw.address || raw.addr || raw.location || "").trim().slice(0, 280);
+    let mapsUrl = (raw.mapsUrl && /^https?:\/\/\S+/i.test(String(raw.mapsUrl).trim())) ? String(raw.mapsUrl).trim().slice(0, 600) : "";
+    if (!mapsUrl && /^https?:\/\/\S+$/i.test(address)) {
+      mapsUrl = address;
+      address = "";
+    }
+    if (!name) name = address || mapsUrl;
+    if (!name) continue;
+    const item = { name };
+    if (address) item.address = address;
+    if (mapsUrl) item.mapsUrl = mapsUrl;
+    const note = String(raw.note || raw.desc || "").trim().slice(0, 240);
+    if (note) item.note = note;
+    if (raw.placeId) item.placeId = String(raw.placeId).trim().slice(0, 160);
+    if (raw.rating !== undefined && raw.rating !== null && Number.isFinite(Number(raw.rating))) {
+      item.rating = Math.round(Number(raw.rating) * 10) / 10;
+    }
+    out.push(item);
   }
   return out;
 }
@@ -5229,6 +5290,14 @@ function tripToMarkdown(t) {
         : (s.day ? `Day ${s.day}${s.endDay && s.endDay > s.day ? `–${s.endDay}` : ""}${s.startTime ? ` ${s.startTime}${s.endTime ? `–${s.endTime}` : ""}` : ""}` : "TBD");
       lines.push(`### [${s.type || "other"}] ${s.name || "Plan"} (${when})`);
       if (s.address) lines.push(`- **Address**: ${s.address}`);
+      if (Array.isArray(s.spots) && s.spots.length) {
+        lines.push("- **Navigation Pins**:");
+        for (const sp of s.spots) {
+          const su = spotMapsUrl(sp);
+          const lbl = sp.name || sp.address || "Pin";
+          lines.push(`  - ${su ? `[${lbl}](${su})` : lbl}${sp.address && sp.name ? ` — ${sp.address}` : ""}${sp.note ? ` (${sp.note})` : ""}`);
+        }
+      }
       if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push(`- **Confirmation**: \`${s.conf}\``);
       if (s.note) lines.push(`- **Notes**: ${s.note}`);
       if (s.videoUrl) lines.push(`- **Video**: ${s.videoUrl}`);
@@ -5748,6 +5817,11 @@ function buildManualSegment(s) {
   if (s.menu && typeof s.menu === "object") {
     const cleanMenu = sanitizeMenuPayload(s.menu);
     if (cleanMenu) segObj.menu = cleanMenu;
+  }
+  const spotsIn = s.spots !== undefined ? s.spots : (s.waypoints !== undefined ? s.waypoints : (s.pins !== undefined ? s.pins : s.navPoints));
+  if (Array.isArray(spotsIn) && spotsIn.length) {
+    const cleanSpots = sanitizeSpotsList(spotsIn);
+    if (cleanSpots.length) segObj.spots = cleanSpots;
   }
   if (s.day !== undefined && s.day !== null && s.day !== "") {
     const d = parseInt(s.day, 10);
@@ -6318,6 +6392,14 @@ function shareTripHtml(t) {
       + '<div class="ttl">' + hesc(s.name || "行程項目") + '</div>'
       + (s.note ? '<div class="n">' + hesc(s.note) + '</div>' : '')
       + (addrText || mapsUrl ? '<div class="a">' + (addrText ? '<span>📍 ' + hesc(addrText) + '</span>' : '') + (mapsUrl ? ' <a class="map-link" href="' + hesc(mapsUrl) + '" target="_blank" rel="noopener">導航 ↗</a>' : '') + '</div>' : '')
+      + (Array.isArray(s.spots) && s.spots.length ? '<div class="spots-row">' + s.spots.filter((sp) => sp && (sp.name || sp.address || sp.mapsUrl)).map((sp) => {
+          const su = spotMapsUrl(sp);
+          const lbl = sp.name || sp.address || "導航點";
+          const tip = [sp.address, sp.note].filter(Boolean).join(" · ");
+          return su
+            ? '<a class="map-link" href="' + hesc(su) + '" target="_blank" rel="noopener"' + (tip ? ' title="' + hesc(tip) + '"' : '') + '>📍 ' + hesc(lbl) + ' ↗</a>'
+            : '<span class="map-link"' + (tip ? ' title="' + hesc(tip) + '"' : '') + '>📍 ' + hesc(lbl) + '</span>';
+        }).join("") + '</div>' : '')
       + fbHtml + gpxHtml + videoHtml + menuHtml + segAttHtml + segLogsHtml
       + '</div></div>';
   };
@@ -6489,6 +6571,7 @@ function shareTripHtml(t) {
     + ".n{font-size:15px;color:var(--ink);margin-top:4px;overflow-wrap:anywhere}"
     + ".a{font-size:14.5px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;overflow-wrap:anywhere}"
     + ".map-link{display:inline-flex;align-items:center;gap:3px;font-size:14px;font-weight:700;color:#1E40FF;text-decoration:none;background:rgba(30,64,255,.08);padding:2px 10px;border-radius:999px}"
+    + ".spots-row{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:7px;align-items:center}"
     + ".fb-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);font-size:14px;color:var(--ink)}"
     + ".fb-tag{font-weight:700;color:var(--amber)}.fb-note{color:var(--muted);margin-top:3px}"
     + ".gpx-box,.menu-box{margin-top:10px;padding:10px 12px;background:var(--soft);border:1px solid #e5decd;border-radius:12px}"
@@ -7699,7 +7782,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
    - \`ride\` 🚕: Taxis, airport transfers, and private chauffeurs.
    - \`hike\` 🥾: Hiking trails, mountaineering routes, GPX tracks, and trail videos (\`videoUrl\`).
    - \`other\` 📍: Attractions, museums, tickets/passes, activities, and meetings.
-4. **Smart Contingency & Fallback Plans**: Attach alternative backup plans to any item. Support 1-click in-app promotion and programmatic 1-click swap (\`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`).
+4. **Smart Contingency, OR Candidates & Multi-Spot Navigation Pins**: Attach a backup alternative (\`fallback\`, 1-click \`swap-fallback\`) OR attach multiple navigation pins/candidate venues in \`spots[]\` (e.g. undecided lunch options "A / B / C 3-choice" or multi-stop waypoints) so every spot renders as a direct Google Maps link on cards and share pages.
 5. **Google Places & Taiwan Tourism Open Data Discovery**: Search verified global venues (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`), plus on-demand live Taiwan Tourism Administration Open Data attractions, trails, latest activities, and open-licensed photos (\`GET /api/v1/taiwan/travel\`, \`GET /api/v1/taiwan/travel/detail\`, \`GET /api/v1/taiwan/photo\`).
 6. **Wishlist Radar & Airfare Tracking**: Maintain future destinations, target budgets, and travel months (\`GET\`, \`POST\`, \`DELETE /api/v1/wishes\`).
 7. **On-Demand Sync Trigger**: Programmatically trigger Google Calendar & Gmail synchronization passes (\`POST /api/v1/sync\`).
@@ -7850,6 +7933,14 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "openNow": true,                    // boolean (optional current open status)
   "mapsUrl": "https://maps.google.com/?cid=123", // string (optional Google Maps link)
   "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",      // string (optional Google Place ID)
+  "spots": [                          // SpotPin[] (optional multiple navigation pins / OR candidate spots)
+    {
+      "name": "Ippudo Ramen",         // string (spot/candidate label, e.g. "一麵堂")
+      "address": "Shibuya, Tokyo",    // string (optional address; auto-builds Maps query if omitted)
+      "mapsUrl": "https://...",       // string (optional direct Google Maps link)
+      "note": "Air-conditioned, option A" // string (optional short note)
+    }
+  ],
   "attachments": [],                  // AttachmentRef[] (optional tickets, passes, PDFs, trail videos)
   "menu": {                           // object (optional restaurant dishes & pre-order items)
     "currency": "JPY",
@@ -7935,6 +8026,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "dual_timezone",
     "fx_rates",
     "field_logs",
+    "multi_spot_nav",
     "taiwan_open_data",
     "files_vault",
     "multimodal_ingest",
@@ -8053,7 +8145,7 @@ Appends one or more itinerary segments to an existing trip.
 - **Response**: \`201 Created\`
 
 #### \`PUT /api/v1/trips/:id/segments/:sid\`
-Updates an existing segment (\`type\`, \`name\`, \`address\`, \`note\`, \`start\`, \`end\`, \`conf\`, \`fallback\`, \`rating\`, \`openNow\`, \`mapsUrl\`, etc.).
+Updates an existing segment (\`type\`, \`name\`, \`address\`, \`spots\`, \`note\`, \`start\`, \`end\`, \`conf\`, \`fallback\`, \`rating\`, \`openNow\`, \`mapsUrl\`, \`videoUrl\`, \`gpx\`, \`attachments\`, \`menu\`). Send \`"spots": null\` to clear navigation pins (also accepts aliases \`waypoints\`, \`pins\`, \`navPoints\`).
 - **Response**: \`200 OK\`
 
 #### \`DELETE /api/v1/trips/:id/segments/:sid\`
@@ -8341,15 +8433,21 @@ Every itinerary segment must strictly use one of the following 8 categories:
 7. \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
 8. \`other\` 📍: Sightseeing attractions, museums, activities, meetings.
 
-## Contingency & Fallback Plans
-Travelers encounter unexpected queues, closures, and weather changes. Whenever proposing restaurants or outdoor activities, attach a viable alternative in the \`fallback\` object:
+## Contingency, "OR" Candidates & Multi-Spot Navigation
+Travelers encounter unexpected queues, closures, or undecided "OR" choices (e.g. picking among 3 candidate restaurants on arrival, or navigating trailhead + parking + shuttle stops).
+- **Backup Alternative (\`fallback\`)**: Attach one standby backup in \`fallback\` (1-click swappable via \`swap_fallback\`).
+- **Multiple Navigation Pins / "OR" Options (\`spots[]\`)**: Whenever a segment has multiple candidate venues or stops, pass \`spots\` (\`[{ "name": "...", "address": "...", "note": "..." }]\`) so each spot renders as an instant Google Maps link on cards and the share view:
 \`\`\`json
 {
   "type": "restaurant",
-  "name": "Primary Target Restaurant",
-  "address": "Primary Address",
-  "start": "2026-10-16T18:30",
-  "note": "18:30 dinner",
+  "name": "水社午餐（三選一）",
+  "address": "南投縣魚池鄉水社商圈",
+  "start": "2026-10-16T12:15",
+  "spots": [
+    { "name": "一麵堂", "address": "南投縣魚池鄉名勝街", "note": "冷氣開放" },
+    { "name": "魚池鄉臺灣小吃", "address": "南投縣魚池鄉水社碼頭" },
+    { "name": "蒸開心家常菜" }
+  ],
   "fallback": {
     "name": "Alternative Backup Restaurant",
     "address": "Backup Address nearby",
@@ -8554,5 +8652,6 @@ On-demand search of Taiwan Tourism Administration Open Data (\`media.taiwan.net.
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
 - When the user shares lessons learned, warnings to avoid future mistakes, or voice/video reflections during/after a trip, record them via \`POST /api/v1/trips/:id/logs\`.
 - In \`note\`, include key operational details such as flight times (\`09:00-11:30\`), confirmation codes, or booking deadlines.
+- Use \`spots\` (\`[{ "name": "...", "address": "...", "note": "..." }]\`) whenever a segment contains multiple navigation pins or undecided "OR" choices (e.g. 2–3 lunch candidates) so the user can tap any option to navigate in Google Maps directly.
 - Use \`search_places\` before adding dining or attractions to ensure accurate names, ratings, and addresses.
 `;

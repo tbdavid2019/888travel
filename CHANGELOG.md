@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.15.0] - 2026-12-29
+
+### Added / 單一行程支援多個導航點與「OR 候選清單」多點導航
+- **多點導航與未定候選支援（`Segment.spots[]`）**：
+  - 針對「午餐三選一」「多家順遊小吃」或「登山口＋停車場＋接駁點」等尚未決定或含多個地點的行程，每個細項除主地址外皆可額外掛載多組導航點（`name`、`address`／`mapsUrl`、`note`；僅填名稱亦自動產生 Google 地圖導航連結）。
+  - 在 PWA 總覽／焦點模式時間軸、時間軸分頁、細項詳情彈窗及唯讀分享頁（`/t/:token`）皆會渲染可直接點擊的 `📍 店名 ↗` 導航膠囊，並於 Markdown 匯出、AI Copilot 提案與 RESTful API（`spots`／`waypoints`／`pins`／`navPoints`）全面同步支援。
+  - 在新增／編輯細項表單加入可摺疊「多個導航點 / OR 候選」編輯列，搜尋 Google Places 時亦可一鍵按 `+ 加入導航點` 直接累積候選餐廳。
+
 ## [2.14.0] - 2026-12-29
 
 ### Improved / PWA 焦點單一旅程檢視（Focus Mode）與分享頁級動態時間軸重設計

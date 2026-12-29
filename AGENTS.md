@@ -94,6 +94,7 @@ interface Segment {
   conf?: string;           // Confirmation / booking reference number
   videoUrl?: string;       // Optional YouTube or trail route video URL
   gpx?: object;            // Parsed GPX distance, elevation, and DIN 33466 duration
+  spots?: SpotPin[];       // Multiple navigation pins / undecided "OR" candidate options
   menu?: object;           // Restaurant menu items & pre-order quantities
   attachments?: AttachmentRef[]; // Tickets, passes, PDFs, or trail videos
   fallback?: object;       // Contingency backup plan (swappable in 1 click)
