@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.16.0] - 2026-12-29
+
+### Added / 未定行程口袋與雨天／整修備案・大路線切換
+- **未定行程口袋（`Segment.unscheduled`）**：
+  - 除整趟旅程的「日期未定草稿（`dateUndecided`）」外，單筆行程亦可勾選「先放未定行程口袋（暫不排入特定天）」；所有未定細項會獨立收納於「📌 未定行程口袋」分組與篩選膠囊，不會被強制塞入 Day 1，於轉換出發日期或改回未定天數版時亦完整保留未定狀態。
+- **雨天／展館整修備案與大路線切換（`Segment.route` ＋ `Trip.activeRoute`）**：
+  - 任一行程細項皆可標記所屬路線：`☀️ 晴天主線`（`sunny`）、`🌧️ 雨天備案`（`rain`）、`🧭 大路線 A / B`（`plan_a` / `plan_b`）、`🛡️ 備用路線`（`backup`），或自訂名稱（如 `展館整修備案`、`B 方案`）；留空的細項（如機票、新幹線、飯店）視為共用核心，切換任何路線皆會保留顯示。
+  - PWA 焦點模式與唯讀分享頁（`/t/:token`）於行程包含路線分組時會自動浮現簡潔路線切換膠囊列（可按「設為預設路線」儲存 `activeRoute`），當氣象預報降雨機率 ≥ 40–50% 且存在雨天路線時亦提供一鍵快速切換至雨天備案，並完整同步至 AI Copilot 提案、Markdown 匯出及 `/api/v1/*` 與 Agent Discovery（`/llms.txt`、`/llms-full.txt`、`/skill.md`）。
+
 ## [2.15.0] - 2026-12-29
 
 ### Added / 單一行程支援多個導航點與「OR 候選清單」多點導航

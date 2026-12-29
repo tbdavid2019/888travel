@@ -61,6 +61,7 @@ interface Trip {
   dateUndecided?: boolean; // True for undated multi-day draft versions
   days?: number;           // Planned trip length in days (e.g., 2, 3)
   versionTag?: string;     // Optional version label (e.g., "2天版", "3天深度版")
+  activeRoute?: string;    // Default macro route key ("sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom, "" = all)
   label: string;           // Trip title / label (e.g., "Tokyo Autumn")
   notes: string;           // Free-text notes
   timezone?: string;       // Destination IANA timezone (e.g., "Asia/Tokyo")
@@ -91,6 +92,8 @@ interface Segment {
   endDay?: number;         // Optional relative end day for multi-day stays
   startTime?: string;      // Optional HH:mm start time for undated drafts
   endTime?: string;        // Optional HH:mm end time for undated drafts
+  unscheduled?: boolean;   // True places item into "📌 未定行程口袋" without forcing onto Day 1
+  route?: string;          // Macro route tag ("sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom, "" = shared core)
   conf?: string;           // Confirmation / booking reference number
   videoUrl?: string;       // Optional YouTube or trail route video URL
   gpx?: object;            // Parsed GPX distance, elevation, and DIN 33466 duration
