@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.19.1";
+const API_VERSION = "2.19.2";
 
 export default {
   async fetch(request, env, ctx) {
@@ -20,6 +20,15 @@ export default {
     // Serve SPA shell for direct deep-link routes (/app/trip/:id, /app/calendar, etc.)
     if ((url.pathname === "/app" || url.pathname.startsWith("/app/")) && (request.method === "GET" || request.method === "HEAD") && env.ASSETS) {
       return env.ASSETS.fetch(new Request(new URL("/app", url.origin), request));
+    }
+    // Serve root & static public assets (/sw.js, manifest, favicons, icons) when routed through Worker
+    const staticAssetExact = new Set([
+      "/", "/index.html", "/sw.js", "/manifest.webmanifest",
+      "/favicon.ico", "/favicon.svg", "/favicon-16x16.png", "/favicon-32x32.png",
+      "/icon-180.png", "/icon-192.png", "/icon-512.png", "/og.png", "/robots.txt", "/sitemap.xml"
+    ]);
+    if (env.ASSETS && (request.method === "GET" || request.method === "HEAD") && (staticAssetExact.has(url.pathname) || url.pathname.startsWith("/screenshots/"))) {
+      return env.ASSETS.fetch(request);
     }
 
     // --- Auto-migrate legacy single-user data on first run
@@ -906,13 +915,13 @@ export default {
           shareOpts = { expiresAt: info.expiresAt || "", hideSensitive: Boolean(info.hideSensitive) };
         } catch(e) {}
       }
-      if (shareOpts.expiresAt && new Date(shareOpts.expiresAt).getTime() < Date.now()) {
-        return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連結已過期</title><body style="font-family:sans-serif;padding:48px 20px;text-align:center;background:#ECE7DC;color:#16130C"><h2>此行程分享連結已過期</h2><p>請向行程建立者重新索取最新分享連結。</p></body>', { status: 410, headers: { "Content-Type": "text/html; charset=utf-8" } });
-      }
       const store = await loadStore(env, targetUid);
       const t = targetTripId ? store.trips[targetTripId] : Object.values(store.trips).find((x) => x.shareToken === tok);
-      if (!t) return new Response("This trip link is no longer active.", { status: 404 });
+      if (!t || t.shareToken !== tok) return new Response("This trip link is no longer active.", { status: 404 });
       if (!shareRaw && t.shareOpts) shareOpts = t.shareOpts;
+      if (shareOpts.expiresAt && new Date(shareOpts.expiresAt).getTime() < Date.now()) {
+        return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連結已過期</title><body style="font-family:sans-serif;padding:48px 20px;text-align:center;background:#ECE7DC;color:#16130C"><h2>此行程分享連結已過期</h2><p>請向行程建立者重新索取最新分享連結。</p></body>', { status: 410, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      }
       return new Response(shareTripHtml(t, shareOpts), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
     const shareFileMatch = url.pathname.match(/^\/t\/([a-zA-Z0-9]+)\/files\/([a-zA-Z0-9_-]+)\/?$/);
@@ -928,17 +937,19 @@ export default {
           shareOpts = { expiresAt: info.expiresAt || "", hideSensitive: Boolean(info.hideSensitive) };
         } catch (e) {}
       }
-      if (shareOpts.expiresAt && new Date(shareOpts.expiresAt).getTime() < Date.now()) {
-        return new Response("Share link expired", { status: 410 });
-      }
       const store = await loadStore(env, targetUid);
       const t = targetTripId ? store.trips[targetTripId] : Object.values(store.trips).find((x) => x.shareToken === tok);
-      if (!t) return new Response("Not found", { status: 404 });
+      if (!t || t.shareToken !== tok) return new Response("Not found", { status: 404 });
+      if (!shareRaw && t.shareOpts) shareOpts = t.shareOpts;
+      if (shareOpts.expiresAt && new Date(shareOpts.expiresAt).getTime() < Date.now()) {
+        return new Response("Share link expired", { status: 410, headers: { "Cache-Control": "no-store" } });
+      }
       const hideSens = Boolean(shareOpts.hideSensitive);
+      const canShareAtt = (a) => Boolean(a && (hideSens ? (a.kind !== "ticket" && a.kind !== "pass") : ((a.kind !== "ticket" && a.kind !== "pass") || a.shareable === true || a.kind === "pass")));
       const logMedia = (t.logs || []).filter((lg) => lg && lg.shareable !== false).flatMap((lg) => lg.media || []);
       const allAtts = [...(t.attachments || []), ...((t.segments || []).flatMap((s) => s.attachments || []))];
-      const ref = allAtts.find((a) => a && a.id === fid && (hideSens ? a.kind !== "ticket" : (a.kind !== "ticket" || a.shareable === true)))
-        || logMedia.find((a) => a && a.id === fid);
+      const ref = allAtts.find((a) => a && a.id === fid && canShareAtt(a))
+        || logMedia.find((a) => a && a.id === fid && canShareAtt(a));
       if (!ref) return new Response("Forbidden or not found", { status: 404 });
       const hit = await readVaultFile(env, targetUid, fid);
       if (!hit) return new Response("Not found", { status: 404 });
@@ -1027,6 +1038,9 @@ export default {
             links: t.links || [],
             attachments: t.attachments || [],
             logs: t.logs || [],
+            deadlines: sanitizeDeadlinesList(t.deadlines || []),
+            packing: sanitizePackingList(t.packing || []),
+            shareOpts: t.shareOpts || null,
             updatedAt: t.updatedAt || null,
             segmentCount: (t.segments || []).length,
             segments: t.segments || []
@@ -1410,6 +1424,7 @@ export default {
         // DELETE /api/v1/trips/:id
         if (request.method === "DELETE") {
           if (!t) return cors(json({ error: "Trip not found" }, 404));
+          if (t.shareToken) await env.TRIPS.delete("share:" + t.shareToken);
           delete store.trips[tripId];
           await saveStore(env, store, currentUid);
           return cors(json({ ok: true, deleted: true, id: tripId }));
@@ -1517,13 +1532,16 @@ export default {
         if (!t) return cors(json({ error: "Trip not found" }, 404));
         const body = await request.json().catch(() => ({}));
         const checkPlaces = Boolean((body && body.checkPlaces) || url.searchParams.get("checkPlaces") === "1");
-        const issues = await validateTripItinerary(t, store.documents || [], env, { checkPlaces });
+        const route = (body && body.route !== undefined) ? String(body.route || "") : (url.searchParams.get("route") || "");
+        const issues = await validateTripItinerary(t, store.documents || [], env, { checkPlaces, route });
         const costSummary = computeTripCostSummary(t);
+        const errorCount = issues.filter((x) => x.severity === "error").length;
+        const warnCount = issues.filter((x) => x.severity === "warn").length;
         return cors(json({
           ok: true,
-          valid: !issues.some((x) => x.severity === "error"),
-          errorCount: issues.filter((x) => x.severity === "error").length,
-          warnCount: issues.filter((x) => x.severity === "warn").length,
+          valid: errorCount === 0,
+          errorCount,
+          warnCount,
           issues,
           costSummary
         }));
@@ -1556,7 +1574,7 @@ export default {
         const src = store.trips[tripId];
         if (!src) return cors(json({ error: "Trip not found" }, 404));
         const body = await request.json().catch(() => ({}));
-        const tpl = cloneTripAsTemplate(src, body && body.label);
+        const tpl = cloneTripAsTemplate(src, body && body.label, body && body.versionTag);
         store.trips[tpl.id] = tpl;
         await saveStore(env, store, currentUid);
         return cors(json({ ok: true, trip: tpl }, 201));
@@ -1569,20 +1587,31 @@ export default {
         const store = await loadStore(env, currentUid);
         const t = store.trips[tripId];
         if (!t) return cors(json({ error: "Trip not found" }, 404));
-        const body = await request.json().catch(() => ({}));
+        const rawB = await request.json().catch(() => null);
+        const body = (rawB && typeof rawB === "object" && !Array.isArray(rawB)) ? rawB : {};
         if (body.revoke) {
           if (t.shareToken) await env.TRIPS.delete("share:" + t.shareToken);
           delete t.shareToken;
           delete t.shareOpts;
+          t.updatedAt = Date.now();
           await saveStore(env, store, currentUid);
           return cors(json({ ok: true, revoked: true }));
         }
         if (!t.shareToken) t.shareToken = randHex(16);
         let expiresAt = "";
-        if (body.expiresAt && !isNaN(new Date(body.expiresAt).getTime())) expiresAt = new Date(body.expiresAt).toISOString();
-        else if (Number(body.expiresDays) > 0) expiresAt = new Date(Date.now() + Number(body.expiresDays) * 86400000).toISOString();
-        const hideSensitive = Boolean(body.hideSensitive);
+        if (body.expiresAt === null || body.expiresDays === null || body.expiresDays === 0) expiresAt = "";
+        else if (body.expiresAt !== undefined && body.expiresAt !== "") {
+          const dt = new Date(body.expiresAt);
+          if (!Number.isFinite(dt.getTime())) return cors(json({ error: "invalid expiresAt" }, 400));
+          expiresAt = dt.toISOString();
+        } else if (body.expiresDays !== undefined && body.expiresDays !== "") {
+          const days = Number(body.expiresDays);
+          if (!Number.isFinite(days) || days < 0 || days > 36500) return cors(json({ error: "expiresDays must be 0..36500" }, 400));
+          expiresAt = days === 0 ? "" : new Date(Date.now() + days * 86400000).toISOString();
+        } else if (t.shareOpts && t.shareOpts.expiresAt) expiresAt = t.shareOpts.expiresAt;
+        const hideSensitive = body.hideSensitive !== undefined ? Boolean(body.hideSensitive) : Boolean(t.shareOpts && t.shareOpts.hideSensitive);
         t.shareOpts = { ...(expiresAt ? { expiresAt } : {}), ...(hideSensitive ? { hideSensitive: true } : {}) };
+        t.updatedAt = Date.now();
         await saveStore(env, store, currentUid);
         await env.TRIPS.put("share:" + t.shareToken, JSON.stringify({ uid: currentUid, tripId: t.id, ...t.shareOpts }));
         return cors(json({ ok: true, url: url.origin + "/t/" + t.shareToken, ...t.shareOpts }));
@@ -1823,7 +1852,8 @@ export default {
           home,
           homeTz,
           trips: Object.values(store.trips).sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1)),
-          wishes: store.wishes || []
+          wishes: store.wishes || [],
+          documents: sanitizeDocumentsList(store.documents || [])
         }));
       }
 
@@ -2953,7 +2983,30 @@ export default {
       const versionTag = body.versionTag !== undefined ? String(body.versionTag || "").trim() : ((existing && existing.versionTag) || "");
       if (existing) {
         const wasUndecided = isUndecidedTrip(existing);
-        let ingested = (existing.segments || []).filter((s) => s.source && s.source !== "manual");
+        const bySidOrConf = new Map();
+        for (const rs of rawSegs) {
+          if (!rs || typeof rs !== "object") continue;
+          if (rs.sid) bySidOrConf.set("sid:" + rs.sid, rs);
+          if (rs.conf) bySidOrConf.set("conf:" + rs.conf, rs);
+        }
+        let ingested = (existing.segments || []).filter((s) => s.source && s.source !== "manual").map((s) => {
+          const out = { ...s };
+          const incoming = (s.sid && bySidOrConf.get("sid:" + s.sid)) || (s.conf && bySidOrConf.get("conf:" + s.conf));
+          if (incoming) {
+            const ls = normLiveStatus(incoming.liveStatus);
+            if (ls) out.liveStatus = ls; else delete out.liveStatus;
+            if (incoming.actualAt) out.actualAt = String(incoming.actualAt).trim().slice(0, 16); else delete out.actualAt;
+            if (Array.isArray(incoming.deadlines)) {
+              const cd = sanitizeDeadlinesList(incoming.deadlines);
+              if (cd.length) out.deadlines = cd; else delete out.deadlines;
+            }
+            if (incoming.cost && typeof incoming.cost === "object") {
+              const cc = sanitizeCostPayload(incoming.cost);
+              if (cc) out.cost = cc; else delete out.cost;
+            }
+          }
+          return out;
+        });
         if (!wasUndecided && undecided && isDate(existing.start)) {
           ingested = ingested.map((s) => convertSegToUndecided({ ...s }, existing.start, days));
         } else if (wasUndecided && undecided) {
@@ -3039,6 +3092,9 @@ export default {
         const cleanNewSegs = rawSegs.map((s) => {
           if (!s || typeof s !== "object") return s;
           const copy = { ...s };
+          if (!copy.sid) copy.sid = uid();
+          if (!copy.conf) copy.conf = "man:" + copy.sid;
+          if (!copy.source) copy.source = "manual";
           if (copy.gpx && typeof copy.gpx === "object") {
             const cg = sanitizeGpxPayload(copy.gpx);
             if (cg) copy.gpx = cg; else delete copy.gpx;
@@ -3105,6 +3161,7 @@ export default {
       const store = await loadStore(env, currentUid);
       const t = body && body.id ? store.trips[body.id] : null;
       if (t) {
+        if (t.shareToken) await env.TRIPS.delete("share:" + t.shareToken);
         delete store.trips[body.id];
         await saveStore(env, store, currentUid);
       }
@@ -3141,7 +3198,8 @@ export default {
     }
     // Mint (or revoke / configure TTL + hideSensitive) the companion-view token for one trip.
     if (url.pathname === "/trips/share" && request.method === "POST") {
-      const body = await request.json().catch(() => ({}));
+      const rawB = await request.json().catch(() => null);
+      const body = (rawB && typeof rawB === "object" && !Array.isArray(rawB)) ? rawB : {};
       const store = await loadStore(env, currentUid);
       const t = store.trips[body.id];
       if (!t) return cors(json({ error: "no such trip" }, 404));
@@ -3149,17 +3207,25 @@ export default {
         if (t.shareToken) await env.TRIPS.delete("share:" + t.shareToken);
         delete t.shareToken;
         delete t.shareOpts;
+        t.updatedAt = Date.now();
         await saveStore(env, store, currentUid);
         return cors(json({ ok: true, revoked: true }));
       }
       if (!t.shareToken) t.shareToken = randHex(16);
       let expiresAt = "";
-      if (body.expiresAt === null || body.expiresDays === 0) expiresAt = "";
-      else if (body.expiresAt && !isNaN(new Date(body.expiresAt).getTime())) expiresAt = new Date(body.expiresAt).toISOString();
-      else if (Number(body.expiresDays) > 0) expiresAt = new Date(Date.now() + Number(body.expiresDays) * 86400000).toISOString();
-      else if (body.expiresAt === undefined && body.expiresDays === undefined && t.shareOpts && t.shareOpts.expiresAt) expiresAt = t.shareOpts.expiresAt;
+      if (body.expiresAt === null || body.expiresDays === null || body.expiresDays === 0) expiresAt = "";
+      else if (body.expiresAt !== undefined && body.expiresAt !== "") {
+        const dt = new Date(body.expiresAt);
+        if (!Number.isFinite(dt.getTime())) return cors(json({ error: "invalid expiresAt" }, 400));
+        expiresAt = dt.toISOString();
+      } else if (body.expiresDays !== undefined && body.expiresDays !== "") {
+        const days = Number(body.expiresDays);
+        if (!Number.isFinite(days) || days < 0 || days > 36500) return cors(json({ error: "expiresDays must be 0..36500" }, 400));
+        expiresAt = days === 0 ? "" : new Date(Date.now() + days * 86400000).toISOString();
+      } else if (t.shareOpts && t.shareOpts.expiresAt) expiresAt = t.shareOpts.expiresAt;
       const hideSensitive = body.hideSensitive !== undefined ? Boolean(body.hideSensitive) : Boolean(t.shareOpts && t.shareOpts.hideSensitive);
       t.shareOpts = { ...(expiresAt ? { expiresAt } : {}), ...(hideSensitive ? { hideSensitive: true } : {}) };
+      t.updatedAt = Date.now();
       await saveStore(env, store, currentUid);
       await env.TRIPS.put("share:" + t.shareToken, JSON.stringify({ uid: currentUid, tripId: t.id, ...t.shareOpts }));
       return cors(json({ ok: true, url: url.origin + "/t/" + t.shareToken, ...t.shareOpts }));
@@ -3213,15 +3279,30 @@ export default {
       const store = await loadStore(env, currentUid);
       const t = body && body.id ? store.trips[body.id] : null;
       if (!t) return cors(json({ error: "Trip not found" }, 404));
-      const issues = await validateTripItinerary(t, store.documents || [], env, { checkPlaces: Boolean(body.checkPlaces) });
+      const route = body && body.route !== undefined ? String(body.route || "") : "";
+      const issues = await validateTripItinerary(t, store.documents || [], env, { checkPlaces: Boolean(body.checkPlaces), route });
       return cors(json({ ok: true, issues, costSummary: computeTripCostSummary(t) }));
+    }
+    if (url.pathname === "/trips/packing" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const store = await loadStore(env, currentUid);
+      const t = body && body.id ? store.trips[body.id] : null;
+      if (!t) return cors(json({ error: "Trip not found" }, 404));
+      const itemsIn = Array.isArray(body.packing) ? body.packing : (Array.isArray(body.items) ? body.items : null);
+      if (!itemsIn) return cors(json({ error: "packing array required" }, 400));
+      const cleanPk = sanitizePackingList(itemsIn);
+      if (cleanPk.length) t.packing = cleanPk;
+      else delete t.packing;
+      t.updatedAt = Date.now();
+      await saveStore(env, store, currentUid);
+      return cors(json({ ok: true, packing: t.packing || [] }));
     }
     if (url.pathname === "/trips/clone-template" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
       const store = await loadStore(env, currentUid);
       const src = body && body.id ? store.trips[body.id] : null;
       if (!src) return cors(json({ error: "Trip not found" }, 404));
-      const tpl = cloneTripAsTemplate(src, body && body.label);
+      const tpl = cloneTripAsTemplate(src, body && body.label, body && body.versionTag);
       store.trips[tpl.id] = tpl;
       await saveStore(env, store, currentUid);
       return cors(json({ ok: true, trip: tpl }));
@@ -5251,6 +5332,7 @@ function isTaiwanPlace(raw) {
   if (TW_IATA_SET.has(s.toUpperCase())) return true;
   return TW_NAME_RE.test(s);
 }
+const INTL_NAME_RE = /(tokyo|osaka|kyoto|fukuoka|sapporo|hokkaido|okinawa|seoul|busan|bangkok|chiang mai|singapore|hong kong|macau|london|paris|new york|los angeles|san francisco|sydney|melbourne|zurich|munich|vienna|rome|milan|barcelona|madrid|lisbon|porto|東京|大阪|京都|福岡|札幌|北海道|沖繩|那霸|首爾|釜山|曼谷|清邁|新加坡|香港|澳門|倫敦|巴黎|紐約|洛杉磯|舊金山|雪梨|墨爾本|瑞士|蘇黎世|慕尼黑|維也納|羅馬|米蘭|巴塞隆納|里斯本|波多)/i;
 function isInternationalTrip(t) {
   if (!t) return false;
   const tz = String(t.timezone || "").trim();
@@ -5258,6 +5340,7 @@ function isInternationalTrip(t) {
   const to = String(t.to || "").trim();
   const from = String(t.from || "").trim();
   if (to && isTaiwanPlace(to)) return false;
+  if (INTL_NAME_RE.test(to)) return true;
   if (from && isTaiwanPlace(from) && to && !isTaiwanPlace(to)) return true;
   if (/^[A-Z]{3}$/i.test(to) && !TW_IATA_SET.has(to.toUpperCase())) return true;
   return false;
@@ -5352,6 +5435,7 @@ function collectAllDeadlines(store, opts = {}) {
           if (doc.expiresAt < needUntil) {
             pushItem({
               did: "doc_pp_" + doc.id + "_" + t.id,
+              docId: doc.id,
               source: "document",
               tripId: t.id,
               tripLabel: tName,
@@ -5369,6 +5453,7 @@ function collectAllDeadlines(store, opts = {}) {
         if (hasCar && (doc.type === "driver_license" || doc.type === "idp") && doc.expiresAt < tripEndOrStart) {
           pushItem({
             did: "doc_dl_" + doc.id + "_" + t.id,
+            docId: doc.id,
             source: "document",
             tripId: t.id,
             tripLabel: tName,
@@ -5392,6 +5477,7 @@ function collectAllDeadlines(store, opts = {}) {
       if (dl <= Math.max(days, 90)) {
         pushItem({
           did: "doc_exp_" + doc.id,
+          docId: doc.id,
           source: "document",
           tripId: "",
           tripLabel: "證件效期",
@@ -5401,7 +5487,8 @@ function collectAllDeadlines(store, opts = {}) {
           at: doc.expiresAt,
           note: `${doc.label}` + (doc.number ? ` (${doc.number})` : "") + " 即將到期",
           done: false,
-          readonly: true
+          readonly: true,
+          alwaysShow: true
         });
       }
     }
@@ -5440,7 +5527,7 @@ function solarSunsetMinutes(lat, lon, dateIso, tz) {
   if (cosHa > 1 || cosHa < -1) return null;
   const haDeg = Math.acos(cosHa) * 180 / Math.PI;
   const utcMin = 720 - 4 * (lon - haDeg) - eqtime;
-  const tzMin = tzOffsetMinAtDate(dateIso, tz);
+  const tzMin = (typeof tz === "number" && Number.isFinite(tz)) ? tz : tzOffsetMinAtDate(dateIso, tz);
   return Math.round(((utcMin + tzMin) % 1440 + 1440) % 1440);
 }
 
@@ -5469,36 +5556,78 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
   if (!t) return issues;
   const undecided = isUndecidedTrip(t);
   const routeFilter = normRouteKey(opts && opts.route);
+  const dayRoutes = (t.dayRoutes && typeof t.dayRoutes === "object") ? t.dayRoutes : {};
+  const globalActiveRoute = normRouteKey(t.activeRoute);
   const isFixedTransit = (s) => Boolean(s && (s.type === "flight" || s.type === "rail"));
+  const plusDaysIso = (iso, n) => {
+    if (!isDate(iso)) return "";
+    const d = new Date(iso + "T12:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const segDayKey = (s) => undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : "");
+  const cleanRouteK = (v) => { const r = normRouteKey(v); return (!r || r === "all" || r === "__all_raw__" || r === "__perday__") ? "" : r; };
+  const effectiveRouteForDay = (dk) => {
+    if (routeFilter && routeFilter !== "__perday__") return cleanRouteK(routeFilter);
+    if (dk && dayRoutes[dk]) return cleanRouteK(dayRoutes[dk]);
+    if (!undecided && dk && isDate(t.start)) {
+      const dNum = dayCountISO(t.start, dk);
+      if (dNum >= 1 && dayRoutes["D" + dNum]) return cleanRouteK(dayRoutes["D" + dNum]);
+    }
+    return cleanRouteK(globalActiveRoute);
+  };
   const segs = (t.segments || []).filter((s) => {
     if (!s || s.unscheduled) return false;
-    if (routeFilter && routeFilter !== "all") {
+    const dk = segDayKey(s);
+    const effR = effectiveRouteForDay(dk);
+    if (effR) {
       const sr = normRouteKey(s.route);
-      return sr === routeFilter || (!sr && (isFixedTransit(s) || s.type === "hotel"));
+      return !sr || sr === effR;
     }
     return true;
   }).slice().sort(segCmp);
-  const tz = t.timezone || "Asia/Taipei";
-  const routesCompatible = (a, b) => {
+  const tz = String(t.timezone || "").trim();
+  const routesCompatible = (a, b, dk) => {
+    const effR = effectiveRouteForDay(dk);
     const ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route);
+    if (effR) return (!ra || ra === effR) && (!rb || rb === effR);
     if (ra && rb) return ra === rb;
     if (!ra && !rb) return true;
-    // Untagged ("") daytime activities are treated as default/main plans when explicit backup routes
-    // like "rain" exist; only fixed public transit (flight/rail) conflicts across alternate routes.
     const untagged = ra ? b : a;
     return isFixedTransit(untagged);
   };
-  const segDayKey = (s) => undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : "");
   const segTimes = (s) => {
     const st = undecided ? normTime(s.startTime) : (s.start && s.start.length > 10 ? s.start.slice(11, 16) : normTime(s.startTime));
-    const et = undecided ? normTime(s.endTime) : (s.end && s.end.length > 10 && (!s.start || s.end.slice(0, 10) === s.start.slice(0, 10)) ? s.end.slice(11, 16) : "");
+    const endSameDay = Boolean(s.end && s.start && s.end.slice(0, 10) === s.start.slice(0, 10));
+    const etSameDay = undecided ? normTime(s.endTime) : (s.end && s.end.length > 10 && endSameDay ? s.end.slice(11, 16) : "");
     const sm = parseClockMinutes(st);
-    let em = parseClockMinutes(et);
-    if (sm !== null && em === null) {
+    let em = parseClockMinutes(etSameDay);
+    let nextDayEm = null;
+    if (!undecided && s.end && s.start && s.end.length > 10 && s.end.slice(0, 10) > s.start.slice(0, 10) && sm !== null) {
+      const nextIso = plusDaysIso(s.start.slice(0, 10), 1);
+      if (s.end.slice(0, 10) === nextIso) {
+        const endM = parseClockMinutes(s.end.slice(11, 16));
+        em = 1440;
+        if (endM !== null && endM > 0) nextDayEm = endM;
+      } else {
+        em = 1440;
+      }
+    } else if (sm !== null && em !== null && em < sm) {
+      // Midnight-crossing HH:mm -> e.g. 22:00 - 02:00
+      nextDayEm = em;
+      em = 1440;
+    } else if (sm !== null && em === null) {
       const durMin = s.gpx ? Math.round(((s.gpx.hasTimestamps ? (s.gpx.totalSec || s.gpx.movingSec) : (s.gpx.estSec * (s.gpx.paceFactor || 1))) || 0) / 60) : (s.type === "flight" ? 120 : 60);
-      if (durMin > 0) em = sm + durMin;
+      if (durMin > 0) {
+        if (sm + durMin > 1440) {
+          nextDayEm = (sm + durMin) - 1440;
+          em = 1440;
+        } else {
+          em = sm + durMin;
+        }
+      }
     }
-    return { sm, em, st, et };
+    return { sm, em, st, et: etSameDay, nextDayEm };
   };
   const segCoord = (s) => {
     const pt = s && s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0];
@@ -5508,42 +5637,70 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
     return null;
   };
 
-  // 1. Hotel window sanity & double booking
-  const hotels = segs.filter((s) => s.type === "hotel" && s.start);
+  // 1. Hotel window sanity & double booking (dated + undecided drafts, including 1-night defaults)
+  const hotels = segs.filter((s) => s.type === "hotel" && (undecided ? s.day : s.start));
   for (let i = 0; i < hotels.length; i++) {
     const h = hotels[i];
-    if (h.end && h.start && h.end.slice(0, 10) < h.start.slice(0, 10)) {
+    if (undecided) {
+      if (h.endDay && h.day && h.endDay < h.day) {
+        issues.push({ code: "hotel_window", severity: "error", sid: h.sid, name: h.name, message: "住宿退房天數早於入住天數" });
+      }
+    } else if (h.end && h.start && h.end.slice(0, 10) < h.start.slice(0, 10)) {
       issues.push({ code: "hotel_window", severity: "error", sid: h.sid, name: h.name, message: "住宿退房日期早於入住日期" });
     }
     for (let j = i + 1; j < hotels.length; j++) {
       const h2 = hotels[j];
-      if (!routesCompatible(h, h2)) continue;
-      const s1 = h.start.slice(0, 10), e1 = (h.end || h.start).slice(0, 10);
-      const s2 = h2.start.slice(0, 10), e2 = (h2.end || h2.start).slice(0, 10);
-      if (s1 < e2 && s2 < e1) {
-        issues.push({ code: "hotel_overlap", severity: "warn", sid: h2.sid, name: `${h.name} / ${h2.name}`, message: `同晚重複住宿 (${s2})` });
+      const dk1 = segDayKey(h);
+      if (!routesCompatible(h, h2, dk1)) continue;
+      if (undecided) {
+        const d1s = Number(h.day), d1e = Number(h.endDay) > d1s ? Number(h.endDay) : d1s + 1;
+        const d2s = Number(h2.day), d2e = Number(h2.endDay) > d2s ? Number(h2.endDay) : d2s + 1;
+        if (d1s < d2e && d2s < d1e) {
+          issues.push({ code: "hotel_overlap", severity: "warn", sid: h2.sid, name: `${h.name} / ${h2.name}`, message: `第 ${d2s} 天重複住宿` });
+        }
+      } else {
+        const s1 = h.start.slice(0, 10);
+        const e1Raw = (h.end || "").slice(0, 10);
+        const e1 = (e1Raw && e1Raw > s1) ? e1Raw : plusDaysIso(s1, 1);
+        const s2 = h2.start.slice(0, 10);
+        const e2Raw = (h2.end || "").slice(0, 10);
+        const e2 = (e2Raw && e2Raw > s2) ? e2Raw : plusDaysIso(s2, 1);
+        if (s1 < e2 && s2 < e1) {
+          issues.push({ code: "hotel_overlap", severity: "warn", sid: h2.sid, name: `${h.name} / ${h2.name}`, message: `同晚重複住宿 (${s2})` });
+        }
       }
     }
   }
 
-  // 2. Group by day for overlap & tight transfer checks
+  // 2. Group by day for overlap & consecutive tight transfer checks (supports overnight spillover)
   const byDay = new Map();
+  const pushDayEntry = (dk, s, sm, em, isContinuation = false) => {
+    if (!dk || sm === null || em === null || em <= sm) return;
+    if (!byDay.has(dk)) byDay.set(dk, []);
+    byDay.get(dk).push({ s, sm, em, isContinuation });
+  };
   for (const s of segs) {
     if (s.type === "hotel") continue; // hotel stay spans don't block daytime activities
     const dk = segDayKey(s);
     if (!dk) continue;
-    if (!byDay.has(dk)) byDay.set(dk, []);
-    byDay.get(dk).push(s);
+    const tm = segTimes(s);
+    pushDayEntry(dk, s, tm.sm, tm.em, false);
+    if (tm.nextDayEm) {
+      const nextDk = undecided ? ("D" + ((parseInt(dk.slice(1), 10) || 0) + 1)) : plusDaysIso(dk, 1);
+      pushDayEntry(nextDk, s, 0, tm.nextDayEm, true);
+    }
   }
-  for (const [dk, list] of byDay.entries()) {
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i], ta = segTimes(a);
-      if (ta.sm === null || ta.em === null) continue;
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j], tb = segTimes(b);
-        if (tb.sm === null || tb.em === null || !routesCompatible(a, b)) continue;
+  for (const [dk, entries] of byDay.entries()) {
+    entries.sort((x, y) => x.sm - y.sm || x.em - y.em);
+    for (let i = 0; i < entries.length; i++) {
+      const ea = entries[i], a = ea.s;
+      let checkedNextTransfer = false;
+      for (let j = i + 1; j < entries.length; j++) {
+        const eb = entries[j], b = eb.s;
+        if (a.sid && b.sid && a.sid === b.sid) continue;
+        if (!routesCompatible(a, b, dk)) continue;
         const routeTag = normRouteKey(a.route) || normRouteKey(b.route) || "";
-        if (ta.sm < tb.em && tb.sm < ta.em) {
+        if (ea.sm < eb.em && eb.sm < ea.em) {
           issues.push({
             code: "time_overlap",
             severity: "error",
@@ -5551,13 +5708,15 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
             route: routeTag,
             sid: b.sid,
             name: `${a.name} ↔ ${b.name}`,
-            message: `${dk}${routeTag ? ` [${routeTag}]` : ""} 時段重疊 (${fmtMinutesClock(ta.sm)}–${fmtMinutesClock(ta.em)} vs ${fmtMinutesClock(tb.sm)}–${fmtMinutesClock(tb.em)})`
+            message: `${dk}${routeTag ? ` [${routeTag}]` : ""} 時段重疊 (${fmtMinutesClock(ea.sm)}–${fmtMinutesClock(ea.em)} vs ${fmtMinutesClock(eb.sm)}–${fmtMinutesClock(eb.em)})`
           });
-        } else if (ta.em <= tb.sm) {
+        } else if (!checkedNextTransfer && ea.em <= eb.sm) {
+          checkedNextTransfer = true;
+          if (isFixedTransit(a) || isFixedTransit(b)) continue; // single-point coords on flights/rail misrepresent origin vs destination
           const ca = segCoord(a), cb = segCoord(b);
           if (ca && cb) {
             const distKm = haversineKmServer(ca.lat, ca.lon, cb.lat, cb.lon);
-            const gapMin = tb.sm - ta.em;
+            const gapMin = eb.sm - ea.em;
             const needMin = Math.round((distKm / 55) * 60 + 15);
             if (distKm >= 15 && gapMin < needMin) {
               issues.push({
@@ -5580,10 +5739,15 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
   for (const s of segs) {
     if (s.type !== "hike" || !s.gpx) continue;
     const g = s.gpx;
-    const c = segCoord(s) || (g.bounds ? { lat: (g.bounds.minLat + g.bounds.maxLat) / 2, lon: (g.bounds.minLon + g.bounds.maxLon) / 2 } : null);
+    const minLonB = g.bounds ? (g.bounds.minLon !== undefined ? g.bounds.minLon : g.bounds.minLng) : null;
+    const maxLonB = g.bounds ? (g.bounds.maxLon !== undefined ? g.bounds.maxLon : g.bounds.maxLng) : null;
+    const c = segCoord(s) || (g.bounds && Number.isFinite(g.bounds.minLat) && Number.isFinite(minLonB)
+      ? { lat: (g.bounds.minLat + g.bounds.maxLat) / 2, lon: (minLonB + maxLonB) / 2 }
+      : null);
     const dateIso = (!undecided && s.start && isDate(s.start.slice(0, 10))) ? s.start.slice(0, 10) : (isDate(t.start) ? t.start : "");
     if (!c || !dateIso) continue;
-    const sunsetMin = solarSunsetMinutes(c.lat, c.lon, dateIso, tz);
+    const inferredTz = tz || (isTaiwanPlace(t.to || t.from) ? "Asia/Taipei" : Math.round(c.lon / 15) * 60);
+    const sunsetMin = solarSunsetMinutes(c.lat, c.lon, dateIso, inferredTz);
     if (sunsetMin === null) continue;
     const stMin = parseClockMinutes(segTimes(s).st || g.plannedStartTime || "06:00");
     const durSec = g.hasTimestamps ? (g.totalSec || g.movingSec || 0) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
@@ -5620,32 +5784,51 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
 
   // 5. Optional on-demand Google Places opening hours check (only when explicitly requested)
   if (opts.checkPlaces && env) {
-    const placeSegs = segs.filter((s) => s.placeId && !undecided && s.start && isDate(s.start.slice(0, 10))).slice(0, 6);
+    const allPlaceSegs = segs.filter((s) => s.placeId && !undecided && s.start && isDate(s.start.slice(0, 10)));
+    const placeSegs = allPlaceSegs.slice(0, 6);
+    if (allPlaceSegs.length > 6) {
+      issues.push({ code: "places_truncated", severity: "warn", name: "Places 營業檢查", message: `僅查核前 6 個已綁定 Places 地點（共 ${allPlaceSegs.length} 個）` });
+    }
+    let placeErrWarned = false;
     for (const s of placeSegs) {
       const det = await getGooglePlaceDetails(env, s.placeId, "zh-TW");
-      if (!det.ok || !det.place || !Array.isArray(det.place.periods)) continue;
-      const dow = new Date(s.start.slice(0, 10) + "T12:00:00Z").getUTCDay();
+      if (!det.ok) {
+        if (!placeErrWarned) {
+          placeErrWarned = true;
+          issues.push({ code: "places_unavailable", severity: "warn", sid: s.sid, name: s.name, message: `Google Places 營業時間查詢失敗（${det.error || "API 未設定或限流"}）` });
+        }
+        continue;
+      }
+      if (!det.place || !Array.isArray(det.place.periods)) continue;
+      const dateStr = s.start.slice(0, 10);
+      const dow = new Date(dateStr + "T12:00:00Z").getUTCDay();
+      const prevDow = (dow + 6) % 7;
       const periods = det.place.periods;
       const is247 = periods.length === 1 && periods[0].open && periods[0].open.day === 0 && periods[0].open.time === "0000" && !periods[0].close;
       if (is247) continue;
-      const dayPeriods = periods.filter((p) => p && p.open && p.open.day === dow);
-      if (!dayPeriods.length) {
-        issues.push({ code: "closed_day", severity: "error", day: s.start.slice(0, 10), sid: s.sid, name: s.name, message: `${s.start.slice(0, 10)} 該地點可能公休` });
+      const openToday = periods.filter((p) => p && p.open && p.open.day === dow);
+      const spilloverFromYesterday = periods.filter((p) => p && p.open && p.open.day === prevDow && p.close && p.close.day === dow);
+      if (!openToday.length && !spilloverFromYesterday.length) {
+        issues.push({ code: "closed_day", severity: "error", day: dateStr, sid: s.sid, name: s.name, message: `${dateStr} 該地點可能公休` });
         continue;
       }
       const stMin = segTimes(s).sm;
       if (stMin !== null) {
-        const matches = dayPeriods.some((p) => {
+        const matchesToday = openToday.some((p) => {
           const om = parseInt(p.open.time.slice(0, 2), 10) * 60 + parseInt(p.open.time.slice(2, 4), 10);
-          let cm = 24 * 60;
+          let cm = 1440;
           if (p.close) {
             const cRaw = parseInt(p.close.time.slice(0, 2), 10) * 60 + parseInt(p.close.time.slice(2, 4), 10);
             cm = (p.close.day !== dow) ? (cRaw + 1440) : cRaw;
           }
           return stMin >= om && stMin <= cm;
         });
-        if (!matches) {
-          issues.push({ code: "outside_hours", severity: "warn", day: s.start.slice(0, 10), sid: s.sid, name: s.name, message: `安排時間 (${fmtMinutesClock(stMin)}) 可能不在該店營業時間內` });
+        const matchesPrev = spilloverFromYesterday.some((p) => {
+          const cRaw = parseInt(p.close.time.slice(0, 2), 10) * 60 + parseInt(p.close.time.slice(2, 4), 10);
+          return stMin <= cRaw;
+        });
+        if (!matchesToday && !matchesPrev) {
+          issues.push({ code: "outside_hours", severity: "warn", day: dateStr, sid: s.sid, name: s.name, message: `安排時間 (${fmtMinutesClock(stMin)}) 可能不在該店營業時間內` });
         }
       }
     }
@@ -5653,27 +5836,39 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
   return issues;
 }
 
-function cloneTripAsTemplate(src, customLabel) {
+function cloneTripAsTemplate(src, customLabel, versionTag) {
   const newId = uid();
   const baseTrip = JSON.parse(JSON.stringify(src));
-  const oldStart = baseTrip.start;
-  const wasDated = !isUndecidedTrip(baseTrip) && isDate(oldStart);
   const days = tripDayCount(baseTrip);
   convertTripToUndecided(baseTrip, days);
   baseTrip.id = newId;
-  baseTrip.label = customLabel ? String(customLabel).trim() : ((src.label || src.to || "Trip") + " (範本)");
+  const lbl = customLabel ? String(customLabel).trim() : "";
+  baseTrip.label = lbl || ((src.label || src.to || "Trip") + " (範本)");
+  if (versionTag !== undefined && String(versionTag).trim()) baseTrip.versionTag = String(versionTag).trim().slice(0, 40);
   delete baseTrip.calEventId;
   delete baseTrip.shareToken;
   delete baseTrip.shareOpts;
   baseTrip.deadlines = [];
+  baseTrip.logs = [];
+  baseTrip.attachments = (Array.isArray(baseTrip.attachments) ? baseTrip.attachments : []).filter((a) => a && a.kind !== "ticket" && a.kind !== "pass");
   baseTrip.segments = (baseTrip.segments || []).map((s) => {
     s.sid = uid();
-    s.conf = "man:" + uid();
+    s.conf = "man:" + s.sid;
     s.source = "manual";
     delete s.liveStatus;
     delete s.actualAt;
     delete s.deadlines;
-    if (s.cost) delete s.cost.dueDate;
+    delete s.origStart;
+    delete s.origEnd;
+    if (Array.isArray(s.attachments)) {
+      s.attachments = s.attachments.filter((a) => a && a.kind !== "ticket" && a.kind !== "pass");
+      if (!s.attachments.length) delete s.attachments;
+    }
+    if (s.cost) {
+      delete s.cost.dueDate;
+      s.cost.paidAmount = 0;
+      if (s.cost.status !== "refunded") s.cost.status = "unpaid";
+    }
     return s;
   });
   if (Array.isArray(baseTrip.packing)) {
@@ -6379,7 +6574,10 @@ function tripToMarkdown(t) {
       if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push(`- **Confirmation**: \`${s.conf}\``);
       if (s.cost) {
         const sc = sanitizeCostPayload(s.cost);
-        if (sc) lines.push(`- **Cost**: ${sc.currency} ${sc.amount} (Paid ${sc.paidAmount}, Status: ${sc.status}${sc.dueDate ? `, Due ${sc.dueDate}` : ""})`);
+        if (sc) {
+          const dispPaid = sc.status === "paid" ? Math.max(sc.amount, sc.paidAmount) : sc.paidAmount;
+          lines.push(`- **Cost**: ${sc.currency} ${sc.amount} (Paid ${dispPaid}, Status: ${sc.status}${sc.dueDate ? `, Due ${sc.dueDate}` : ""})`);
+        }
       }
       if (Array.isArray(s.deadlines) && s.deadlines.length) {
         for (const dl of sanitizeDeadlinesList(s.deadlines)) {
@@ -7510,7 +7708,7 @@ function shareTripHtml(t, shareOpts = {}) {
         + (s.fallback.note ? '<div class="fb-note">' + hesc(s.fallback.note) + '</div>' : '')
         + '</div>';
     }
-    const shareAtts = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && (hideSens ? a.kind !== "ticket" : (a.kind !== "ticket" || a.shareable === true)) && t.shareToken);
+    const shareAtts = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && (hideSens ? (a.kind !== "ticket" && a.kind !== "pass") : ((a.kind !== "ticket" && a.kind !== "pass") || a.shareable === true || a.kind === "pass")) && t.shareToken);
     const renderAttGroup = (arr) => {
       if (!arr.length) return "";
       const pills = [], players = [];
@@ -7678,7 +7876,7 @@ function shareTripHtml(t, shareOpts = {}) {
   const matchedSids = new Set(segs.map((s) => s.sid));
   const tripLogs = (Array.isArray(t.logs) ? t.logs : []).filter((lg) => lg && lg.shareable !== false && (!lg.sid || !matchedSids.has(lg.sid)));
   const renderAttMediaInline = (arr) => {
-    const clean = (Array.isArray(arr) ? arr : []).filter((a) => a && (hideSens ? a.kind !== "ticket" : (a.kind !== "ticket" || a.shareable === true)) && t.shareToken);
+    const clean = (Array.isArray(arr) ? arr : []).filter((a) => a && (hideSens ? (a.kind !== "ticket" && a.kind !== "pass") : ((a.kind !== "ticket" && a.kind !== "pass") || a.shareable === true || a.kind === "pass")) && t.shareToken);
     if (!clean.length) return "";
     return clean.map((a) => {
       const href = '/t/' + encodeURIComponent(t.shareToken) + '/files/' + encodeURIComponent(a.id);
@@ -7707,7 +7905,7 @@ function shareTripHtml(t, shareOpts = {}) {
         + (l.summary ? '<div class="lnk-sum">' + hesc(l.summary) + '</div>' : '')
         + '</a>').join("") + '</div>')
     : "";
-  const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && (hideSens ? a.kind !== "ticket" : (a.kind !== "ticket" || a.shareable === true)) && t.shareToken);
+  const tripAtts = (Array.isArray(t.attachments) ? t.attachments : []).filter((a) => a && (hideSens ? (a.kind !== "ticket" && a.kind !== "pass") : ((a.kind !== "ticket" && a.kind !== "pass") || a.shareable === true || a.kind === "pass")) && t.shareToken);
   const tripAttsHtml = tripAtts.length
     ? ('<div class="sec-box"><h3>📂 旅程附件與票券</h3><div class="att-row">' + renderAttMediaInline(tripAtts) + '</div></div>')
     : "";
@@ -7757,13 +7955,13 @@ function shareTripHtml(t, shareOpts = {}) {
     + ".fx-conv{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}"
     + ".fx-inp{width:96px;padding:5px 9px;border-radius:8px;border:1px solid rgba(244,239,228,.25);background:rgba(0,0,0,.25);color:#fff;font-family:var(--mono);font-size:14px;text-align:right}"
     + ".wx-warn{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;background:rgba(232,154,43,.22);color:#FCD34D;border:1px solid rgba(252,211,77,.35);padding:3px 10px;border-radius:10px;font-size:14px;font-weight:600;margin-top:4px}"
-    + ".wx-rain-btn{border:1px solid rgba(56,189,248,.6);background:#0284C7;color:#fff;font-family:var(--body);font-size:13.5px;font-weight:700;padding:2px 10px;border-radius:999px;cursor:pointer}"
+    + ".wx-rain-btn{border:1px solid rgba(56,189,248,.6);background:#0284C7;color:#fff;font-family:var(--body);font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px;cursor:pointer}"
     + ".route-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:16px 0 0}"
     + ".route-pill{border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;transition:all .15s ease}"
     + ".route-pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}"
     + ".route-pill.sunny.active{background:#D97706;color:#fff;border-color:#D97706}"
     + ".route-pill.rain.active{background:#0284C7;color:#fff;border-color:#0284C7}"
-    + ".r-badge{font-size:13.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(22,19,12,.07);color:var(--ink)}"
+    + ".r-badge{font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(22,19,12,.07);color:var(--ink)}"
     + ".r-badge.sunny{background:rgba(217,119,6,.14);color:#92400E}"
     + ".r-badge.rain{background:rgba(2,132,199,.14);color:#0369A1}"
     + ".r-badge.tbd{background:rgba(124,58,237,.12);color:#6D28D9}"
@@ -7875,7 +8073,7 @@ function shareTripHtml(t, shareOpts = {}) {
     + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + (t.to || "目的地")) + '</span>'
     + (shareCostSum.hasCosts ? ('<span class="route-chip">💳 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + c.total + (c.remaining > 0 ? ' (待付 ' + c.remaining + ')' : ' (已付清)')).join(' · ')) + '</span>') : '')
     + (hideSens ? '<span class="route-chip">🔒 隱私分享</span>' : '')
-    + '</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" id="offlineSaveBtn" style="border:1px solid rgba(244,239,228,.28);background:rgba(244,239,228,.12);color:#F4EFE4;font-family:var(--body);font-size:13.5px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer">📥 離線儲存</button><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div></div>'
+    + '</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" id="offlineSaveBtn" style="border:1px solid rgba(244,239,228,.28);background:rgba(244,239,228,.12);color:#F4EFE4;font-family:var(--body);font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer">📥 離線打包</button><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div></div>'
     + '<h1>' + hesc(t.label || t.to || "Trip") + '</h1>'
     + '<p class="hero-sub">' + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + '</p>'
     + '<div class="telemetry">'
@@ -8124,14 +8322,16 @@ function shareTripHtml(t, shareOpts = {}) {
     + 'var offBtn=document.getElementById("offlineSaveBtn");'
     + 'if(offBtn){offBtn.onclick=async function(){'
     + '  if(!("caches"in window)){offBtn.textContent="此瀏覽器不支援離線";return;}'
-    + '  offBtn.disabled=true;offBtn.textContent="儲存中…";'
+    + '  offBtn.disabled=true;offBtn.textContent="打包中…";'
     + '  try{'
     + '    var c=await caches.open("travel-offline-v1");'
-    + '    await c.add(location.pathname+location.search);'
+    + '    var pRes=await fetch(location.pathname,{cache:"no-store"});'
+    + '    if(!pRes.ok)throw new Error("http "+pRes.status);'
+    + '    await c.put(new Request(location.origin+location.pathname),pRes);'
     + '    var urls=[];document.querySelectorAll("a[href*=\\"/files/\\"],video[src*=\\"/files/\\"],audio[src*=\\"/files/\\"]").forEach(function(el){var u=el.getAttribute("href")||el.getAttribute("src");if(u&&urls.indexOf(u)<0)urls.push(u);});'
-    + '    var saved=0;for(var i=0;i<urls.length;i++){try{await c.add(urls[i]);saved++;}catch(e){}}'
-    + '    offBtn.textContent="✓ 已離線儲存"+(saved?" ("+saved+" 檔)":"");'
-    + '  }catch(e){offBtn.textContent="離線儲存失敗";}'
+    + '    var saved=0;for(var i=0;i<urls.length;i++){try{var fr=await fetch(urls[i]);if(fr.ok){await c.put(new Request(location.origin+urls[i]),fr);saved++;}}catch(e){}}'
+    + '    offBtn.textContent="✓ 已離線打包"+(saved?" ("+saved+" 檔)":"");'
+    + '  }catch(e){offBtn.textContent="離線打包失敗";}'
     + '  offBtn.disabled=false;'
     + '};}'
     + '})();'
@@ -9096,7 +9296,7 @@ function json(obj, status) { return new Response(JSON.stringify(obj), { status: 
 function cors(res) {
   const h = new Headers(res.headers);
   h.set("Access-Control-Allow-Origin", "*");
-  h.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+  h.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   h.set("Access-Control-Allow-Headers", "Content-Type, X-Auth, Authorization");
   h.set("Access-Control-Expose-Headers", "X-888travel-Version, ETag");
   if (!h.has("X-888travel-Version")) h.set("X-888travel-Version", API_VERSION);
@@ -9299,8 +9499,8 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
     { "id": "pk_1", "name": "Headlamp", "category": "hike", "checked": true }
   ],
   "shareOpts": {                      // object (read-only /t/:token privacy & expiration settings)
-    "hideSensitive": false,           // boolean (masks cost, conf, and ticket files on /t/:token)
-    "expiresAt": 1769990400000        // number | null (epoch ms expiry; returns HTTP 410 after expiry)
+    "hideSensitive": false,           // boolean (masks cost, conf, and ticket/pass files on /t/:token)
+    "expiresAt": "2026-10-25T00:00:00.000Z" // string | null (ISO-8601 expiry; returns HTTP 410 after expiry)
   },
   "segments": [],                     // Segment[] (itinerary plans)
   "updatedAt": 1729000000000          // number (epoch timestamp ms)
@@ -9859,16 +10059,16 @@ Manage personal traveler credentials (\`documents: [{ id, type: "passport"|"driv
 
 #### \`POST /api/v1/trips/:id/validate\`
 Validates a trip's itinerary for operational conflicts:
-- Time overlaps on timed segments (multi-day \`hotel\` stays excluded from daytime overlap checks)
-- Hotel check-in / stay window conflicts
+- Time overlaps on timed segments (multi-day \`hotel\` stays excluded from daytime overlap checks; untagged main stops do not false-overlap alternate routes like \`rain\`, while fixed \`flight\`/\`rail\` schedules check across routes)
+- Hotel check-in / stay window conflicts (1-night defaults + undecided draft days)
 - Hiking GPX sunset / darkness risk using solar sunset calculation
-- Tight transfer intervals (<15 min) or large distance jumps
+- Tight transfer intervals (<15 min) between consecutive venues
 - Document expiry issues (passport <6-month rule for international trips; driver license coverage for \`car\`)
 - **Optional Body**: \`{ checkPlaces: true, route?: "" }\` to additionally verify Google Places opening hours (\`periods\`).
-- **Response**: \`200 OK\` returning \`{ ok: true, summary: { errorCount, warningCount }, issues: [{ severity, code, sid, dayKey, message }] }\`.
+- **Response**: \`200 OK\` returning \`{ ok: true, valid, errorCount, warnCount, issues: [{ code, severity, day?, route?, sid?, name, message }], costSummary }\`.
 
 #### \`POST /api/v1/trips/:id/clone-template\`
-Creates a clean undecided template draft from an existing trip: converts dated items to relative \`day\`/\`endDay\`, clears booking confirmation codes (\`conf\`), deadlines, live tracking (\`liveStatus\`/\`actualAt\`), cost \`dueDate\`, and share/calendar links while keeping route alternatives (\`route\`), places, menus, GPX data, estimated costs, and resetting \`packing[]\` items to \`checked: false\`.
+Creates a clean undecided template draft from an existing trip: converts dated items to relative \`day\`/\`endDay\`, strips \`ticket\`/\`pass\` attachments & field logs, clears booking confirmation codes (\`conf\`), deadlines, live tracking (\`liveStatus\`/\`actualAt\`), cost \`dueDate\`/\`paidAmount\`, and share/calendar links while keeping route alternatives (\`route\`), places, menus, GPX data, estimated budget amounts, and resetting \`packing[]\` items to \`checked: false\`.
 - **Optional Body**: \`{ label?, versionTag? }\`.
 
 ---
@@ -9880,8 +10080,8 @@ Read or replace \`trip.packing[]\` (\`{ packing: [{ id?, name, category?, checke
 
 #### \`POST /api/v1/trips/:id/share\`
 Creates, updates, or revokes a read-only companion timeline link (\`/t/:token\`).
-- **Body**: \`{ hideSensitive?: boolean, expiresDays?: number|null, expiresAt?: number|null, revoke?: boolean }\`.
-- When \`hideSensitive: true\`, costs, booking codes (\`conf\`), and ticket/pass files are stripped from \`/t/:token\` and \`/t/:token/files/:fid\`. Expired links return HTTP \`410\`.
+- **Body**: \`{ hideSensitive?: boolean, expiresDays?: number|null, expiresAt?: string|null, revoke?: boolean }\` (omitted options preserve existing settings on update; \`expiresDays: 0\` or \`expiresAt: null\` clears expiry).
+- When \`hideSensitive: true\`, costs, booking codes (\`conf\`), and both \`ticket\` and \`pass\` files (including on logs) are stripped from \`/t/:token\` and \`/t/:token/files/:fid\`. Expired links return HTTP \`410\`.
 `;
 
 const SKILL_MD = `---

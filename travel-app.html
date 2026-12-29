@@ -477,15 +477,15 @@
   .auth-otp-row input{flex:1}
   .auth-otp-row .btn{width:auto;flex-shrink:0;padding:12px 16px;font-size:13px;margin:0}
   .otp-code-input{letter-spacing:6px;font-weight:700;font-size:22px;font-family:var(--mono)}
-  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--cream);font-size:13px;font-weight:500;padding:12px 20px;border-radius:999px;opacity:0;transition:.22s;z-index:80;pointer-events:none}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--cream);font-size:14px;font-weight:500;padding:12px 20px;border-radius:999px;opacity:0;transition:.22s;z-index:80;pointer-events:none}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   /* Auth Mode Navigation (Login vs Register) */
   .auth-mode-nav{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;margin:14px 0 16px;gap:4px}
-  .auth-mode-btn{flex:1;font-family:var(--body);font-size:13.5px;font-weight:600;padding:8px 12px;border:none;background:transparent;color:var(--muted);border-radius:9px;cursor:pointer;transition:all .18s ease;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .auth-mode-btn{flex:1;font-family:var(--body);font-size:14px;font-weight:600;padding:8px 8px;border:none;background:transparent;color:var(--muted);border-radius:9px;cursor:pointer;transition:all .18s ease;display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 6px}
   .auth-mode-btn:hover{color:var(--ink)}
   .auth-mode-btn.active{background:var(--card);color:var(--coral);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.08)}
-  .auth-badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(22,19,12,.08);color:var(--muted)}
-  .auth-field-lbl{display:block;text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);margin:10px 0 5px}
+  .auth-badge{font-size:12px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(22,19,12,.08);color:var(--muted)}
+  .auth-field-lbl{display:block;text-align:left;font-size:14px;font-weight:600;color:var(--muted);margin:10px 0 5px}
   .pk-divider{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-size:12px;color:var(--faint)}
   .pk-divider:before,.pk-divider:after{content:"";flex:1;height:1px;background:var(--line)}
   .pk-box{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
@@ -1216,16 +1216,17 @@
   .dl-radar-ttl{font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
   .dl-list{display:flex;flex-wrap:wrap;gap:8px}
   .dl-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:14px;color:var(--ink);max-width:100%}
+  .dl-chip>span{min-width:0;overflow-wrap:anywhere}
   .dl-chip.overdue{background:#FEF2F2;border-color:rgba(220,38,38,.35);color:#991B1B}
   .dl-chip.soon{background:#FFFBEB;border-color:rgba(217,119,6,.35);color:#92400E}
-  .dl-chk{width:20px;height:20px;border-radius:6px;border:1.5px solid currentColor;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;font-weight:700;flex:none}
+  .dl-chk{min-width:26px;height:26px;border-radius:7px;border:1.5px solid currentColor;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:700;flex:none}
   .dl-chk:hover{background:rgba(22,19,12,.08)}
   .dl-jump{cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:rgba(22,19,12,.25);text-underline-offset:2px}
-  .cost-pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:13.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(27,138,87,.1);color:#14532D;border:1px solid rgba(27,138,87,.22)}
+  .cost-pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:14px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(27,138,87,.1);color:#14532D;border:1px solid rgba(27,138,87,.22)}
   .cost-pill.due{background:rgba(217,119,6,.12);color:#92400E;border-color:rgba(217,119,6,.3)}
   .live-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:14px;background:rgba(255,90,53,.08);border:1px solid rgba(255,90,53,.28)}
   .live-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .live-btn{border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+  .live-btn{border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:14px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
   .live-btn.active-done{background:#E7F5EE;border-color:#1B8A57;color:#14532D}
   .live-btn.active-skip{background:#F3F4F6;border-color:#9CA3AF;color:#4B5563}
   .focus-tl-card.is-live-done{opacity:.72}
@@ -1235,6 +1236,7 @@
   .val-row:first-of-type{border-top:0}
   .pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:10px}
   .pack-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:14px}
+  .pack-item span{min-width:0;overflow-wrap:anywhere}
   .pack-item.checked span{text-decoration:line-through;color:var(--muted)}
 </style>
 </head>
@@ -2931,10 +2933,12 @@
   function isIntlTripClient(t){
     if(!t) return false;
     if(t.timezone && t.timezone !== "Asia/Taipei") return true;
-    var twRe = /(台灣|臺灣|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|日月潭|阿里山|清境|溪頭|太魯閣|墾丁|九份|合歡山|玉山|雪山|北大武|眠月線|taiwan|taipei|kaohsiung|taichung|tainan|hualien|taitung|nantou|chiayi|pingtung|yilan)/i;
+    var twRe = /(台灣|臺灣|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|日月潭|阿里山|清境|溪頭|太魯閣|墾丁|九份|蘭嶼|綠島|小琉球|合歡山|玉山|雪山|北大武|眠月線|taiwan|taipei|kaohsiung|taichung|tainan|hualien|taitung|nantou|chiayi|pingtung|yilan)/i;
+    var intlRe = /(tokyo|osaka|kyoto|fukuoka|sapporo|hokkaido|okinawa|seoul|busan|bangkok|chiang mai|singapore|hong kong|macau|london|paris|new york|los angeles|san francisco|sydney|melbourne|zurich|munich|vienna|rome|milan|barcelona|madrid|lisbon|porto|東京|大阪|京都|福岡|札幌|北海道|沖繩|那霸|首爾|釜山|曼谷|清邁|新加坡|香港|澳門|倫敦|巴黎|紐約|洛杉磯|舊金山|雪梨|墨爾本|瑞士|蘇黎世|慕尼黑|維也納|羅馬|米蘭|巴塞隆納|里斯本|波多)/i;
     var twIata = { TPE:1,TSA:1,RMQ:1,KHH:1,TTT:1,HUN:1,KNH:1,MZG:1,LZN:1,MFK:1,GNI:1,KYD:1,CYI:1,TNN:1,PIF:1 };
     var to = String(t.to || "").trim(), from = String(t.from || "").trim();
     if(to && (twIata[to.toUpperCase()] || twRe.test(to))) return false;
+    if(intlRe.test(to)) return true;
     if(from && (twIata[from.toUpperCase()] || twRe.test(from)) && to) return true;
     if(/^[A-Z]{3}$/i.test(to) && !twIata[to.toUpperCase()]) return true;
     return false;
@@ -2979,7 +2983,7 @@
     });
     (documents || []).forEach(function(doc){
       if(!doc || !isDateISO(doc.expiresAt)) return;
-      if(dayDiff(td, doc.expiresAt) <= 90) pushIt({ did: "doc_exp_" + doc.id, source: "document", tripId: "", tripLabel: isZH() ? "證件效期" : "Documents", sid: "", segName: doc.label, type: "doc", at: doc.expiresAt, note: doc.label + (isZH() ? " 即將到期" : " expiring soon"), done: false, readonly: true });
+      if(dayDiff(td, doc.expiresAt) <= 90) pushIt({ did: "doc_exp_" + doc.id, source: "document", tripId: "", tripLabel: isZH() ? "證件效期" : "Documents", sid: "", segName: doc.label, type: "doc", at: doc.expiresAt, note: doc.label + (isZH() ? " 即將到期" : " expiring soon"), done: false, readonly: true, alwaysShow: true });
     });
     items.sort(function(a, b){
       if(a.overdue !== b.overdue) return a.overdue ? -1 : 1;
@@ -2988,21 +2992,22 @@
     return items;
   }
   async function toggleDeadlineDone(did){
-    var targetTrip = null;
+    var targetTrip = null, newDone = true;
     trips.forEach(function(t){
-      (t.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; targetTrip = t; } });
-      (t.segments || []).forEach(function(s){ (s.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; targetTrip = t; } }); });
+      (t.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; newDone = d.done; targetTrip = t; } });
+      (t.segments || []).forEach(function(s){ (s.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; newDone = d.done; targetTrip = t; } }); });
     });
-    if(targetTrip){
-      await persistTrip(targetTrip, "update");
-      render();
-      toast(isZH() ? "✓ 已更新期限狀態" : "✓ Deadline updated");
-    } else if(settings.workerUrl){
+    if(targetTrip) await save("trips", trips);
+    if(settings.workerUrl){
       try{
-        await fetch(settings.workerUrl + "/deadlines/toggle", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()), body: JSON.stringify({ did: did }) });
-        await loadDeadlinesAndDocs();
-      }catch(e){}
+        var r = await fetch(settings.workerUrl + "/deadlines/toggle", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()), body: JSON.stringify({ did: did, done: newDone }) });
+        if(!r.ok && targetTrip) await persistTrip(targetTrip, "update");
+      }catch(e){
+        if(targetTrip) await persistTrip(targetTrip, "update");
+      }
     }
+    render();
+    toast(isZH() ? "✓ 已更新期限狀態" : "✓ Deadline updated");
   }
   function renderDeadlineRadar(){
     var el = document.getElementById("deadlineRadar");
@@ -3011,13 +3016,16 @@
     var items = collectDeadlinesClient(45);
     if(!items.length){ el.classList.remove("show"); el.innerHTML = ""; return; }
     var overCnt = items.filter(function(x){ return x.overdue; }).length;
+    var capTxt = items.length > 8
+      ? (isZH() ? ("顯示前 8 項 / 共 " + items.length + " 項待辦") : ("Showing 8 of " + items.length))
+      : (items.length + (isZH() ? " 項待辦（未來 45 天）" : " upcoming (45d)"));
     el.classList.add("show");
     el.innerHTML =
       '<div class="dl-radar-head">' +
         '<div class="dl-radar-ttl">⏰ ' + (isZH() ? "期限雷達" : "Deadline Radar") +
           (overCnt ? (' <span class="c-badge" style="background:rgba(220,38,38,.12);color:#991B1B">' + overCnt + (isZH() ? " 項已逾期" : " overdue") + '</span>') : '') +
         '</div>' +
-        '<span style="font-size:13.5px;color:var(--muted)">' + items.length + (isZH() ? " 項待辦（未來 45 天）" : " upcoming (45d)") + '</span>' +
+        '<span style="font-size:14px;color:var(--muted)">' + capTxt + '</span>' +
       '</div>' +
       '<div class="dl-list">' + items.slice(0, 8).map(function(d){
         var cls = d.overdue ? "overdue" : (d.daysLeft <= 7 ? "soon" : "");
@@ -3032,11 +3040,18 @@
     el.querySelectorAll("[data-dljump]").forEach(function(s){ s.onclick = function(){ enterFocusTrip(s.getAttribute("data-dljump")); }; });
   }
   async function loadDeadlinesAndDocs(){
-    if(!settings.workerUrl) return;
+    if(!settings.workerUrl){
+      documents = await load("documents", []);
+      renderDeadlineRadar();
+      return;
+    }
     try{
       var r = await fetch(settings.workerUrl + "/documents", { headers: authHeaders() });
       if(r.ok){ var d = await r.json(); if(Array.isArray(d.documents)){ documents = d.documents; save("documents", documents); } }
-    }catch(e){}
+      else if(!documents.length){ documents = await load("documents", []); }
+    }catch(e){
+      if(!documents.length) documents = await load("documents", []);
+    }
     renderDeadlineRadar();
   }
   function shiftClockText(hhmm, deltaMin){
@@ -3050,6 +3065,7 @@
     if(!t) return;
     await save("trips", trips);
     await save("documents", documents);
+    try{ if(settings.workerUrl) localStorage.setItem("travel:last_worker_origin", settings.workerUrl); }catch(e){}
     var savedFiles = 0;
     if("caches" in window){
       try{
@@ -3060,52 +3076,139 @@
         (t.attachments || []).forEach(function(a){ if(a && a.id && fids.indexOf(a.id) < 0) fids.push(a.id); });
         (t.segments || []).forEach(function(s){ (s.attachments || []).forEach(function(a){ if(a && a.id && fids.indexOf(a.id) < 0) fids.push(a.id); }); });
         (t.logs || []).forEach(function(lg){ (lg.media || []).forEach(function(m){ if(m && m.id && fids.indexOf(m.id) < 0) fids.push(m.id); }); });
+        var base = settings.workerUrl || location.origin;
         for(var i = 0; i < fids.length; i++){
-          var u = (settings.workerUrl || "") + "/files/" + encodeURIComponent(fids[i]);
+          var relPath = "/files/" + encodeURIComponent(fids[i]);
+          var u = base + relPath;
           try{
             var resp = await fetch(u, { headers: authHeaders() });
-            if(resp.ok){ await c.put(new Request(location.origin + "/files/" + encodeURIComponent(fids[i])), resp); savedFiles++; }
+            if(resp.ok){
+              await c.put(new Request(u), resp.clone());
+              if(u !== location.origin + relPath) await c.put(new Request(location.origin + relPath), resp);
+              savedFiles++;
+            }
           }catch(e){}
         }
       }catch(e){}
     }
     toast(isZH() ? ("📥 已離線打包本趟行程" + (savedFiles ? ("（含 " + savedFiles + " 個票券/GPX 檔案）") : "，無訊號山區也可檢視")) : ("📥 Trip bundled offline (" + savedFiles + " files)"));
   }
-  function validateTripLocal(t){
-    var issues = [], undecided = isUndecided(t), segs = (t.segments || []).filter(function(s){ return s && !s.unscheduled; }).slice().sort(segCmp);
+  function validateTripLocal(t, partialNotice){
+    var issues = [], undecided = isUndecided(t);
+    var dr = (t.dayRoutes && typeof t.dayRoutes === "object") ? t.dayRoutes : {};
+    var globalR = normRouteKey(t.activeRoute);
+    function isFixedTr(s){ return Boolean(s && (s.type === "flight" || s.type === "rail")); }
+    function dKey(s){ return undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : ""); }
+    function cleanRouteK(v){ var r = normRouteKey(v); return (!r || r === "all" || r === "__all_raw__" || r === "__perday__") ? "" : r; }
+    function effRouteDay(dk){
+      if(dk && dr[dk]) return cleanRouteK(dr[dk]);
+      if(!undecided && dk && isDateISO(t.start)){
+        var dn = dayDiff(t.start, dk) + 1;
+        if(dn >= 1 && dr["D" + dn]) return cleanRouteK(dr["D" + dn]);
+      }
+      return cleanRouteK(globalR);
+    }
+    var segs = (t.segments || []).filter(function(s){
+      if(!s || s.unscheduled) return false;
+      var dk = dKey(s), er = effRouteDay(dk);
+      if(er){ var sr = normRouteKey(s.route); return !sr || sr === er; }
+      return true;
+    }).slice().sort(segCmp);
     function parseMin(str){ var m = /^(\d{1,2}):(\d{2})/.exec(String(str || "").trim()); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; }
-    function rCompat(a, b){
+    function rCompat(a, b, dk){
+      var er = effRouteDay(dk);
       var ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route);
+      if(er) return (!ra || ra === er) && (!rb || rb === er);
       if(ra && rb) return ra === rb;
       if(!ra && !rb) return true;
       var untagged = ra ? b : a;
-      return Boolean(untagged && (untagged.type === "flight" || untagged.type === "rail"));
+      return isFixedTr(untagged);
     }
+    function sTimes(s){
+      var st = undecided ? normTime(s.startTime) : getSegTime(s.start);
+      var sameD = Boolean(s.end && s.start && s.end.slice(0, 10) === s.start.slice(0, 10));
+      var et = undecided ? normTime(s.endTime) : (sameD ? getSegTime(s.end) : "");
+      var sm = parseMin(st), em = parseMin(et), nextDayEm = null;
+      if(!undecided && s.end && s.start && s.end.length > 10 && s.end.slice(0, 10) > s.start.slice(0, 10) && sm !== null){
+        em = 1440;
+        if(s.end.slice(0, 10) === addDaysISO(s.start.slice(0, 10), 1)){
+          var endM = parseMin(s.end.slice(11, 16));
+          if(endM !== null && endM > 0) nextDayEm = endM;
+        }
+      } else if(sm !== null && em !== null && em < sm){
+        nextDayEm = em; em = 1440;
+      } else if(sm !== null && em === null){
+        var durM = s.gpx ? Math.round(((s.gpx.hasTimestamps ? (s.gpx.totalSec || s.gpx.movingSec) : (s.gpx.estSec * (s.gpx.paceFactor || 1))) || 0) / 60) : (s.type === "flight" ? 120 : 60);
+        if(durM > 0){ if(sm + durM > 1440){ nextDayEm = (sm + durM) - 1440; em = 1440; } else em = sm + durM; }
+      }
+      return { sm: sm, em: em, st: st, nextDayEm: nextDayEm };
+    }
+    if(partialNotice){
+      issues.push({ code: "offline_partial", severity: "warn", name: isZH() ? "離線本地體檢" : "Offline Local Check", message: isZH() ? "目前離線或查詢失敗，僅完成時段與證件檢查（未查店家營業時間）" : "Offline/unavailable: skipped Google Places opening hours check" });
+    }
+    // 1. Hotel window & overlap
+    var hotels = segs.filter(function(s){ return s.type === "hotel" && (undecided ? s.day : s.start); });
+    for(var hi = 0; hi < hotels.length; hi++){
+      var h1 = hotels[hi];
+      if(undecided && h1.endDay && h1.day && h1.endDay < h1.day) issues.push({ code: "hotel_window", severity: "error", name: h1.name, message: isZH() ? "住宿退房天數早於入住天數" : "Check-out day before check-in" });
+      else if(!undecided && h1.end && h1.start && h1.end.slice(0, 10) < h1.start.slice(0, 10)) issues.push({ code: "hotel_window", severity: "error", name: h1.name, message: isZH() ? "住宿退房日期早於入住日期" : "Check-out date before check-in" });
+      for(var hj = hi + 1; hj < hotels.length; hj++){
+        var h2 = hotels[hj];
+        if(!rCompat(h1, h2, dKey(h1))) continue;
+        if(undecided){
+          var d1s = Number(h1.day), d1e = Number(h1.endDay) > d1s ? Number(h1.endDay) : d1s + 1;
+          var d2s = Number(h2.day), d2e = Number(h2.endDay) > d2s ? Number(h2.endDay) : d2s + 1;
+          if(d1s < d2e && d2s < d1e) issues.push({ code: "hotel_overlap", severity: "warn", name: h1.name + " / " + h2.name, message: isZH() ? ("第 " + d2s + " 天重複住宿") : ("Double-booked night D" + d2s) });
+        } else {
+          var s1 = h1.start.slice(0, 10), e1r = (h1.end || "").slice(0, 10), e1 = (e1r && e1r > s1) ? e1r : addDaysISO(s1, 1);
+          var s2 = h2.start.slice(0, 10), e2r = (h2.end || "").slice(0, 10), e2 = (e2r && e2r > s2) ? e2r : addDaysISO(s2, 1);
+          if(s1 < e2 && s2 < e1) issues.push({ code: "hotel_overlap", severity: "warn", name: h1.name + " / " + h2.name, message: isZH() ? ("同晚重複住宿 (" + s2 + ")") : ("Double-booked night (" + s2 + ")") });
+        }
+      }
+    }
+    // 2. Daytime overlaps
     var byDay = {};
+    function pushEntry(dk, s, sm, em){
+      if(!dk || sm === null || em === null || em <= sm) return;
+      if(!byDay[dk]) byDay[dk] = [];
+      byDay[dk].push({ s: s, sm: sm, em: em });
+    }
     segs.forEach(function(s){
       if(s.type === "hotel") return;
-      var dk = undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : "");
-      if(!dk) return;
-      if(!byDay[dk]) byDay[dk] = [];
-      byDay[dk].push(s);
+      var dk = dKey(s); if(!dk) return;
+      var tm = sTimes(s);
+      pushEntry(dk, s, tm.sm, tm.em);
+      if(tm.nextDayEm){
+        var nDk = undecided ? ("D" + ((parseInt(dk.slice(1), 10) || 0) + 1)) : addDaysISO(dk, 1);
+        pushEntry(nDk, s, 0, tm.nextDayEm);
+      }
     });
     Object.keys(byDay).forEach(function(dk){
-      var list = byDay[dk];
+      var list = byDay[dk].sort(function(x, y){ return x.sm - y.sm || x.em - y.em; });
       for(var i = 0; i < list.length; i++){
-        var a = list[i], smA = parseMin(undecided ? a.startTime : getSegTime(a.start));
-        var emA = parseMin(undecided ? a.endTime : getSegTime(a.end));
-        if(smA !== null && emA === null && a.gpx) emA = smA + Math.round(((a.gpx.hasTimestamps ? (a.gpx.totalSec || a.gpx.movingSec) : (a.gpx.estSec * (a.gpx.paceFactor || 1))) || 0) / 60);
-        if(smA === null || emA === null) continue;
         for(var j = i + 1; j < list.length; j++){
-          var b = list[j], smB = parseMin(undecided ? b.startTime : getSegTime(b.start));
-          var emB = parseMin(undecided ? b.endTime : getSegTime(b.end));
-          if(smB !== null && emB === null && b.gpx) emB = smB + Math.round(((b.gpx.hasTimestamps ? (b.gpx.totalSec || b.gpx.movingSec) : (b.gpx.estSec * (b.gpx.paceFactor || 1))) || 0) / 60);
-          if(smB !== null && emB !== null && rCompat(a, b) && smA < emB && smB < emA){
-            issues.push({ code: "time_overlap", severity: "error", name: a.name + " ↔ " + b.name, message: dk + (isZH() ? " 時段重疊" : " time overlap") });
+          var a = list[i], b = list[j];
+          if(a.s.sid && b.s.sid && a.s.sid === b.s.sid) continue;
+          if(rCompat(a.s, b.s, dk) && a.sm < b.em && b.sm < a.em){
+            issues.push({ code: "time_overlap", severity: "error", name: a.s.name + " ↔ " + b.s.name, message: dk + (isZH() ? " 時段重疊" : " time overlap") });
           }
         }
       }
     });
+    // 3. Document checks
+    var endOrS = t.end || t.start || "";
+    if(!undecided && isDateISO(endOrS)){
+      var intl = isIntlTripClient(t), hasCar = segs.some(function(s){ return s.type === "car"; });
+      (documents || []).forEach(function(doc){
+        if(!doc || !isDateISO(doc.expiresAt)) return;
+        if(intl && doc.type === "passport" && doc.expiresAt < addMonthsLocalISO(endOrS, 6)){
+          issues.push({ code: "doc_expiry", severity: "error", name: doc.label, message: (isZH() ? "護照效期不足 6 個月 (" : "Passport <6m (") + doc.expiresAt + ")" });
+        }
+        if(hasCar && (doc.type === "driver_license" || doc.type === "idp") && doc.expiresAt < endOrS){
+          issues.push({ code: "doc_expiry", severity: "error", name: doc.label, message: (isZH() ? "駕照未涵蓋租車日期 (" : "License expired before end (") + doc.expiresAt + ")" });
+        }
+      });
+    }
     return issues;
   }
   async function runTripValidate(tripId, checkPlaces){
@@ -3115,13 +3218,13 @@
       try{
         var r = await fetch(settings.workerUrl + "/trips/validate", {
           method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
-          body: JSON.stringify({ id: tripId, checkPlaces: Boolean(checkPlaces) })
+          body: JSON.stringify({ id: tripId, checkPlaces: Boolean(checkPlaces), route: (focusRouteFilter !== "all" && focusRouteFilter !== "__all_raw__" && focusRouteFilter !== "__perday__") ? focusRouteFilter : "" })
         });
         var d = await r.json();
         if(r.ok && d.ok){ focusValidateMap[tripId] = d.issues || []; render(); return; }
       }catch(e){}
     }
-    focusValidateMap[tripId] = validateTripLocal(t);
+    focusValidateMap[tripId] = validateTripLocal(t, Boolean(checkPlaces));
     render();
   }
   async function saveTripAsTemplate(tripId){
@@ -3147,8 +3250,18 @@
     var copy = JSON.parse(JSON.stringify(src));
     convertTripToUndecided(copy, tripDays(src));
     copy.id = uid(); copy.label = tplName.trim() || ((src.label || src.to) + " (範本)");
-    delete copy.calEventId; delete copy.shareToken; delete copy.shareOpts; copy.deadlines = [];
-    copy.segments = (copy.segments || []).map(function(s){ s.sid = uid(); s.conf = "man:" + uid(); s.source = "manual"; delete s.liveStatus; delete s.actualAt; delete s.deadlines; if(s.cost) delete s.cost.dueDate; return s; });
+    delete copy.calEventId; delete copy.shareToken; delete copy.shareOpts; copy.deadlines = []; copy.logs = [];
+    copy.attachments = (Array.isArray(copy.attachments) ? copy.attachments : []).filter(function(a){ return a && a.kind !== "ticket" && a.kind !== "pass"; });
+    copy.segments = (copy.segments || []).map(function(s){
+      s.sid = uid(); s.conf = "man:" + s.sid; s.source = "manual";
+      delete s.liveStatus; delete s.actualAt; delete s.deadlines; delete s.origStart; delete s.origEnd;
+      if(Array.isArray(s.attachments)){
+        s.attachments = s.attachments.filter(function(a){ return a && a.kind !== "ticket" && a.kind !== "pass"; });
+        if(!s.attachments.length) delete s.attachments;
+      }
+      if(s.cost){ delete s.cost.dueDate; s.cost.paidAmount = 0; if(s.cost.status !== "refunded") s.cost.status = "unpaid"; }
+      return s;
+    });
     if(Array.isArray(copy.packing)) copy.packing = copy.packing.map(function(p){ p.checked = false; return p; });
     trips.push(copy); await persistTrip(copy, "create");
     tab = "drafts"; setActiveTab(); enterFocusTrip(copy.id);
@@ -3163,21 +3276,21 @@
     var items = Array.isArray(t.packing) ? t.packing : [];
     var isOpen = Boolean(packingOpenMap[t.id]);
     var doneCnt = items.filter(function(p){ return p.checked; }).length;
-    return '<div class="focus-sec-card">' +
+    return '<div class="focus-sec-card" id="focusPackCard_' + t.id + '">' +
       '<div class="focus-sec-head" style="cursor:pointer" data-togglepack="' + t.id + '">' +
         '<h3>🎒 ' + (isZH() ? "行李與裝備清單" : "Packing Checklist") + (items.length ? (' (' + doneCnt + '/' + items.length + ')') : '') + '</h3>' +
-        '<span class="mini" style="pointer-events:none">' + (isOpen ? (isZH() ? "收合 ▲" : "Hide ▲") : (isZH() ? "展開 ▼" : "Open ▼")) + '</span>' +
+        '<span class="mini" style="pointer-events:none;font-size:14px">' + (isOpen ? (isZH() ? "收合 ▲" : "Hide ▲") : (isZH() ? "展開 ▼" : "Open ▼")) + '</span>' +
       '</div>' +
       (isOpen ? (
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' +
-          '<button type="button" class="mini" data-packpreset="' + t.id + '|hike">🥾 ' + (isZH() ? "+ 登山健行模板" : "+ Hiking Gear") + '</button>' +
-          '<button type="button" class="mini" data-packpreset="' + t.id + '|intl">✈️ ' + (isZH() ? "+ 出國必備模板" : "+ Intl Essentials") + '</button>' +
-          '<button type="button" class="mini" data-packpreset="' + t.id + '|family">👨‍👩‍👧 ' + (isZH() ? "+ 親子模板" : "+ Family") + '</button>' +
+          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|hike">🥾 ' + (isZH() ? "+ 登山健行模板" : "+ Hiking Gear") + '</button>' +
+          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|intl">✈️ ' + (isZH() ? "+ 出國必備模板" : "+ Intl Essentials") + '</button>' +
+          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|family">👨‍👩‍👧 ' + (isZH() ? "+ 親子模板" : "+ Family") + '</button>' +
         '</div>' +
         '<div class="pack-grid">' + items.map(function(p, idx){
-          return '<label class="pack-item' + (p.checked ? ' checked' : '') + '"><div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1"><input type="checkbox" data-packchk="' + t.id + '|' + idx + '" ' + (p.checked ? 'checked' : '') + ' style="width:auto"><span>' + esc(p.name) + '</span></div><button type="button" data-packrm="' + t.id + '|' + idx + '" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px">&times;</button></label>';
+          return '<div class="pack-item' + (p.checked ? ' checked' : '') + '"><label style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;cursor:pointer"><input type="checkbox" data-packchk="' + t.id + '|' + idx + '" ' + (p.checked ? 'checked' : '') + ' style="width:auto"><span>' + esc(p.name) + '</span></label><button type="button" aria-label="Remove" data-packrm="' + t.id + '|' + idx + '" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px">&times;</button></div>';
         }).join("") + '</div>' +
-        '<div style="display:flex;gap:8px;margin-top:10px"><input id="packAddInp_' + t.id + '" type="text" placeholder="' + (isZH() ? "新增自訂裝備…" : "Add item…") + '" style="flex:1;padding:7px 11px;font-size:14px"><button type="button" class="mini primary" data-packadd="' + t.id + '">' + (isZH() ? "加入" : "Add") + '</button></div>'
+        '<div style="display:flex;gap:8px;margin-top:10px"><input id="packAddInp_' + t.id + '" data-packenter="' + t.id + '" type="text" placeholder="' + (isZH() ? "新增自訂裝備…" : "Add item…") + '" style="flex:1;padding:7px 11px;font-size:14px"><button type="button" class="mini primary" style="font-size:14px" data-packadd="' + t.id + '">' + (isZH() ? "加入" : "Add") + '</button></div>'
       ) : '') +
     '</div>';
   }
@@ -3278,7 +3391,7 @@
     var b=document.getElementById("heroOpen");
     if(b)b.onclick=function(){ enterFocusTrip(next.id); };
     var tb=document.getElementById("heroToday");
-    if(tb)tb.onclick=function(){ focusDayFilter = todayISO(); enterFocusTrip(next.id); };
+    if(tb)tb.onclick=function(){ enterFocusTrip(next.id, null, todayISO()); };
   }
 
   /* ===================== stats (preserved values, new look) ===================== */
@@ -3796,21 +3909,25 @@
       return ([s.name, s.address, s.note, s.route].join(" ").toLowerCase()).indexOf(needle) >= 0;
     });
   }
-  function enterFocusTrip(tripId, sid){
+  function initFocusRouteFilter(target){
+    var trR = collectTripRoutes(target.segments);
+    var drCnt = Object.keys(sanitizeDayRoutes(target.dayRoutes)).length;
+    if(drCnt) focusRouteFilter = "__perday__";
+    else focusRouteFilter = (target.activeRoute && trR.indexOf(target.activeRoute) >= 0) ? target.activeRoute : "all";
+  }
+  function enterFocusTrip(tripId, sid, dayFilter){
     var target = trips.find(function(x){ return x.id === tripId; });
     if(!target){ exitFocusTrip(); return; }
     tab = isUndecided(target) ? "drafts" : (isPastTrip(target) ? "past" : "upcoming");
     setActiveTab();
     focusTripId = target.id;
-    focusDayFilter = "all";
-    var trR = collectTripRoutes(target.segments);
-    var drCnt = Object.keys(sanitizeDayRoutes(target.dayRoutes)).length;
-    if(drCnt) focusRouteFilter = "__perday__";
-    else focusRouteFilter = (target.activeRoute && trR.indexOf(target.activeRoute) >= 0) ? target.activeRoute : "all";
+    focusDayFilter = dayFilter || "all";
+    initFocusRouteFilter(target);
     openSet[target.id] = true;
     activeRouteTripId = target.id;
     activeRouteSid = sid || null;
-    pushAppRoute("/app/trip/" + encodeURIComponent(target.id) + (sid ? ("/" + encodeURIComponent(sid)) : ""));
+    if(dayFilter && dayFilter === todayISO() && !sid) pushAppRoute("/app/today");
+    else pushAppRoute("/app/trip/" + encodeURIComponent(target.id) + (sid ? ("/" + encodeURIComponent(sid)) : ""));
     render();
     try{ window.scrollTo({ top: 0, behavior: "smooth" }); }catch(e){ window.scrollTo(0, 0); }
     if(sid) openPlan(target.id, sid);
@@ -3980,9 +4097,10 @@
         }
         var cr = e.target.closest("[data-cleardayroutes]");
         if(cr){
-          delete t.dayRoutes;
+          t.dayRoutes = {};
           focusRouteFilter = t.activeRoute || "all";
           persistTrip(t, "update").then(function(){
+            delete t.dayRoutes;
             render();
             toast(isZH() ? "已清除各天單獨路線設定" : "Cleared per-day route overrides");
           });
@@ -4002,10 +4120,10 @@
           : (normRouteKey(t.activeRoute) || "all");
         if(rk === baseDef){ delete nextDr[dk]; }
         else { nextDr[dk] = rk; }
-        if(Object.keys(nextDr).length) t.dayRoutes = nextDr;
-        else delete t.dayRoutes;
+        t.dayRoutes = Object.keys(nextDr).length ? nextDr : {};
         if(focusRouteFilter === "__all_raw__" || focusRouteFilter === "all") focusRouteFilter = "__perday__";
         persistTrip(t, "update").then(function(){
+          if(!Object.keys(t.dayRoutes || {}).length) delete t.dayRoutes;
           render();
           toast(isZH()
             ? ("✓ " + dk + " 已切換為：" + (rk === "all" ? "全部顯示" : routeLabel(rk)))
@@ -4457,7 +4575,11 @@
     var todayTicketPairs = [];
     if(isTripToday){
       (t.attachments || []).forEach(function(a){ if(a && (a.kind === "ticket" || a.kind === "pass")) todayTicketPairs.push({ tid: t.id, a: a }); });
-      (t.segments || []).filter(function(s){ return s.start && s.start.slice(0, 10) === tdIso; }).forEach(function(s){
+      (t.segments || []).filter(function(s){
+        var sd = s.start ? s.start.slice(0, 10) : "";
+        var ed = s.end ? s.end.slice(0, 10) : sd;
+        return sd && sd <= tdIso && tdIso <= ed;
+      }).forEach(function(s){
         (s.attachments || []).forEach(function(a){ if(a && (a.kind === "ticket" || a.kind === "pass")) todayTicketPairs.push({ tid: t.id, a: a }); });
       });
     }
@@ -4701,11 +4823,16 @@
           tab = "upcoming"; setActiveTab();
           focusTripId = liveTrip.id;
           focusDayFilter = td;
+          initFocusRouteFilter(liveTrip);
           openSet[liveTrip.id] = true;
           activeRouteTripId = liveTrip.id;
+          activeRouteSid = null;
+          scrim.classList.remove("show");
+          if(typeof copilotScrim !== "undefined" && copilotScrim) copilotScrim.classList.remove("show");
           render();
           return;
         }
+        try{ history.replaceState(null, "", "/app"); }catch(e){}
       }
       if(r.tripId){
         var target = trips.find(function(x){ return x.id === r.tripId; });
@@ -4714,6 +4841,7 @@
           setActiveTab();
           focusTripId = target.id;
           focusDayFilter = "all";
+          initFocusRouteFilter(target);
           openSet[target.id] = true;
           activeRouteTripId = target.id;
           activeRouteSid = r.sid || null;
@@ -5098,12 +5226,12 @@
     '</div>';
 
     var cObj = s.cost || {};
-    var hasCost = Boolean(cObj.amount || cObj.paidAmount);
+    var hasCost = (cObj.amount != null || cObj.paidAmount != null);
     var costCurVal = cObj.currency || tr.currency || "TWD";
     var costStatusVal = cObj.status || (cObj.amount > 0 && cObj.paidAmount >= cObj.amount ? "paid" : (cObj.paidAmount > 0 ? "deposit" : "unpaid"));
     var costHtml = '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(27,138,87,0.02)">'+
       '<div id="cost_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
-        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>💳 '+(isZH()?"費用 / 訂金與尾款":"Cost &amp; Payment")+'</span>'+(hasCost?'<span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+(isZH()?"已填":"Set")+'</span>':'')+'</div>'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>💳 '+(isZH()?"費用 / 訂金與尾款":"Cost &amp; Payment")+'</span>'+(hasCost?'<span class="c-badge done" style="font-size:14px;padding:2px 8px">'+(isZH()?"已填":"Set")+'</span>':'')+'</div>'+
         '<span id="cost_caret" style="font-size:14px;color:var(--muted)">'+(hasCost?'▲':'▼')+'</span>'+
       '</div>'+
       '<div id="cost_fields" style="'+(hasCost?'':'display:none;')+'margin-top:10px">'+
@@ -5120,7 +5248,10 @@
             '<option value="refunded"'+(costStatusVal==="refunded"?" selected":"")+'>'+(isZH()?"已退款":"Refunded")+'</option>'+
           '</select></div>'+
         '</div>'+
-        field(isZH()?"尾款 / 扣款截止日":"Payment Due Date","g_cost_due","date",cObj.dueDate||"","",optL)+
+        '<div class="two">'+
+          field(isZH()?"尾款 / 扣款截止日":"Payment Due Date","g_cost_due","date",cObj.dueDate||"","",optL)+
+          field(isZH()?"付款備註":"Payment Note","g_cost_note","text",cObj.note||"","",optL)+
+        '</div>'+
       '</div>'+
     '</div>';
 
@@ -5128,7 +5259,7 @@
     var hasSegDl = segDlArr.length > 0;
     var segDlHtml = '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(217,119,6,0.03)">'+
       '<div id="segdl_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
-        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>⏰ '+(isZH()?"期限提醒（取消 / 抽籤 / 報到）":"Deadlines (Cancel / Lottery)")+'</span>'+(hasSegDl?'<span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+segDlArr.length+'</span>':'')+'</div>'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>⏰ '+(isZH()?"期限提醒（取消 / 抽籤 / 報到）":"Deadlines (Cancel / Lottery)")+'</span>'+(hasSegDl?'<span class="c-badge done" style="font-size:14px;padding:2px 8px">'+segDlArr.length+'</span>':'')+'</div>'+
         '<span id="segdl_caret" style="font-size:14px;color:var(--muted)">'+(hasSegDl?'▲':'▼')+'</span>'+
       '</div>'+
       '<div id="segdl_fields" style="'+(hasSegDl?'':'display:none;')+'margin-top:10px">'+
@@ -6531,10 +6662,11 @@
       var cAmt = Math.max(0, Number(cAmtRaw) || 0), cPaid = Math.max(0, Number(cPaidRaw) || 0);
       var cCur = (val("g_cost_cur") || "TWD").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TWD";
       var cSt = val("g_cost_status") || (cAmt > 0 && cPaid >= cAmt ? "paid" : (cPaid > 0 ? "deposit" : "unpaid"));
-      if(cSt === "paid" && cPaidRaw === "" && cAmt > 0) cPaid = cAmt;
+      if(cSt === "paid" && cAmt > 0 && cPaid < cAmt) cPaid = cAmt;
       segData.cost = { amount: cAmt, paidAmount: cPaid, currency: cCur, status: cSt };
-      var cDue = val("g_cost_due");
+      var cDue = val("g_cost_due"), cNote = val("g_cost_note");
       if(/^\d{4}-\d{2}-\d{2}$/.test(cDue)) segData.cost.dueDate = cDue;
+      if(cNote) segData.cost.note = cNote.slice(0, 160);
     }
     var segDlRows = document.querySelectorAll("#g_dl_list .dl-edit-row");
     var cleanSegDls = [];
@@ -6914,7 +7046,7 @@
         var t=trips.find(function(x){return x.id===id;});
         var wasUndecided=isUndecided(t);
         t.from=from;t.to=to;t.label=label;t.timezone=tz;t.notes=notes;t.versionTag=verTag;
-        if(curTripDls.length) t.deadlines = curTripDls; else delete t.deadlines;
+        t.deadlines = curTripDls;
         if(undecided){
           if(!wasUndecided)convertTripToUndecided(t,daysVal);
           else{t.start="";t.end="";t.dateUndecided=true;t.days=daysVal;clampDraftSegments(t,daysVal);t.updatedAt=Date.now();}
@@ -6924,6 +7056,7 @@
         }
         savedTrip=t;
         await persistTrip(t,"update");
+        if(!t.deadlines.length) delete t.deadlines;
       }else{
         var initSegs=[];
         if(tripPendingGpx){
@@ -7188,21 +7321,32 @@
   async function openFilePreviewModal(tripId, fid){
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
     var att = findAttachmentMeta(tr, fid);
-    if(!settings.workerUrl){
+    var fileUrl = (settings.workerUrl || location.origin) + "/files/" + encodeURIComponent(fid);
+    var cachedHit = null;
+    if("caches" in window){
+      try{ cachedHit = await caches.match(fileUrl) || await caches.match(location.origin + "/files/" + encodeURIComponent(fid)); }catch(e){}
+    }
+    if(!settings.workerUrl && !cachedHit && location.protocol.indexOf("http") !== 0){
       toast(isZH() ? "預覽檔案需要連線至 Worker" : "Connect Worker to preview files");
       return;
     }
     openModal('<h3>📎 ' + esc(att.name) + '</h3>'+
       '<div id="fp_body" style="padding:20px;text-align:center;color:var(--muted)">'+(isZH()?"正在載入檔案…":"Loading file…")+'</div>'+
       '<div class="modal-actions"><button class="btn" id="fp_dl">'+lucideIcon('download',14)+' <span>'+(isZH()?"下載檔案":"Download")+'</span></button><button class="btn solid" id="fp_close">'+(isZH()?"關閉":"Close")+'</button></div>');
-    document.getElementById("fp_close").onclick = closeModal;
+    var blobUrlToRevoke = "";
+    function closePreview(){
+      if(blobUrlToRevoke){ try{ URL.revokeObjectURL(blobUrlToRevoke); }catch(e){} blobUrlToRevoke = ""; }
+      closeModal();
+    }
+    document.getElementById("fp_close").onclick = closePreview;
     var bodyEl = document.getElementById("fp_body");
     try{
-      var res = await fetch((settings.workerUrl || "") + "/files/" + encodeURIComponent(fid), { headers: authHeaders() });
+      var res = cachedHit || await fetch(fileUrl, { headers: authHeaders() });
       if(!res.ok) throw new Error("HTTP " + res.status);
       var ct = (res.headers.get("Content-Type") || att.mime || "").toLowerCase();
       var blob = await res.blob();
       var blobUrl = URL.createObjectURL(blob);
+      blobUrlToRevoke = blobUrl;
       document.getElementById("fp_dl").onclick = function(){
         var a = document.createElement("a"); a.href = blobUrl; a.download = att.name || "file"; a.click();
       };
@@ -7877,14 +8021,22 @@
         persistTrip(trLv,"update").then(function(){render();});
       }
     }
-    else if(t.dataset.togglepack){packingOpenMap[t.dataset.togglepack]=!packingOpenMap[t.dataset.togglepack];render();}
+    else if(t.dataset.togglepack){
+      packingOpenMap[t.dataset.togglepack]=!packingOpenMap[t.dataset.togglepack];
+      var trPT=trips.find(function(x){return x.id===t.dataset.togglepack;});
+      var boxPT=trPT&&document.getElementById("focusPackCard_"+trPT.id);
+      if(boxPT) boxPT.outerHTML=renderFocusPackingCard(trPT); else render();
+    }
     else if(t.dataset.packpreset){
       var ppK=t.dataset.packpreset.split("|"), trPk=trips.find(function(x){return x.id===ppK[0];}), ps=PACKING_PRESETS[ppK[1]];
       if(trPk && ps){
         trPk.packing=trPk.packing||[];
         var havePk={};trPk.packing.forEach(function(p){havePk[p.name]=1;});
         (isZH()?ps.zh:ps.en).forEach(function(nm){if(!havePk[nm]) trPk.packing.push({id:"pk_"+uid(),name:nm,checked:false});});
-        persistTrip(trPk,"update").then(function(){render();});
+        var boxPP=document.getElementById("focusPackCard_"+trPk.id);
+        if(boxPP) boxPP.outerHTML=renderFocusPackingCard(trPk); else render();
+        save("trips",trips);
+        if(settings.workerUrl) fetch(settings.workerUrl+"/trips/packing",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:trPk.id,packing:trPk.packing})}).catch(function(){});
       }
     }
     else if(t.dataset.packchk){
@@ -7892,7 +8044,10 @@
       var pkC=t.dataset.packchk.split("|"), trPkC=trips.find(function(x){return x.id===pkC[0];}), idxC=parseInt(pkC[1],10);
       if(trPkC && trPkC.packing && trPkC.packing[idxC]){
         trPkC.packing[idxC].checked=!trPkC.packing[idxC].checked;
-        persistTrip(trPkC,"update").then(function(){render();});
+        var boxPC=document.getElementById("focusPackCard_"+trPkC.id);
+        if(boxPC) boxPC.outerHTML=renderFocusPackingCard(trPkC); else render();
+        save("trips",trips);
+        if(settings.workerUrl) fetch(settings.workerUrl+"/trips/packing",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:trPkC.id,packing:trPkC.packing})}).catch(function(){});
       }
     }
     else if(t.dataset.packrm){
@@ -7900,7 +8055,10 @@
       var pkR=t.dataset.packrm.split("|"), trPkR=trips.find(function(x){return x.id===pkR[0];}), idxR=parseInt(pkR[1],10);
       if(trPkR && trPkR.packing){
         trPkR.packing.splice(idxR,1);
-        persistTrip(trPkR,"update").then(function(){render();});
+        var boxPR=document.getElementById("focusPackCard_"+trPkR.id);
+        if(boxPR) boxPR.outerHTML=renderFocusPackingCard(trPkR); else render();
+        save("trips",trips);
+        if(settings.workerUrl) fetch(settings.workerUrl+"/trips/packing",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:trPkR.id,packing:trPkR.packing})}).catch(function(){});
       }
     }
     else if(t.dataset.packadd){
@@ -7909,7 +8067,12 @@
       if(trPkA && vA){
         trPkA.packing=trPkA.packing||[];
         trPkA.packing.push({id:"pk_"+uid(),name:vA,checked:false});
-        persistTrip(trPkA,"update").then(function(){render();});
+        var boxPA=document.getElementById("focusPackCard_"+trPkA.id);
+        if(boxPA) boxPA.outerHTML=renderFocusPackingCard(trPkA); else render();
+        var nextInp=document.getElementById("packAddInp_"+trPkA.id);
+        if(nextInp) nextInp.focus();
+        save("trips",trips);
+        if(settings.workerUrl) fetch(settings.workerUrl+"/trips/packing",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:trPkA.id,packing:trPkA.packing})}).catch(function(){});
       }
     }
     else if(t.dataset.ai){openCopilot(t.dataset.ai);}
@@ -7971,6 +8134,13 @@
     else if(t.dataset.jumptrip){enterFocusTrip(t.dataset.jumptrip);}
     else if(t.dataset.toggle){var id=t.dataset.toggle;openSet[id]=!openSet[id];render();}
     else if(t.dataset.togglenote){var nid=t.dataset.togglenote;openNotesSet[nid]=!openNotesSet[nid];render();}
+  });
+  document.getElementById("list").addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&e.target&&e.target.dataset&&e.target.dataset.packenter){
+      e.preventDefault();
+      var addBtn=document.querySelector('[data-packadd="'+e.target.dataset.packenter+'"]');
+      if(addBtn) addBtn.click();
+    }
   });
 
   /* ===================== share / instagram overlay (new) ===================== */
@@ -8066,11 +8236,14 @@
     var tr=trips.find(function(x){return x.id===id;});
     var opts=(tr&&tr.shareOpts)||{};
     var hasTok=Boolean(tr&&tr.shareToken);
+    var curExpDate = opts.expiresAt ? String(opts.expiresAt).slice(0, 10) : "";
     openModal(
       '<h3>🔗 '+(isZH()?"家人 / 旅伴唯讀分享":"Share Read-Only Link")+'</h3>'+
       '<label style="display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0 14px;cursor:pointer"><input type="checkbox" id="sh_hide_sens" '+(opts.hideSensitive?'checked':'')+' style="width:auto"><span>🔒 '+(isZH()?"隱藏金額、訂房代號與機票憑證":"Hide amounts, booking codes & tickets")+'</span></label>'+
-      '<div class="field"><label>'+(isZH()?"連結有效期限":"Link Expiration")+'</label><select id="sh_ttl"><option value="0">'+(isZH()?"永久有效（可隨時撤銷）":"Never expires (revocable)")+'</option><option value="7">'+(isZH()?"7 天後自動過期":"Expires in 7 days")+'</option><option value="30">'+(isZH()?"30 天後自動過期":"Expires in 30 days")+'</option></select></div>'+
-      (hasTok?'<div style="font-size:13.5px;color:var(--muted);margin-bottom:8px;word-break:break-all">'+(isZH()?"目前連結：":"Active: ")+esc(settings.workerUrl+'/t/'+tr.shareToken)+(opts.expiresAt?(' · '+(isZH()?'到期 ':'Exp ')+opts.expiresAt.slice(0,10)):'')+'</div>':'')+
+      '<div class="field"><label>'+(isZH()?"連結有效期限":"Link Expiration")+'</label><select id="sh_ttl">'+
+        (curExpDate ? ('<option value="keep" selected>'+(isZH()?("維持目前期限 ("+esc(curExpDate)+")"):("Keep current ("+esc(curExpDate)+")"))+'</option>') : '')+
+        '<option value="0">'+(isZH()?"永久有效（可隨時撤銷）":"Never expires (revocable)")+'</option><option value="7">'+(isZH()?"7 天後自動過期":"Expires in 7 days")+'</option><option value="30">'+(isZH()?"30 天後自動過期":"Expires in 30 days")+'</option></select></div>'+
+      (hasTok?'<div style="font-size:14px;color:var(--muted);margin-bottom:8px;word-break:break-all">'+(isZH()?"目前連結：":"Active: ")+esc(settings.workerUrl+'/t/'+tr.shareToken)+(curExpDate?(' · '+(isZH()?'到期 ':'Exp ')+esc(curExpDate)):'')+'</div>':'')+
       '<div class="modal-actions">'+(hasTok?'<button class="btn" id="sh_revoke" style="border-color:rgba(255,90,53,.4);color:var(--coral)">🚫 '+(isZH()?"撤銷連結":"Revoke")+'</button>':'')+'<button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="sh_mint">📋 '+(isZH()?"產生並複製連結":"Copy Link")+'</button></div>'
     );
     document.getElementById("cancelBtn").onclick=closeModal;
@@ -8078,15 +8251,19 @@
     if(revBtn) revBtn.onclick=async function(){
       try{
         var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:id,revoke:true})});
-        if(r.ok && tr){delete tr.shareToken;delete tr.shareOpts;save("trips",trips);}
+        var d=await r.json().catch(function(){return {};});
+        if(!r.ok){toast(d.error||(isZH()?"撤銷失敗":"Revoke failed"));return;}
+        if(tr){delete tr.shareToken;delete tr.shareOpts;save("trips",trips);}
         closeModal();toast(isZH()?"已撤銷分享連結":"Share link revoked");
       }catch(e){toast("Worker not reachable");}
     };
     document.getElementById("sh_mint").onclick=async function(){
       var hideSens=Boolean(document.getElementById("sh_hide_sens")&&document.getElementById("sh_hide_sens").checked);
-      var expDays=parseInt(val("sh_ttl"),10)||0;
+      var rawTtl = val("sh_ttl");
+      var reqBody = { id: id, hideSensitive: hideSens };
+      if(rawTtl !== "keep") reqBody.expiresDays = parseInt(rawTtl, 10) || 0;
       try{
-        var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:id,hideSensitive:hideSens,expiresDays:expDays})});
+        var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify(reqBody)});
         var d=await r.json();
         if(!r.ok||!d.url){toast(d.error||"Could not create link");return;}
         if(tr){tr.shareToken=d.url.split("/t/").pop();tr.shareOpts={...(d.expiresAt?{expiresAt:d.expiresAt}:{}),...(d.hideSensitive?{hideSensitive:true}:{})};save("trips",trips);}
@@ -8155,7 +8332,7 @@
     pushAppRoute("/app/settings");
     var currentUser = getCurrentUser();
     var isAdmin = Boolean(currentUser && currentUser.role === "admin");
-    var snap=JSON.stringify({version:2,home:home,trips:trips,wishes:wishes},null,2);
+    var snap=JSON.stringify({version:2,home:home,trips:trips,wishes:wishes,documents:documents},null,2);
     var gOrigin=esc(settings.workerUrl||location.origin);
     var gRedirect=esc((settings.workerUrl||location.origin)+"/google/callback");
     var gHint=isZH()
@@ -8182,7 +8359,7 @@
         '<div class="hint"><span class="status local" id="status"><span class="dot"></span>Local</span></div>'+
         '<div style="margin:14px 0 8px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--card)">'+
           '<div id="s_doc_toggle" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:15px;font-weight:700;color:var(--ink)">'+
-            '<span>🪪 '+(isZH()?"證件與資格效期（護照 / 駕照 / 保險）":"Documents &amp; Eligibility Expiry")+(documents.length?' <span style="font-size:14px;color:var(--muted);font-weight:500">('+documents.length+')</span>':'')+'</span>'+
+            '<span>🪪 '+(isZH()?"證件與資格效期（護照 / 駕照 / 保險）":"Documents &amp; Eligibility Expiry")+' <span id="s_doc_count" style="font-size:14px;color:var(--muted);font-weight:500">'+(documents.length?'('+documents.length+')':'')+'</span></span>'+
             '<span id="s_doc_caret" style="font-size:14px;color:var(--muted)">▼</span>'+
           '</div>'+
           '<div id="s_doc_fields" style="display:none;margin-top:12px">'+
@@ -8463,9 +8640,9 @@
       };
     }
     document.getElementById("cancelBtn").onclick=closeModal;
-    document.getElementById("copyJson").onclick=function(){copyText(JSON.stringify({version:2,home:home,trips:trips,wishes:wishes}),"Data copied");};
-    document.getElementById("dlJson").onclick=function(){var b=new Blob([JSON.stringify({version:2,home:home,trips:trips,wishes:wishes},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="travel.json";document.body.appendChild(a);a.click();document.body.removeChild(a);toast("Downloaded");};
-    document.getElementById("clearBtn").onclick=async function(){if(!confirm(isZH()?"確定要清除此裝置上的所有旅程、細項與追蹤資料嗎？":"Delete all trips, plans and watches on this device?"))return;trips=[];wishes=[];openSet={};await save("trips",trips);await save("wishes",wishes);closeModal();render();toast(isZH()?"資料已清除":"Cleared");};
+    document.getElementById("copyJson").onclick=function(){copyText(JSON.stringify({version:2,home:home,trips:trips,wishes:wishes,documents:documents}),"Data copied");};
+    document.getElementById("dlJson").onclick=function(){var b=new Blob([JSON.stringify({version:2,home:home,trips:trips,wishes:wishes,documents:documents},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="travel.json";document.body.appendChild(a);a.click();document.body.removeChild(a);toast("Downloaded");};
+    document.getElementById("clearBtn").onclick=async function(){if(!confirm(isZH()?"確定要清除此裝置上的所有旅程、細項與追蹤資料嗎？":"Delete all trips, plans and watches on this device?"))return;trips=[];wishes=[];documents=[];openSet={};liveShiftMap={};focusValidateMap={};packingOpenMap={};await save("trips",trips);await save("wishes",wishes);await save("documents",documents);if("caches" in window){try{await caches.delete("travel-offline-v1");}catch(e){}}closeModal();render();toast(isZH()?"資料已清除":"Cleared");};
     document.getElementById("logoutBtn").onclick=doLogout;
     if(settings.workerUrl){
       initPasskeyManagement();
@@ -9411,39 +9588,50 @@
       catch(e){toast(isZH()?"無法連線至 Worker":"Worker not reachable");}
     };
     var curDocs = Array.isArray(documents) ? JSON.parse(JSON.stringify(documents)) : [];
-    var sDocTgl = document.getElementById("s_doc_toggle"), sDocFields = document.getElementById("s_doc_fields"), sDocCaret = document.getElementById("s_doc_caret"), sDocList = document.getElementById("s_doc_list"), sDocAdd = document.getElementById("s_doc_add");
-    function syncDocsDom(){
+    var docsTouched = false;
+    var sDocTgl = document.getElementById("s_doc_toggle"), sDocFields = document.getElementById("s_doc_fields"), sDocCaret = document.getElementById("s_doc_caret"), sDocList = document.getElementById("s_doc_list"), sDocAdd = document.getElementById("s_doc_add"), sDocCnt = document.getElementById("s_doc_count");
+    function updateDocBadge(){
+      if(sDocCnt) sDocCnt.textContent = curDocs.length ? ("(" + curDocs.length + ")") : "";
+    }
+    function syncDocsDom(filterIncomplete){
       if(!sDocList) return;
       var nx = [];
-      sDocList.querySelectorAll(".sdoc-row").forEach(function(r, idx){
-        var prev = curDocs[idx] || {};
+      sDocList.querySelectorAll(".sdoc-row").forEach(function(r){
+        var docId = r.getAttribute("data-docid") || ("doc_" + uid());
         var tp = (r.querySelector(".sdoc-tp") ? r.querySelector(".sdoc-tp").value : "passport");
         var lbl = (r.querySelector(".sdoc-lbl") ? r.querySelector(".sdoc-lbl").value : "").trim();
         var exp = (r.querySelector(".sdoc-exp") ? r.querySelector(".sdoc-exp").value : "").trim();
-        if(!lbl || !exp) return;
-        nx.push({ id: prev.id || ("doc_" + uid()), type: tp, label: lbl, expiresAt: exp });
+        if(filterIncomplete && (!lbl || !exp)) return;
+        nx.push({ id: docId, type: tp, label: lbl, expiresAt: exp });
       });
       curDocs = nx;
+      updateDocBadge();
     }
     function renderDocsDom(){
       if(!sDocList) return;
       var dOpts = [["passport", isZH()?"護照":"Passport"], ["driver_license", isZH()?"駕照":"Driver License"], ["idp", isZH()?"國際駕照":"IDP"], ["insurance", isZH()?"旅遊保險":"Insurance"], ["membership", isZH()?"會員/通行證":"Membership"], ["other", isZH()?"其他":"Other"]];
       sDocList.innerHTML = curDocs.map(function(d, idx){
-        return '<div class="sdoc-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">'+
+        var did = d.id || ("doc_" + uid());
+        return '<div class="sdoc-row" data-docid="'+esc(did)+'" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">'+
           '<select class="sdoc-tp" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+dOpts.map(function(o){return '<option value="'+o[0]+'"'+(d.type===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join("")+'</select>'+
           '<input class="sdoc-lbl" type="text" value="'+esc(d.label||"")+'" placeholder="'+(isZH()?"持有人 / 名稱（如：我的護照）":"Label")+'" style="flex:1;min-width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+
           '<input class="sdoc-exp" type="date" value="'+esc((d.expiresAt||"").slice(0,10))+'" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+
           '<button type="button" class="ico-act del" data-rmsdoc="'+idx+'" style="min-width:30px;height:30px">&times;</button>'+
         '</div>';
       }).join("");
+      updateDocBadge();
+      sDocList.querySelectorAll("input,select").forEach(function(inp){
+        inp.addEventListener("input", function(){ docsTouched = true; });
+        inp.addEventListener("change", function(){ docsTouched = true; });
+      });
       sDocList.querySelectorAll("[data-rmsdoc]").forEach(function(b){
-        b.onclick = function(){ syncDocsDom(); curDocs.splice(parseInt(b.dataset.rmsdoc, 10), 1); renderDocsDom(); };
+        b.onclick = function(){ docsTouched = true; syncDocsDom(false); curDocs.splice(parseInt(b.dataset.rmsdoc, 10), 1); renderDocsDom(); };
       });
     }
     renderDocsDom();
     if(settings.workerUrl){
       fetch(apiBase()+"/documents", { headers: authHeaders() }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
-        if(d && Array.isArray(d.documents)){
+        if(d && Array.isArray(d.documents) && !docsTouched){
           documents = d.documents;
           curDocs = JSON.parse(JSON.stringify(documents));
           save("documents", documents);
@@ -9460,12 +9648,10 @@
       };
     }
     if(sDocAdd){
-      sDocAdd.onclick = function(){ syncDocsDom(); curDocs.push({ id: "doc_" + uid(), type: "passport", label: "", expiresAt: todayISO() }); renderDocsDom(); };
+      sDocAdd.onclick = function(){ docsTouched = true; syncDocsDom(false); curDocs.push({ id: "doc_" + uid(), type: "passport", label: "", expiresAt: todayISO() }); renderDocsDom(); };
     }
     document.getElementById("saveSet").onclick=async function(){
-      syncDocsDom();
-      documents = curDocs;
-      await save("documents", documents);
+      syncDocsDom(true);
       var imp=val("imp");
       var chosenLang = val("s_lang") || "zh-TW";
       if(chosenLang !== LANG) setLang(chosenLang);
@@ -9481,13 +9667,24 @@
             headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
             body:JSON.stringify({home:home,homeTz:homeTz,units:settings.units})
           });
-          await fetch(apiBase()+"/documents",{
+          var docR = await fetch(apiBase()+"/documents",{
             method:"PUT",
             headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
-            body:JSON.stringify({documents:documents})
+            body:JSON.stringify({documents:curDocs})
           });
-        }catch(e){}
+          if(!docR.ok){
+            var errD = await docR.json().catch(function(){return {};});
+            toast(errD.error || (isZH()?"證件更新失敗，請重試":"Failed to save documents"));
+            return;
+          }
+          var savedDocs = await docR.json().catch(function(){return null;});
+          if(savedDocs && Array.isArray(savedDocs.documents)) curDocs = savedDocs.documents;
+        }catch(e){
+          toast(isZH()?"無法連線至同步伺服器，設定與證件已暫存本機":"Worker unreachable — saved locally");
+        }
       }
+      documents = curDocs;
+      await save("documents", documents);
       if(imp)doImport(imp);
       closeModal();updateStatusChip();
       if(settings.workerUrl){toast(isZH()?"同步中…":"Syncing...");await refresh();}else{render();toast(isZH()?"設定已儲存":"Saved");}
@@ -9495,8 +9692,13 @@
   };
   function doImport(raw){var err=document.getElementById("imperr");if(err)err.textContent="";var data;try{data=JSON.parse(raw);}catch(e){if(err)err.textContent=isZH()?"無效的 JSON 格式。":"Not valid JSON.";return;}
     var inT=Array.isArray(data)?data:(data.trips||[]);var have={};trips.forEach(function(t){have[tripSig(t)]=1;});
-    inT.forEach(function(t){if(!t)return;var s=norm(t.start||t.startDate||t.arrival),e=norm(t.end||t.endDate||t.departure);var undecided=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));var dCount=Math.min(90,parseInt(t.days,10)||0);if(undecided&&!(dCount>=1))return;var cleanSegs=(Array.isArray(t.segments)?t.segments:[]).map(function(sg){if(!sg||typeof sg!=="object")return null;var out=Object.assign({},sg);if(out.day!==undefined){var pd=parseInt(out.day,10);if(pd>=1)out.day=Math.min(90,pd);else delete out.day;}if(out.endDay!==undefined){var ped=parseInt(out.endDay,10);if(ped>(out.day||1))out.endDay=Math.min(90,ped);else delete out.endDay;}if(out.startTime){var st=normTime(out.startTime);if(st)out.startTime=st;else delete out.startTime;}if(out.endTime){var et=normTime(out.endTime);if(et)out.endTime=et;else delete out.endTime;}return out;}).filter(Boolean);var nt={id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?dCount:duration(s,e),versionTag:t.versionTag||"",label:t.label||t.title||t.name||"",notes:t.notes||"",timezone:t.timezone||"",segments:cleanSegs,updatedAt:t.updatedAt||Date.now()};if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
+    inT.forEach(function(t){if(!t)return;var s=norm(t.start||t.startDate||t.arrival),e=norm(t.end||t.endDate||t.departure);var undecided=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));var dCount=Math.min(90,parseInt(t.days,10)||0);if(undecided&&!(dCount>=1))return;var cleanSegs=(Array.isArray(t.segments)?t.segments:[]).map(function(sg){if(!sg||typeof sg!=="object")return null;var out=Object.assign({},sg);if(out.day!==undefined){var pd=parseInt(out.day,10);if(pd>=1)out.day=Math.min(90,pd);else delete out.day;}if(out.endDay!==undefined){var ped=parseInt(out.endDay,10);if(ped>(out.day||1))out.endDay=Math.min(90,ped);else delete out.endDay;}if(out.startTime){var st=normTime(out.startTime);if(st)out.startTime=st;else delete out.startTime;}if(out.endTime){var et=normTime(out.endTime);if(et)out.endTime=et;else delete out.endTime;}return out;}).filter(Boolean);var nt=Object.assign({},t,{id:uid(),from:t.from||t.origin||"",to:t.to||t.destination||t.city||"",start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?dCount:duration(s,e),versionTag:t.versionTag||"",label:t.label||t.title||t.name||"",notes:t.notes||"",timezone:t.timezone||"",segments:cleanSegs,updatedAt:t.updatedAt||Date.now()});delete nt.calEventId;delete nt.shareToken;delete nt.shareOpts;if(!have[tripSig(nt)]){trips.push(nt);have[tripSig(nt)]=1;}});
     if(!Array.isArray(data)&&data.wishes)data.wishes.forEach(function(w){if(w)wishes.push({id:uid(),from:w.from||"",dest:w.dest||"",days:w.days||"",month:w.month||"",budget:w.budget||"",note:w.note||""});});
+    if(!Array.isArray(data)&&Array.isArray(data.documents)){
+      var haveDoc={};documents.forEach(function(d){haveDoc[d.id||d.label]=1;});
+      data.documents.forEach(function(d){if(d&&d.label&&isDateISO(d.expiresAt)&&!haveDoc[d.id||d.label]){documents.push({id:d.id||("doc_"+uid()),type:d.type||"other",label:d.label,expiresAt:d.expiresAt});haveDoc[d.id||d.label]=1;}});
+      save("documents",documents);
+    }
     ensureIds();save("trips",trips);save("wishes",wishes);}
 
   /* ===================== WebAuthn / Passkey Helpers ===================== */
@@ -9900,14 +10102,29 @@
     try{
       localStorage.removeItem("travel:auth");
       localStorage.removeItem("travel:user");
+      localStorage.removeItem("travel:last_worker_origin");
       if(u && u.uid){
         localStorage.removeItem("travel:"+u.uid+":trips");
         localStorage.removeItem("travel:"+u.uid+":wishes");
+        localStorage.removeItem("travel:"+u.uid+":documents");
       }
       localStorage.removeItem("travel:trips");
       localStorage.removeItem("travel:wishes");
+      localStorage.removeItem("travel:documents");
     }catch(e){}
-    trips=[]; wishes=[]; closeModal(); render();
+    if("caches" in window){
+      try{
+        await caches.delete("travel-offline-v1");
+        var appCache = await caches.open("travel-v9");
+        var reqs = await appCache.keys();
+        await Promise.all(reqs.map(function(rq){
+          var p = new URL(rq.url).pathname;
+          return (p.indexOf("/t/") === 0 || p.indexOf("/files/") === 0) ? appCache.delete(rq) : Promise.resolve();
+        }));
+      }catch(e){}
+    }
+    trips=[]; wishes=[]; documents=[]; liveShiftMap={}; focusValidateMap={}; packingOpenMap={};
+    closeModal(); render();
     if(settings.workerUrl){ toast(isZH()?"已在此裝置登出":"Signed out"); await refresh(); }
     else { location.reload(); }
   }
@@ -11058,16 +11275,25 @@
       clearTimeout(to);
       if(res.ok){
         settings.workerUrl=location.origin;   // not persisted: always reflects where it is served
+        try{ localStorage.setItem("travel:last_worker_origin", location.origin); }catch(e){}
         var stData = await res.json().catch(function(){return null;});
         if(stData && stData.googlePlacesConfigured !== undefined){
           settings.googlePlacesConfigured = Boolean(stData.googlePlacesConfigured);
           try{ localStorage.setItem("travel:places_configured", stData.googlePlacesConfigured ? "1" : "0"); }catch(e){}
         }
       }
-    }catch(e){}
+    }catch(e){
+      try{
+        if(localStorage.getItem("travel:last_worker_origin") === location.origin){
+          settings.workerUrl = location.origin;
+          syncState = "offline";
+        }
+      }catch(ex){}
+    }
   }
   (async function(){
-    trips=await load("trips",null);wishes=await load("wishes",null);home=await load("home",null);homeTz=await load("homeTz",null);settings=await load("settings",null)||{workerUrl:""};
+    trips=await load("trips",null);wishes=await load("wishes",null);documents=await load("documents",[]);home=await load("home",null);homeTz=await load("homeTz",null);settings=await load("settings",null)||{workerUrl:""};
+    if(!Array.isArray(documents)) documents=[];
     settings.googlePlacesConfigured = (function(){
       try{ return localStorage.getItem("travel:places_configured") === "1"; }catch(e){ return false; }
     })();
@@ -11104,10 +11330,12 @@
     updateStatusChip();
     if(settings.workerUrl){
       render();
-      await ensureAuth();                 // password gate (synced mode)
-      await loadServerSettings();
-      await refresh();
-      if(!trips.length)await syncNow();   // first open against an empty store: auto-pull from Calendar
+      if(syncState !== "offline"){
+        await ensureAuth();                 // password gate (synced mode)
+        await loadServerSettings();
+        await refresh();
+        if(!trips.length)await syncNow();   // first open against an empty store: auto-pull from Calendar
+      }
       applyAppRoute(true);
     }else{applyAppRoute(true);}
   })();

@@ -210,7 +210,12 @@ External LLM agents cache instructions across sessions. **Whenever ANY commit ad
      console.log('Discovery Sync OK: v' + ver[1]);
      "
      ```
-3. **Commit Messages & Changelog**:
+3. **Independent Code Review & Live Testing (MANDATORY)**:
+   - After completing code changes, ALWAYS run an independent code review using BOTH:
+     1. A **clean subagent** (read-only adversarial review of `git diff`, security/privacy, data persistence, and edge cases).
+     2. **`opencode` CLI using a free model** (e.g., `opencode run -m opencode/deepseek-v4.1-flash-free ...` or `opencode/big-pickle`) to catch blind spots across another model.
+   - Before committing major API or UI changes, also dispatch **fresh, clean QA subagents** (API + Browser E2E) against a local or staging server to hammer every modified endpoint and interactive UI flow end-to-end.
+4. **Commit Messages & Changelog**:
    - Follow Conventional Commits (`feat(i18n): ...`, `fix(ui): ...`, `docs: ...`, `chore: ...`).
    - Keep `CHANGELOG.md` updated with notable changes under the current release header.
    - Deploy to Cloudflare Workers via `git push origin main` (GitHub Actions `.github/workflows/deploy-worker.yml`).

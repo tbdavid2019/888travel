@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.19.2] - 2026-12-29
+
+### Security & Reliability Hardening
+- **唯讀分享隱私、TTL 與離線快取隔離強化（`worker.js` / `sw.js`）**：
+  - `/t/:token` 與 `/t/:token/files/:fid` 先驗證對應旅程與 `t.shareToken === tok` 再檢查 `expiresAt`，補齊 `410` 回應的 `Cache-Control: no-store`，並在 `hideSensitive: true` 下同步隱藏 `pass` 類型證件與日誌敏感附件；刪除行程時同步清理 `share:<token>` KV 索引，並對 `POST /api/v1/trips/:id/share` 與 `/trips/share` 新增 `expiresDays`（`0..36500`）與 `expiresAt` 合法性驗證避免 `RangeError`。
+  - `sw.js` 停止自動快取含 `no-store` 的 `/t/:token` 頁面，收到 `404` / `410` 時自動從快取清除（含查詢參數變體 `ignoreSearch: true`），修正離線 fallback 的 URL 查詢比對與分享頁 `📥 離線打包` 的狀態檢查；於 `worker.js` 加入靜態公開資產（`/sw.js`、`manifest.webmanifest`、`favicon*`、`icon-*` 等）的 `env.ASSETS` 轉發。
+- **同步覆寫、欄位保留與資料清理修正（`worker.js` / `travel-app.html`）**：
+  - `POST /trips` 合併既有行程時保留 `liveStatus`、`actualAt`、`deadlines`、`cost` 與新建行程段 ID；補齊 `POST /trips/packing`、`GET /api/v1/trips`（`deadlines` / `packing` / `shareOpts`）與 `GET /api/v1/export`（`documents`）。
+  - 修正用戶端空白 `dayRoutes: {}` / `deadlines: []` 上傳後被伺服器舊值復活的問題；補齊 `doLogout` 登出清除快取/證件資料與 `Settings` 證件清單空值清空保存。
+- **驗證器雙端一致性、跨日過夜與日語/中文介面細節（`worker.js` / `travel-app.html`）**：
+  - 強化 `validateTripItinerary` 與 `validateTripLocal` 對無 `end` 單晚住宿、未定日期草案 `day`/`endDay` 住宿重疊、跨午夜時段切分、連續行程轉乘過緊（`tight_transfer`）、`dayRoutes` 逐日生效路線解析、缺省時區經度推算與 Google Places 隔夜營業時段及失敗提醒的處理；強制 `CORS` 允許 `PATCH` 與全站 CJK 最小字體 `>= 14px`。
+
 ## [2.19.1] - 2026-12-29
 
 ### Fixed

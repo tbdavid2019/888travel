@@ -34,12 +34,18 @@ self.addEventListener("fetch", (e) => {
     fetch(req)
       .then((res) => {
         const cc = (res.headers.get("Cache-Control") || "").toLowerCase();
-        if (res.ok && ((isAppShell && !cc.includes("no-store") && !cc.includes("private")) || isSharePage)) {
+        if (res.ok && isAppShell && !cc.includes("no-store") && !cc.includes("private")) {
           const cp = res.clone();
           e.waitUntil(caches.open(CACHE).then((c) => c.put(req, cp)).catch(() => {}));
+        } else if ((isSharePage || isVaultAsset) && (res.status === 404 || res.status === 410)) {
+          e.waitUntil(Promise.all([
+            caches.open(CACHE).then((c) => c.delete(req, { ignoreSearch: true })).catch(() => {}),
+            caches.open(OFFLINE_CACHE).then((c) => c.delete(req, { ignoreSearch: true })).catch(() => {})
+          ]));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((m) => m || (req.mode === "navigate" && isAppShell ? caches.match("/app") : Response.error())))
+      .catch(() => caches.match(req, isSharePage ? { ignoreSearch: true } : undefined)
+        .then((m) => m || (req.mode === "navigate" && isAppShell ? caches.match("/app") : Response.error())))
   );
 });
