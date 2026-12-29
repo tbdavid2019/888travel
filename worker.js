@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.19.0";
+const API_VERSION = "2.19.1";
 
 export default {
   async fetch(request, env, ctx) {
@@ -5468,11 +5468,25 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
   const issues = [];
   if (!t) return issues;
   const undecided = isUndecidedTrip(t);
-  const segs = (t.segments || []).filter((s) => s && !s.unscheduled).slice().sort(segCmp);
+  const routeFilter = normRouteKey(opts && opts.route);
+  const isFixedTransit = (s) => Boolean(s && (s.type === "flight" || s.type === "rail"));
+  const segs = (t.segments || []).filter((s) => {
+    if (!s || s.unscheduled) return false;
+    if (routeFilter && routeFilter !== "all") {
+      const sr = normRouteKey(s.route);
+      return sr === routeFilter || (!sr && (isFixedTransit(s) || s.type === "hotel"));
+    }
+    return true;
+  }).slice().sort(segCmp);
   const tz = t.timezone || "Asia/Taipei";
   const routesCompatible = (a, b) => {
     const ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route);
-    return !ra || !rb || ra === rb;
+    if (ra && rb) return ra === rb;
+    if (!ra && !rb) return true;
+    // Untagged ("") daytime activities are treated as default/main plans when explicit backup routes
+    // like "rain" exist; only fixed public transit (flight/rail) conflicts across alternate routes.
+    const untagged = ra ? b : a;
+    return isFixedTransit(untagged);
   };
   const segDayKey = (s) => undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : "");
   const segTimes = (s) => {
@@ -5528,14 +5542,16 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j], tb = segTimes(b);
         if (tb.sm === null || tb.em === null || !routesCompatible(a, b)) continue;
+        const routeTag = normRouteKey(a.route) || normRouteKey(b.route) || "";
         if (ta.sm < tb.em && tb.sm < ta.em) {
           issues.push({
             code: "time_overlap",
             severity: "error",
             day: dk,
+            route: routeTag,
             sid: b.sid,
             name: `${a.name} ↔ ${b.name}`,
-            message: `${dk} 時段重疊 (${fmtMinutesClock(ta.sm)}–${fmtMinutesClock(ta.em)} vs ${fmtMinutesClock(tb.sm)}–${fmtMinutesClock(tb.em)})`
+            message: `${dk}${routeTag ? ` [${routeTag}]` : ""} 時段重疊 (${fmtMinutesClock(ta.sm)}–${fmtMinutesClock(ta.em)} vs ${fmtMinutesClock(tb.sm)}–${fmtMinutesClock(tb.em)})`
           });
         } else if (ta.em <= tb.sm) {
           const ca = segCoord(a), cb = segCoord(b);
@@ -5548,6 +5564,7 @@ async function validateTripItinerary(t, documents, env, opts = {}) {
                 code: "tight_transfer",
                 severity: "warn",
                 day: dk,
+                route: routeTag,
                 sid: b.sid,
                 name: `${a.name} → ${b.name}`,
                 message: `兩點直線距離約 ${distKm.toFixed(1)} km，間隔僅 ${gapMin} 分（預估需 ${needMin} 分以上）`

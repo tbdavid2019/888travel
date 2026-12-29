@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.19.1] - 2026-12-29
+
+### Fixed
+- **行程驗證多路線重疊誤判修正（`validateTripItinerary` / `validateTripLocal`）**：
+  - 修正當主行程未特別填寫 `route`（預設為 `""`），而同日另排了雨天備案（如 `route: "rain"`）或 `plan_b` / `backup` 等替代路線時，驗證誤將兩條互斥路線判定為同時段重疊（`time_overlap`）的問題。
+  - 現在僅檢查「同路線內部的重疊」（`""` vs `""`、`"sunny"` vs `"sunny"`、`"rain"` vs `"rain"`）及固定交通班次（`flight` / `rail`）與路線間的衝突，並支援 `POST /api/v1/trips/:id/validate` 傳入 `route` 篩選單一路線驗證。
+
 ## [2.19.0] - 2026-12-29
 
 ### Added

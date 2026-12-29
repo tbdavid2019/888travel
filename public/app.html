@@ -3074,7 +3074,13 @@
   function validateTripLocal(t){
     var issues = [], undecided = isUndecided(t), segs = (t.segments || []).filter(function(s){ return s && !s.unscheduled; }).slice().sort(segCmp);
     function parseMin(str){ var m = /^(\d{1,2}):(\d{2})/.exec(String(str || "").trim()); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; }
-    function rCompat(a, b){ var ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route); return !ra || !rb || ra === rb; }
+    function rCompat(a, b){
+      var ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route);
+      if(ra && rb) return ra === rb;
+      if(!ra && !rb) return true;
+      var untagged = ra ? b : a;
+      return Boolean(untagged && (untagged.type === "flight" || untagged.type === "rail"));
+    }
     var byDay = {};
     segs.forEach(function(s){
       if(s.type === "hotel") return;
