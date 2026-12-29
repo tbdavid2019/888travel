@@ -63,7 +63,13 @@ interface Trip {
   versionTag?: string;     // Optional version label (e.g., "2天版", "3天深度版")
   label: string;           // Trip title / label (e.g., "Tokyo Autumn")
   notes: string;           // Free-text notes
+  timezone?: string;       // Destination IANA timezone (e.g., "Asia/Tokyo")
+  homeTimezone?: string;   // Home IANA timezone for dual-clock comparison
+  currency?: string;       // ISO currency code for live FX widget (e.g., "JPY")
   segments: Segment[];     // Embedded itinerary items
+  links?: TripLink[];      // Reference bookmarks & friend recommendations
+  attachments?: AttachmentRef[]; // Tickets, passes, docs in KV Vault
+  logs?: FieldLog[];       // Field notes, avoid warnings, audio/video reflections
   photo?: string;          // Custom photo URL or blank for auto-destination photo
   calEventId?: string;     // Synced Google Calendar event ID
   updatedAt?: number;      // Epoch millisecond timestamp
@@ -75,9 +81,10 @@ interface Trip {
 interface Segment {
   sid: string;             // Unique segment ID
   source: "manual" | "calendar" | "gmail";
-  type: "flight" | "hotel" | "car" | "ride" | "rail" | "other";
+  type: "flight" | "hotel" | "restaurant" | "car" | "ride" | "rail" | "hike" | "other";
   name: string;            // Plan title (e.g., "BR198 TPE to NRT", "Hotel Gracery")
   address?: string;        // Location, address, or route
+  note?: string;           // Operational notes, booking/seat details
   start?: string;          // Start date or datetime (YYYY-MM-DD or YYYY-MM-DDTHH:mm)
   end?: string;            // End date or datetime
   day?: number;            // 1-indexed relative day for undated drafts (Day 1, Day 2, ...)
@@ -85,13 +92,18 @@ interface Segment {
   startTime?: string;      // Optional HH:mm start time for undated drafts
   endTime?: string;        // Optional HH:mm end time for undated drafts
   conf?: string;           // Confirmation / booking reference number
+  videoUrl?: string;       // Optional YouTube or trail route video URL
+  gpx?: object;            // Parsed GPX distance, elevation, and DIN 33466 duration
+  menu?: object;           // Restaurant menu items & pre-order quantities
+  attachments?: AttachmentRef[]; // Tickets, passes, PDFs, or trail videos
+  fallback?: object;       // Contingency backup plan (swappable in 1 click)
 }
 ```
 
 ### 🛡️ Invariant Rules
 1. **Manual Plans are Sacred**: Any plan with `source: "manual"` was entered by the user by hand. **No background sync, Google sync, or Gmail AI parsing may EVER overwrite, modify, or delete a manual plan.**
 2. **Deduplication**: Ingested segments from Calendar/Gmail deduplicate strictly by `conf` or signature hash.
-3. **Data Layer Purity**: Internal string literals (`"flight"`, `"hotel"`, `"manual"`, `"calendar"`) must **NEVER** be translated in the data store. Only the UI display layer performs localization.
+3. **Data Layer Purity**: Internal string literals (`"flight"`, `"hotel"`, `"restaurant"`, `"hike"`, `"manual"`, `"calendar"`) must **NEVER** be translated in the data store. Only the UI display layer performs localization.
 
 ---
 
@@ -104,6 +116,7 @@ interface Segment {
   ```css
   font-family: 'JetBrains Mono', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", monospace, sans-serif;
   ```
+- **Minimum Readability**: Follow Apple HIG for Traditional Chinese UI — CJK body/caption labels must remain legible (`>= 14px` in mobile/desktop cards and navigation controls). Avoid redundant AI-slop bullets, helper banners, or cluttered buttons.
 - **Terminology Consistency**:
   - `Upcoming` ➡️ `即將啟程`
   - `Past` ➡️ `歷史回憶`
@@ -116,19 +129,29 @@ interface Segment {
 
 ---
 
-## 5. Backend Architecture (`worker.js`)
+## 5. Backend Architecture & Agent Discovery (`worker.js`)
 
-- **Routing**:
-  - `GET /trips`: Returns all trips from KV.
-  - `POST /trips`: Upserts a trip, merging manual segments with synced segments.
+- **App & Public Routes**:
+  - `GET /trips`, `POST /trips`: Trip CRUD & calendar/manual segment merge.
   - `POST /sync`: Pulls events from Google Calendar and recent confirmation emails from Gmail.
-  - `POST /auth/login`, `POST /auth/logout`, `GET /auth/status`: Single-user / multi-tenant email + password, OTP, and WebAuthn Passkey session management (`/auth/passkeys/*`).
+  - `POST /auth/login`, `POST /auth/logout`, `GET /auth/status`, `/auth/passkeys/*`: Email + password, OTP, and WebAuthn Passkey session management.
   - `POST /ics/token` & `GET /cal.ics`: Private subscribed calendar feed.
-  - `POST /trips/share`: Generates temporary or persistent read-only companion link.
+  - `POST /trips/share` & `GET /t/:token`: Generates temporary or persistent read-only companion link.
+  - `GET /taiwan/travel`, `/taiwan/travel/detail`, `/taiwan/photo`: On-demand Taiwan Tourism Open Data proxy (`media.taiwan.net.tw`).
+- **Agent API & Discovery Endpoints**:
+  - `/api/v1/*` (`status`, `trips`, `trips/:id/set-dates`, `segments`, `swap-fallback`, `links`, `logs`, `menu`, `export`, `files`, `gpx/parse`, `ingest`, `places/*`, `taiwan/*`, `wishes`, `sync`, `backups`, `copilot/chat`).
+  - `/llms.txt` (`LLMS_TXT`), `/llms-full.txt` (`LLMS_FULL_TXT`), `/skill.md` (`SKILL_MD`).
 - **Crons**:
   - Hourly: Scans Gmail for new `+trip` forwarded bookings.
   - Daily (18:00 UTC): Full Calendar + Gmail synchronization.
   - Weekly (Sunday): Full KV data snapshot backup (retaining last 4 weeks).
+
+### ⚠️ Agent API, `llms.txt` & `skill.md` Sync Rule (MANDATORY — NEVER SKIP)
+External LLM agents cache instructions across sessions. **Whenever ANY commit adds, modifies, or removes an `/api/v1/*` endpoint, schema field, capability, or feature in `worker.js` or `travel-app.html`, agents MUST update ALL FOUR discovery surfaces in `worker.js` BEFORE committing:**
+1. **`API_VERSION`** (top of `worker.js`): Bump the semantic version (`const API_VERSION = "x.y.z"`). Never hardcode stale version strings inside headers or doc templates — always interpolate `${API_VERSION}`.
+2. **`GET /api/v1/status`**: Ensure `capabilities[]` includes any new capability flag (and mirror that list in `LLMS_FULL_TXT`'s `/api/v1/status` example JSON).
+3. **`LLMS_TXT`** (`/llms.txt`): Update `## Key Capabilities & Rules`, `### Endpoints Index`, and verify the top `⚠️ MANDATORY: Re-Fetch Latest Docs` block instructs agents to re-fetch `/llms.txt`, `/skill.md`, and `/llms-full.txt` on every new session or version change.
+4. **`LLMS_FULL_TXT` (`/llms-full.txt`) & `SKILL_MD` (`/skill.md`)**: Document all updated schemas, query/body parameters, tool actions, and operational guidelines so `/llms.txt`, `/llms-full.txt`, and `/skill.md` are 100% in sync with live routes.
 
 ---
 
@@ -137,10 +160,10 @@ interface Segment {
 1. **No Secrets in Source Code**:
    - Local dev secrets must live in `.dev.vars` (must remain gitignored).
    - Production secrets configured exclusively via `wrangler secret put` (`ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, etc.).
-2. **Pre-Commit Verification**:
-   - Always run a JavaScript syntax validation test on inline `<script>` tags across all HTML files before committing:
+2. **Pre-Commit Verification (ALL checks must pass before committing)**:
+   - Run syntax validation on `worker.js`, `sw.js`, and inline `<script>` tags across HTML files:
      ```bash
-     node -e "
+     node --check worker.js && node --check sw.js && node -e "
      const fs = require('fs'), vm = require('vm');
      ['travel-app.html', 'public/app.html'].forEach(f => {
        const scriptMatch = fs.readFileSync(f, 'utf8').match(/<script>([\s\S]*?)<\/script>/);
@@ -151,8 +174,31 @@ interface Segment {
      ```
    - Ensure the Mirror Rule holds with 100% byte equality:
      ```bash
-     cmp travel-app.html public/app.html && cmp website/index.html public/index.html && cmp manifest.webmanifest public/manifest.webmanifest
+     cmp travel-app.html public/app.html && cmp website/index.html public/index.html && cmp manifest.webmanifest public/manifest.webmanifest && cmp sw.js public/sw.js
      ```
-3. **Commit Messages**:
+   - **Verify Agent Discovery Sync (`llms.txt`, `llms-full.txt`, `skill.md`, `API_VERSION`)**:
+     ```bash
+     node -e "
+     const fs = require('fs');
+     const src = fs.readFileSync('worker.js', 'utf8');
+     const ver = src.match(/const API_VERSION\s*=\s*\"([^\"]+)\"/);
+     if (!ver) throw new Error('Missing API_VERSION');
+     const llms = src.match(/const LLMS_TXT = \`([\s\S]*?)\n\`;/)?.[1] || '';
+     const full = src.match(/const LLMS_FULL_TXT = \`([\s\S]*?)\n\`;/)?.[1] || '';
+     const skill = src.match(/const SKILL_MD = \`([\s\S]*?)\n\`;/)?.[1] || '';
+     for (const [name, doc] of [['LLMS_TXT', llms], ['LLMS_FULL_TXT', full], ['SKILL_MD', skill]]) {
+       if (!doc.includes('\${API_VERSION}')) throw new Error(name + ' must interpolate \${API_VERSION}');
+       if (!doc.includes('/llms.txt') || !doc.includes('/skill.md') || !doc.includes('/llms-full.txt')) {
+         throw new Error(name + ' missing re-fetch URLs');
+       }
+     }
+     for (const ep of ['/api/v1/status','/api/v1/trips','/api/v1/trips/:id/set-dates','/api/v1/taiwan/travel','/api/v1/gpx/parse','/api/v1/ingest','/api/v1/files','/api/v1/trips/:id/logs','/api/v1/trips/:id/links','/api/v1/trips/:id/segments/:sid/menu','/api/v1/trips/:id/export']) {
+       if (!full.includes(ep)) throw new Error('LLMS_FULL_TXT missing endpoint: ' + ep);
+     }
+     console.log('Discovery Sync OK: v' + ver[1]);
+     "
+     ```
+3. **Commit Messages & Changelog**:
    - Follow Conventional Commits (`feat(i18n): ...`, `fix(ui): ...`, `docs: ...`, `chore: ...`).
    - Keep `CHANGELOG.md` updated with notable changes under the current release header.
+   - Deploy to Cloudflare Workers via `git push origin main` (GitHub Actions `.github/workflows/deploy-worker.yml`).

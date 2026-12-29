@@ -60,6 +60,25 @@ jobs:
           cmp website/index.html public/index.html
           cmp manifest.webmanifest public/manifest.webmanifest
           echo "Mirrors OK"
+          node -e "
+            const fs = require('fs');
+            const src = fs.readFileSync('worker.js', 'utf8');
+            const ver = src.match(/const API_VERSION\s*=\s*\"([^\"]+)\"/);
+            if (!ver) throw new Error('Missing API_VERSION');
+            const llms = src.match(/const LLMS_TXT = \`([\s\S]*?)\n\`;/)?.[1] || '';
+            const full = src.match(/const LLMS_FULL_TXT = \`([\s\S]*?)\n\`;/)?.[1] || '';
+            const skill = src.match(/const SKILL_MD = \`([\s\S]*?)\n\`;/)?.[1] || '';
+            for (const [name, doc] of [['LLMS_TXT', llms], ['LLMS_FULL_TXT', full], ['SKILL_MD', skill]]) {
+              if (!doc.includes('\${API_VERSION}')) throw new Error(name + ' must interpolate \${API_VERSION}');
+              if (!doc.includes('/llms.txt') || !doc.includes('/skill.md') || !doc.includes('/llms-full.txt')) {
+                throw new Error(name + ' missing re-fetch URLs');
+              }
+            }
+            for (const ep of ['/api/v1/status','/api/v1/trips','/api/v1/trips/:id/set-dates','/api/v1/taiwan/travel','/api/v1/gpx/parse','/api/v1/ingest','/api/v1/files','/api/v1/trips/:id/logs','/api/v1/trips/:id/links','/api/v1/trips/:id/segments/:sid/menu','/api/v1/trips/:id/export']) {
+              if (!full.includes(ep)) throw new Error('LLMS_FULL_TXT missing endpoint: ' + ep);
+            }
+            console.log('Discovery Sync OK: v' + ver[1]);
+          "
 
       - name: Check Cloudflare API Token secret
         env:

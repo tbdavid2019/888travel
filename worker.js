@@ -7724,6 +7724,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`timezone\`, \`homeTimezone\`, \`currency\`, notes, and optional initial segments.
 - \`GET /api/v1/trips/:id\`: Retrieve single trip details by ID.
 - \`PUT /api/v1/trips/:id\`: Update trip destination, dates, \`timezone\`, \`homeTimezone\`, \`currency\`, photo, links, attachments, logs, or notes.
+- \`POST /api/v1/trips/:id/set-dates\`: Lock departure date on an undated draft trip and map relative \`day\` segments to calendar dates.
 - \`DELETE /api/v1/trips/:id\`: Delete a trip and its itinerary.
 - \`GET /api/v1/trips/:id/export\`: Export a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
 - \`POST /api/v1/trips/:id/links\`: Add or update a traveler reference link bookmark on a trip.
@@ -7819,6 +7820,8 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "homeTimezone": "Asia/Taipei",      // string (optional home TZ for dual-clock display)
   "currency": "JPY",                  // string (optional ISO currency code for FX rates)
   "photo": "https://example.com/p.jpg", // string (optional custom banner photo URL)
+  "links": [],                        // TripLink[] (optional reference bookmarks & friend recommendations)
+  "attachments": [],                  // AttachmentRef[] (optional tickets/passes/docs stored in KV Vault)
   "logs": [],                         // FieldLog[] (optional field notes, avoid lessons, audio/video recordings)
   "segments": [],                     // Segment[] (itinerary plans)
   "updatedAt": 1729000000000          // number (epoch timestamp ms)
@@ -7847,6 +7850,11 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "openNow": true,                    // boolean (optional current open status)
   "mapsUrl": "https://maps.google.com/?cid=123", // string (optional Google Maps link)
   "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",      // string (optional Google Place ID)
+  "attachments": [],                  // AttachmentRef[] (optional tickets, passes, PDFs, trail videos)
+  "menu": {                           // object (optional restaurant dishes & pre-order items)
+    "currency": "JPY",
+    "items": [{ "name": "Tonkotsu Ramen", "price": 980, "recommended": true, "qty": 1, "forWhom": "Me" }]
+  },
   "gpx": {                            // object (optional parsed GPX route & time analysis for hiking)
     "trackName": "Mt. Hehuan North Peak",
     "routeType": "loop",
@@ -7998,7 +8006,12 @@ Creates a new trip.
 - **Response**: \`201 Created\`
 
 #### \`PUT /api/v1/trips/:id\`
-Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`photo\`).
+Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`label\`, \`notes\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`photo\`).
+- **Response**: \`200 OK\`
+
+#### \`POST /api/v1/trips/:id/set-dates\`
+Locks a concrete departure date onto an undated multi-day draft trip (\`dateUndecided: true\`) and converts relative \`day\` segments into concrete calendar dates.
+- **Request Body**: \`{ "start": "2026-11-10", "end": "2026-11-12" }\` (\`end\` optional, defaults from \`days\`)
 - **Response**: \`200 OK\`
 
 #### \`DELETE /api/v1/trips/:id\`
@@ -8277,6 +8290,24 @@ Sets or updates restaurant menu items and pre-ordered quantities (\`{ "currency"
 
 #### \`GET /api/v1/trips/:id/export\`
 Exports a single trip dossier as Markdown (\`?format=markdown\`, default) or JSON (\`?format=json\`).
+
+---
+
+### 4.11 Taiwan Tourism Open Data (On-Demand Proxy)
+
+#### \`GET /api/v1/taiwan/travel\`
+On-demand search of Taiwan Tourism Administration Open Data (\`media.taiwan.net.tw\`) without storing bulky datasets locally.
+- **Query Params**: \`type\` (\`Attraction\` | \`Activity\` | \`Trail\` | \`Bicycle\` | \`Restaurant\` | \`Hotel\`), \`q\` (optional keyword filter), \`sort\` (\`id\` default), \`dir\` (\`descending\` default), \`page\` (1-based).
+- **Response**: \`200 OK\` returning \`{ ok: true, type, items: [{ id, uid, name, region, address, coverImage, url }] }\`.
+
+#### \`GET /api/v1/taiwan/travel/detail\`
+Fetches structured JSON metadata and open-licensed images for a Taiwan Tourism item.
+- **Query Params**: \`id\` (e.g. \`attraction_000123\`).
+- **Response**: \`200 OK\` returning \`{ ok: true, item: { id, name, description, region, town, address, openTime, tel, website, lat, lng, coverImage, images: [] } }\`.
+
+#### \`GET /api/v1/taiwan/photo\`
+Searches open-licensed Taiwan tourism photos (\`media.taiwan.net.tw\`) for a Chinese or Taiwan spot query (\`?q=阿里山\`).
+- **Response**: \`200 OK\` returning \`{ ok: true, query, photos: [{ url, title, source }] }\`.
 `;
 
 const SKILL_MD = `---
