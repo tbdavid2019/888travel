@@ -97,7 +97,7 @@ interface Segment {
   route?: string;          // Macro route tag ("sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom, "" = shared core)
   conf?: string;           // Confirmation / booking reference number
   videoUrl?: string;       // Optional YouTube or trail route video URL
-  gpx?: object;            // Parsed GPX distance, elevation, and DIN 33466 duration
+  gpx?: object;            // Parsed GPX distance, elevation, DIN 33466 duration, ep, and epPerHour
   spots?: SpotPin[];       // Multiple navigation pins / undecided "OR" candidate options
   menu?: object;           // Restaurant menu items & pre-order quantities
   attachments?: AttachmentRef[]; // Tickets, passes, PDFs, or trail videos

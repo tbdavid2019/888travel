@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.17.0";
+const API_VERSION = "2.18.0";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1723,7 +1723,7 @@ export default {
               end: gpx.recordedEnd || "",
               day: isUndecidedTrip(activeTrip) ? 1 : undefined,
               startTime: gpx.plannedStartTime || "06:00",
-              note: `${gpx.distanceKm} km · +${gpx.gainM}m / -${gpx.lossM}m`,
+              note: `${gpx.distanceKm} km · +${gpx.gainM}m / -${gpx.lossM}m${gpx.ep ? ` · EP ${gpx.ep}` : ""}${gpx.epPerHour ? ` (${gpx.epPerHour} EP/h)` : ""}`,
               gpx
             });
             activeTrip.segments = activeTrip.segments || [];
@@ -4503,8 +4503,24 @@ function sanitizeGpxPayload(raw) {
     wpts
   };
   if (!out.tracks.length && !out.distanceKm) return null;
+  const ef = calcGpxEffort(out);
+  out.ep = ef.ep;
+  if (ef.epPerHour !== null) out.epPerHour = ef.epPerHour;
   if (JSON.stringify(out).length > 260000) return null;
   return out;
+}
+
+function calcGpxEffort(g) {
+  if (!g) return { ep: 0, epPerHour: null, durSec: 0 };
+  const dist = Number(g.distanceKm) || 0;
+  const gain = Number(g.gainM) || 0;
+  const ep = Math.round((dist + gain / 100) * 10) / 10;
+  const pace = Number(g.paceFactor) || 1;
+  const est = Math.round((Number(g.estSec) || 0) * pace);
+  const recSec = Number(g.totalSec || g.movingSec) || 0;
+  const durSec = (g.hasTimestamps && recSec > 0) ? recSec : est;
+  const epPerHour = (ep > 0 && durSec > 0) ? (Math.round((ep / (durSec / 3600)) * 10) / 10) : null;
+  return { ep, epPerHour, durSec };
 }
 
 function sanitizeAttachmentRef(raw) {
@@ -5431,7 +5447,9 @@ function tripToMarkdown(t) {
         const durSec = g.movingSec || g.totalSec || Math.round((g.estSec || 0) * (g.paceFactor || 1));
         const durM = Math.round(durSec / 60);
         const durStr = durM >= 60 ? `${Math.floor(durM / 60)}h ${String(durM % 60).padStart(2, "0")}m` : `${durM}m`;
-        lines.push(`- **GPX Trail**: ${Number(g.distanceKm).toFixed(2)} km · +${Math.round(g.gainM || 0)}m / -${Math.round(g.lossM || 0)}m${g.maxEleM != null ? ` · Max ${Math.round(g.maxEleM)}m` : ""}${durStr ? ` · ${g.hasTimestamps ? "" : "~"}${durStr}` : ""}`);
+        const ef = calcGpxEffort(g);
+        const epStr = ef.ep ? ` · EP ${ef.ep.toFixed(1)}${ef.epPerHour !== null ? ` (${ef.epPerHour.toFixed(1)} EP/h)` : ""}` : "";
+        lines.push(`- **GPX Trail**: ${Number(g.distanceKm).toFixed(2)} km · +${Math.round(g.gainM || 0)}m / -${Math.round(g.lossM || 0)}m${g.maxEleM != null ? ` · Max ${Math.round(g.maxEleM)}m` : ""}${durStr ? ` · ${g.hasTimestamps ? "" : "~"}${durStr}` : ""}${epStr}`);
       }
       if (s.menu && Array.isArray(s.menu.items) && s.menu.items.length) {
         const cur = s.menu.currency || "";
@@ -6491,12 +6509,14 @@ function shareTripHtml(t) {
       const g = s.gpx;
       const durSec = g.movingSec || g.totalSec || Math.round((g.estSec || 0) * (g.paceFactor || 1));
       const durStr = fmtDurShort(durSec);
+      const ef = calcGpxEffort(g);
       gpxHtml = '<div class="gpx-box">'
         + '<div class="gpx-chips">'
         + '<span>📏 ' + Number(g.distanceKm).toFixed(1) + ' km</span>'
         + '<span>⛰️ +' + Math.round(g.gainM || 0) + 'm / -' + Math.round(g.lossM || 0) + 'm</span>'
         + (g.maxEleM !== null && g.maxEleM !== undefined ? '<span>🔺 ' + Math.round(g.maxEleM) + 'm</span>' : '')
         + (durStr ? '<span>⏱️ ' + (g.hasTimestamps ? '' : '~') + durStr + '</span>' : '')
+        + (ef.ep ? '<span>⚡ EP ' + ef.ep.toFixed(1) + (ef.epPerHour !== null ? ' · ' + ef.epPerHour.toFixed(1) + ' EP/h' : '') + '</span>' : '')
         + '</div>'
         + gpxSparkline(g)
         + '</div>';
@@ -8111,7 +8131,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 10. **In-App AI Copilot Chat**: Query 888travel's internal AI travel assistant with active trip context to generate structured proposal cards (\`POST /api/v1/copilot/chat\`).
 11. **Manual Invariant Protection**: All items created via the Agent API are stamped with \`source: "manual"\`. They will NEVER be overwritten or deleted by automated background calendar or email synchronization.
 12. **Instance Health & Status**: Inspect instance health, version, trip counts, and active integration flags (\`GET /api/v1/status\`).
-13. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and stream tickets/passes (\`kind: "ticket"|"pass"\`, optional \`shareable\`), PDFs, screenshots, videos (\`video/mp4|mov|webm\`), audio recordings (\`audio/m4a|mp3|wav\`), Markdown/DOCX docs, and GPX trails (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
+13. **KV Travel File Vault & GPX Parser**: Upload, download, preview, and stream tickets/passes (\`kind: "ticket"|"pass"\`, optional \`shareable\`), PDFs, screenshots, videos (\`video/mp4|mov|webm\`), audio recordings (\`audio/m4a|mp3|wav\`), Markdown/DOCX docs, and GPX trails with Effort Point (\`EP\`) & Speed Index (\`EP/H\`) (\`GET\`/\`POST\`/\`DELETE /api/v1/files\`, \`POST /api/v1/gpx/parse\`).
 14. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
 15. **Reference Links, Trail Videos, Pre-Orders & Field Logs**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), attach YouTube/video trail links (\`videoUrl\`), record post-visit lessons/avoid notes with voice/video media (\`POST\`/\`DELETE /api/v1/trips/:id/logs\`), pre-select restaurant dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export Markdown (\`GET /api/v1/trips/:id/export\`).
 
@@ -8144,7 +8164,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - \`POST /api/v1/files\`: Upload a file (ticket/pass, video, audio, PDF, image, Markdown, DOCX, GPX) via \`multipart/form-data\` or JSON (\`contentBase64\`/\`text\`), optionally setting \`shareable\` and attaching to \`tripId\`/\`sid\`.
 - \`GET /api/v1/files/:fid\`: Download or inline-stream a stored file (\`?download=1\` forces attachment download).
 - \`DELETE /api/v1/files/:fid\`: Delete a file from KV and unlink from trips/segments.
-- \`POST /api/v1/gpx/parse\`: Parse GPX XML on the server into distance/elevation/DIN 33466 duration/splits (\`apply=true\` creates a \`hike\` segment).
+- \`POST /api/v1/gpx/parse\`: Parse GPX XML on the server into distance/elevation/DIN 33466 duration/splits plus Effort Point (\`ep\`) & Speed Index (\`epPerHour\`) (\`apply=true\` creates a \`hike\` segment).
 - \`POST /api/v1/ingest\`: Multimodal & document ingestion for flight screenshots, PDFs, Markdown, DOCX, URLs, GPX, and restaurant menus.
 - \`POST /api/v1/places/search\`: Search Google Places for verified venues, ratings, reviews, open status.
 - \`POST /api/v1/places/details\`: Fetch details for a specific Google Place ID.
@@ -8287,7 +8307,9 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
     "maxEleM": 3422,
     "estSec": 8880,
     "paceFactor": 1,
-    "plannedStartTime": "06:00"
+    "plannedStartTime": "06:00",
+    "ep": 7.8,                        // Effort Point = distanceKm + (gainM / 100)
+    "epPerHour": 3.2                  // Speed Index = ep / (totalSec_or_estSec / 3600)
   },
   "fallback": {                       // object (optional contingency alternative)
     "name": "Afuri Ramen Harajuku",
@@ -8687,7 +8709,7 @@ Downloads or previews a stored file. Pass \`?download=1\` to force \`Content-Dis
 Deletes a file blob from KV and unlinks its attachment reference from any trip or segment.
 
 #### \`POST /api/v1/gpx/parse\`
-Server-side GPX track/route/time parser. Accepts raw GPX XML (\`Content-Type: application/gpx+xml\`) or JSON \`{ "xml": "...", "fileName": "trail.gpx", "timezone": "Asia/Taipei", "tripId": "...", "apply": true }\`. Computes distance, 3m-hysteresis gain/loss, DIN 33466 duration, moving vs. rest time, and waypoint splits.
+Server-side GPX track/route/time parser. Accepts raw GPX XML (\`Content-Type: application/gpx+xml\`) or JSON \`{ "xml": "...", "fileName": "trail.gpx", "timezone": "Asia/Taipei", "tripId": "...", "apply": true }\`. Computes distance, 3m-hysteresis gain/loss, DIN 33466 duration, moving vs. rest time, waypoint splits, **Effort Point** (\`ep = distanceKm + gainM / 100\`), and **Speed Index** (\`epPerHour = ep / hours\`, using actual watch elapsed time when timestamps exist or \`estSec * paceFactor\`).
 
 ---
 
@@ -8989,7 +9011,7 @@ Manage binary & text travel artifacts (tickets/passes with \`shareable\`, trail 
 - **Methods**: \`POST /api/v1/files\`, \`GET /api/v1/files\`, \`GET /api/v1/files/:fid\`, \`DELETE /api/v1/files/:fid\`
 
 ### 21. \`parse_gpx\`
-Parse \`.gpx\` XML into simplified track geometry, elevation gain/loss, DIN 33466 hiking time, and waypoint splits (\`apply: true\` creates a \`hike\` segment).
+Parse \`.gpx\` XML into simplified track geometry, elevation gain/loss, DIN 33466 hiking time, waypoint splits, **Effort Point** (\`ep = distanceKm + gainM / 100\`), and **Speed Index** (\`epPerHour = ep / hours\`) (\`apply: true\` creates a \`hike\` segment).
 - **Method**: \`POST /api/v1/gpx/parse\`
 
 ### 22. \`ingest_artifact\`

@@ -960,6 +960,12 @@
   .gpx-stat .k{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:3px}
   .gpx-stat .v{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);line-height:1.2}
   .gpx-stat .s{font-family:var(--mono);font-size:13px;color:#0F766E;margin-top:2px}
+  .gpx-ep-bar{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;background:var(--card);border:1px solid rgba(13,148,136,.28);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+  .gpx-ep-grp{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .gpx-ep-lbl{font-size:14px;font-weight:700;color:var(--muted)}
+  .gpx-ep-val{font-family:var(--mono);font-size:18px;font-weight:800;color:#0F766E}
+  .gpx-ep-sub{font-family:var(--mono);font-size:13.5px;color:var(--muted)}
+  .gpx-ep-tier{font-size:13.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(13,148,136,.12);color:#0F766E}
   .gpx-map-box{position:relative;width:100%;height:230px;background:#EAE5D9;background-image:linear-gradient(rgba(22,19,12,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(22,19,12,.05) 1px,transparent 1px);background-size:24px 24px;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
   .gpx-map-tiles{position:absolute;inset:0;pointer-events:none;opacity:.88}
   .gpx-map-tiles img{position:absolute;width:256px;height:256px;max-width:none;user-select:none}
@@ -2767,7 +2773,7 @@
     var recStart = hasTimestamps ? fmtEpochInTz(firstMs, tz) : "";
     var recEnd = hasTimestamps ? fmtEpochInTz(lastMs, tz) : "";
 
-    return {
+    var gpxOut = {
       fileName: String(fileName || "").slice(0, 120),
       trackName: trackName.slice(0, 120),
       routeType: routeType,
@@ -2796,6 +2802,35 @@
       tracks: simplifiedTracks,
       wpts: cleanWpts
     };
+    var gEf = calcGpxEffort(gpxOut);
+    gpxOut.ep = gEf.ep;
+    if(gEf.epPerHour !== null) gpxOut.epPerHour = gEf.epPerHour;
+    return gpxOut;
+  }
+  function calcGpxEffort(g, optPace, forceEst){
+    if(!g) return { ep: 0, epPerHour: null, durSec: 0, distPart: 0, climbPart: 0 };
+    var dist = Number(g.distanceKm) || 0;
+    var gain = Number(g.gainM) || 0;
+    var ep = Math.round((dist + gain / 100) * 10) / 10;
+    var pace = optPace || Number(g.paceFactor) || 1;
+    var est = Math.round((Number(g.estSec) || 0) * pace);
+    var recSec = Number(g.totalSec || g.movingSec) || 0;
+    var durSec = (!forceEst && g.hasTimestamps && recSec > 0) ? recSec : est;
+    var epPerHour = (ep > 0 && durSec > 0) ? (Math.round((ep / (durSec / 3600)) * 10) / 10) : null;
+    return {
+      ep: ep,
+      epPerHour: epPerHour,
+      durSec: durSec,
+      distPart: Math.round(dist * 10) / 10,
+      climbPart: Math.round((gain / 100) * 10) / 10
+    };
+  }
+  function epTierLabel(ep, distKm){
+    if(ep >= 75) return isZH() ? "硬漢縱走級" : "Extreme";
+    if(ep >= 50) return isZH() ? "高山困難級" : "Hard";
+    if(ep >= 30) return isZH() ? ((Number(distKm) || 0) >= 21 ? "進階單攻（長距）" : "進階路線") : "Challenging";
+    if(ep >= 15) return isZH() ? "中級健行" : "Moderate";
+    return isZH() ? "輕鬆入門" : "Easy";
   }
   function buildGpxFileXml(g, title){
     var name = (title || (g && g.trackName) || "888travel-route").replace(/[<>&]/g, "");
@@ -2818,9 +2853,11 @@
   function gpxSummaryLine(g){
     if(!g) return "";
     var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+    var ef = calcGpxEffort(g);
     return Number(g.distanceKm || 0).toFixed(1) + " km · +" + Math.round(g.gainM || 0) + "m / -" + Math.round(g.lossM || 0) + "m" +
       (g.maxEleM != null ? (" · " + (isZH() ? "最高 " : "Max ") + Math.round(g.maxEleM) + "m") : "") +
-      (durSec ? (" · " + (g.hasTimestamps ? "" : "~") + fmtGpxDur(durSec)) : "");
+      (durSec ? (" · " + (g.hasTimestamps ? "" : "~") + fmtGpxDur(durSec)) : "") +
+      (ef.ep ? (" · EP " + ef.ep.toFixed(1) + (ef.epPerHour != null ? (" (" + ef.epPerHour.toFixed(1) + " EP/h)") : "")) : "");
   }
 
   
@@ -3080,11 +3117,13 @@
     if(s.gpx && s.gpx.distanceKm){
       var g = s.gpx;
       var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+      var ef = calcGpxEffort(g);
       gpxBar = '<div class="gpx-mini-bar">'+
         '<span class="gpx-pill">'+lucideIcon('route',12)+' '+Number(g.distanceKm).toFixed(1)+' km</span>'+
         '<span class="gpx-pill">'+lucideIcon('trending-up',12)+' +'+Math.round(g.gainM||0)+'m / -'+Math.round(g.lossM||0)+'m</span>'+
         (g.maxEleM!=null?'<span class="gpx-pill">'+lucideIcon('mountain',12)+' '+Math.round(g.maxEleM)+'m</span>':'')+
         (durSec?'<span class="gpx-pill">'+lucideIcon('timer',12)+' '+(g.hasTimestamps?'':'~')+fmtGpxDur(durSec)+'</span>':'')+
+        (ef.ep?'<span class="gpx-pill">⚡ EP '+ef.ep.toFixed(1)+(ef.epPerHour!=null?' · '+ef.epPerHour.toFixed(1)+'/h':'')+'</span>':'')+
       '</div>';
     }
     var metaPills = "";
@@ -3255,7 +3294,8 @@
     if(gpxSegs.length){
       var sumKm=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.distanceKm)||0);},0);
       var sumGain=gpxSegs.reduce(function(a,s){return a+(Number(s.gpx.gainM)||0);},0);
-      gpxChip='<span class="gpx-trip-chip">🥾 '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m</span>';
+      var sumEp=Math.round((sumKm+sumGain/100)*10)/10;
+      gpxChip='<span class="gpx-trip-chip">🥾 '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m'+(sumEp?' · ⚡ EP '+sumEp.toFixed(1):'')+'</span>';
     }
     var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期":"Pick departure date")+'">📅 '+(isZH()?"決定日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
@@ -3817,7 +3857,8 @@
     if(gpxSegs.length){
       var sumKm = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.distanceKm) || 0); }, 0);
       var sumGain = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.gainM) || 0); }, 0);
-      gpxBadge = '<span class="focus-gpx-chip">🥾 ' + sumKm.toFixed(1) + ' km · +' + Math.round(sumGain) + 'm</span>';
+      var sumEp = Math.round((sumKm + sumGain / 100) * 10) / 10;
+      gpxBadge = '<span class="focus-gpx-chip">🥾 ' + sumKm.toFixed(1) + ' km · +' + Math.round(sumGain) + 'm' + (sumEp ? (' · ⚡ EP ' + sumEp.toFixed(1)) : '') + '</span>';
     }
     if(focusDayFilter !== "all" && !dayMap[focusDayFilter]) focusDayFilter = "all";
 
@@ -3929,11 +3970,13 @@
         if(s.gpx && s.gpx.distanceKm){
           var g = s.gpx;
           var durSec = g.hasTimestamps ? (g.movingSec || g.totalSec) : Math.round((g.estSec || 0) * (g.paceFactor || 1));
+          var ef = calcGpxEffort(g);
           gpxBar = '<div class="gpx-mini-bar">'+
             '<span class="gpx-pill">'+lucideIcon('route',12)+' '+Number(g.distanceKm).toFixed(1)+' km</span>'+
             '<span class="gpx-pill">'+lucideIcon('trending-up',12)+' +'+Math.round(g.gainM||0)+'m / -'+Math.round(g.lossM||0)+'m</span>'+
             (g.maxEleM!=null?'<span class="gpx-pill">'+lucideIcon('mountain',12)+' '+Math.round(g.maxEleM)+'m</span>':'')+
             (durSec?'<span class="gpx-pill">'+lucideIcon('timer',12)+' '+(g.hasTimestamps?'':'~')+fmtGpxDur(durSec)+'</span>':'')+
+            (ef.ep?'<span class="gpx-pill">⚡ EP '+ef.ep.toFixed(1)+(ef.epPerHour!=null?' · '+ef.epPerHour.toFixed(1)+'/h':'')+'</span>':'')+
           '</div>';
         }
         var videoHtml = "";
@@ -4657,6 +4700,8 @@
     var speedVal = (g.distanceKm && activeDur) ? (g.distanceKm / (activeDur / 3600)).toFixed(1) + " km/h" : "—";
     var climbRate = (g.gainM && activeDur) ? Math.round(g.gainM / (activeDur / 3600)) + " m/h" : "—";
     var defStart = normTime(s.startTime || getSegTime(s.start) || g.plannedStartTime || "06:00") || "06:00";
+    var ef = calcGpxEffort(g);
+    var epTier = epTierLabel(ef.ep, g.distanceKm);
 
     var durTitle = g.hasTimestamps ? (isZH() ? "移動時間 (實測)" : "Moving Time") : (isZH() ? "預估步行時間" : "Est. Hiking Time");
     var durMain = (g.hasTimestamps ? "" : "~") + fmtGpxDur(activeDur);
@@ -4690,6 +4735,19 @@
         '<div class="gpx-stat"><div class="k">'+(isZH()?"累計爬升 / 下降":"Ascent / Descent")+'</div><div class="v">+'+Math.round(g.gainM||0)+' / -'+Math.round(g.lossM||0)+'m</div><div class="s">'+eleRangeSub+'</div></div>'+
         '<div class="gpx-stat"><div class="k">'+durTitle+'</div><div class="v" id="gpxEstStatVal">'+durMain+'</div><div class="s" id="gpxEstStatSub">'+durSub+'</div></div>'+
         '<div class="gpx-stat"><div class="k">'+(isZH()?"均速 / 爬升率":"Avg Speed / Climb")+'</div><div class="v" id="gpxSpeedVal">'+speedVal+'</div><div class="s" id="gpxClimbRateVal">'+climbRate+'</div></div>'+
+      '</div>'+
+      '<div class="gpx-ep-bar">'+
+        '<div class="gpx-ep-grp">'+
+          '<span class="gpx-ep-lbl">⚡ '+(isZH()?"耗力指數 EP":"Effort (EP)")+'</span>'+
+          '<span class="gpx-ep-val" id="gpxEpVal">'+ef.ep.toFixed(1)+'</span>'+
+          '<span class="gpx-ep-tier">'+esc(epTier)+'</span>'+
+          '<span class="gpx-ep-sub">('+(ef.distPart.toFixed(1)+' + '+ef.climbPart.toFixed(1))+')</span>'+
+        '</div>'+
+        '<div class="gpx-ep-grp">'+
+          '<span class="gpx-ep-lbl">🔥 '+(isZH()?"速度指標":"Efficiency")+'</span>'+
+          '<span class="gpx-ep-val" id="gpxEphVal">'+(ef.epPerHour!==null?(ef.epPerHour.toFixed(1)+' EP/h'):'—')+'</span>'+
+          '<span class="gpx-ep-sub" id="gpxEpSub">'+(g.hasTimestamps&&ef.durSec?(isZH()?("總耗時 "+fmtGpxDur(ef.durSec)):("elapsed "+fmtGpxDur(ef.durSec))):(isZH()?("配速 "+pace+"x"):("pace "+pace+"x")))+'</span>'+
+        '</div>'+
       '</div>'+
       '<div class="gpx-map-box" id="gpxMapBox">'+
         '<div class="gpx-map-tiles" id="gpxMapTiles"></div>'+
@@ -4962,11 +5020,20 @@
       var statSub = document.getElementById("gpxEstStatSub");
       var speedEl = document.getElementById("gpxSpeedVal");
       var climbEl = document.getElementById("gpxClimbRateVal");
+      var ephEl = document.getElementById("gpxEphVal");
+      var epSubEl = document.getElementById("gpxEpSub");
       if(useEstMode && statVal && statSub){
         statVal.textContent = "~" + fmtGpxDur(simTotal);
         statSub.textContent = (isZH() ? "標準參考 " : "Std 1.0x ") + fmtGpxDur(g.estSec) + " · " + curPace + "x";
         if(speedEl && g.distanceKm && simTotal) speedEl.textContent = (g.distanceKm / (simTotal / 3600)).toFixed(1) + " km/h";
         if(climbEl && g.gainM && simTotal) climbEl.textContent = Math.round(g.gainM / (simTotal / 3600)) + " m/h";
+      }
+      var efLive = calcGpxEffort(g, curPace, useEstMode);
+      if(ephEl) ephEl.textContent = efLive.epPerHour !== null ? (efLive.epPerHour.toFixed(1) + " EP/h") : "—";
+      if(epSubEl){
+        epSubEl.textContent = (!useEstMode && g.hasTimestamps && efLive.durSec)
+          ? (isZH() ? ("總耗時 " + fmtGpxDur(efLive.durSec)) : ("elapsed " + fmtGpxDur(efLive.durSec)))
+          : (isZH() ? ("模擬配速 " + curPace + "x") : ("pace " + curPace + "x"));
       }
     }
     renderSplitsTable();
@@ -4990,6 +5057,9 @@
         var durSec = useEstMode ? Math.round((g.estSec || 0) * curPace) : (g.totalSec || g.movingSec || g.estSec || 0);
         g.paceFactor = curPace;
         g.plannedStartTime = startClock;
+        var efApplied = calcGpxEffort(g, curPace, useEstMode);
+        g.ep = efApplied.ep;
+        if(efApplied.epPerHour !== null) g.epPerHour = efApplied.epPerHour;
         var endClockRaw = fmtGpxClockFromBase(startClock, durSec);
         var endHHMM = endClockRaw.slice(0, 5);
         var dayPlusM = /\(\+(\d+)d\)/.exec(endClockRaw);

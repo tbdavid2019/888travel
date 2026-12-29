@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.18.0] - 2026-12-29
+
+### Added
+- **GPX Hiking Effort Point (`EP`) & Speed Index (`EP/H`) Analytics**:
+  - Computes Effort Point (`EP = distanceKm + gainM / 100`) and Speed Index (`EP/H = ep / hours`, preferring actual watch total elapsed duration when timestamps are present or simulated DIN 33466 duration across `0.75x / 1.0x / 1.25x / 1.5x` pace multipliers).
+  - Displays `⚡ EP` and `EP/h` badges on Trip cards, Focus Hero summary, Segment itinerary pills, interactive GPX Dashboard (with live updates on pace switching and difficulty tier context), Share Page timeline, and Markdown export.
+  - Server-side `sanitizeGpxPayload`, `parseGpxXmlServer`, and `POST /api/v1/gpx/parse` auto-compute and persist `gpx.ep` and `gpx.epPerHour`, synced across `/llms.txt`, `/llms-full.txt`, and `/skill.md`.
+
 ## [2.17.0] - 2026-12-29
 
 ### Added / 單日獨立路線切換（`Trip.dayRoutes`）與無限多路線情境說明強化
