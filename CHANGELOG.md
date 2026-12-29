@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.17.0] - 2026-12-29
+
+### Added / 單日獨立路線切換（`Trip.dayRoutes`）與無限多路線情境說明強化
+- **單日獨立路線切換（`Trip.dayRoutes`）**：
+  - 解決多日旅程「D1 晴天、D2 下雨＋休館改第 3 備案、D3 遇停飛改延泊第 4 備案（或切回晴天）」需逐日獨立切換的需求，不用把整趟旅程硬切同一條路線。
+  - 在 [PWA 焦點模式](file:///home/antigravity/tbdavid2019/888travel/travel-app.html) 與 [唯讀分享頁](file:///home/antigravity/tbdavid2019/888travel/worker.js) 每一天的日期標題列新增該日專屬路線切換膠囊（點擊即儲存 `Trip.dayRoutes[date]`），氣象雨天快切亦只切換實際下雨的日子。
+- **預設路線擴增與 Agent Discovery 釐清（`v2.17.0`）**：
+  - 細項選單新增 `🧭 大路線 C`（`plan_c`）與 `🛡️ 備用／突發應變（停飛・休館）`（`backup`），並保留無限自訂路線名稱。
+  - 重寫 [worker.js](file:///home/antigravity/tbdavid2019/888travel/worker.js) 之 `/llms.txt`、`/llms-full.txt` 與 `/skill.md`（加入跨日多路線實戰範例及 `dayRoutes` 規格），明確區分「多日／單日全套大路線切換」與「單點 `fallback` 備案」，避免外部 LLM Agent 誤以為僅支援單點備案。
+
 ## [2.16.0] - 2026-12-29
 
 ### Added / 未定行程口袋與雨天／整修備案・大路線切換

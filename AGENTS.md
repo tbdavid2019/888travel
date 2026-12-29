@@ -61,7 +61,8 @@ interface Trip {
   dateUndecided?: boolean; // True for undated multi-day draft versions
   days?: number;           // Planned trip length in days (e.g., 2, 3)
   versionTag?: string;     // Optional version label (e.g., "2天版", "3天深度版")
-  activeRoute?: string;    // Default macro route key ("sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom, "" = all)
+  activeRoute?: string;    // Default macro route key ("sunny"|"rain"|"plan_a"|"plan_b"|"plan_c"|"backup"|custom, "" = all)
+  dayRoutes?: Record<string, string>; // Per-day route overrides (YYYY-MM-DD or "D1"/"D2" -> route key)
   label: string;           // Trip title / label (e.g., "Tokyo Autumn")
   notes: string;           // Free-text notes
   timezone?: string;       // Destination IANA timezone (e.g., "Asia/Tokyo")

@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.16.0";
+const API_VERSION = "2.17.0";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1002,6 +1002,7 @@ export default {
             days: tripDayCount(t),
             versionTag: t.versionTag || "",
             activeRoute: normRouteKey(t.activeRoute),
+            dayRoutes: sanitizeDayRoutes(t.dayRoutes),
             label: t.label || "",
             notes: t.notes || "",
             timezone: t.timezone || "",
@@ -1040,6 +1041,7 @@ export default {
 
         const maxSegDay = initialSegs.reduce((mx, s) => s.unscheduled ? mx : Math.max(mx, s.endDay || s.day || 0), 0);
         const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || 0, maxSegDay || 0);
+        const cleanDr = sanitizeDayRoutes(body.dayRoutes);
 
         store.trips[id] = {
           id,
@@ -1051,6 +1053,7 @@ export default {
           days,
           versionTag: body.versionTag ? String(body.versionTag).trim() : "",
           activeRoute: normRouteKey(body.activeRoute),
+          ...(Object.keys(cleanDr).length ? { dayRoutes: cleanDr } : {}),
           label: body.label ? String(body.label).trim() : "",
           notes: body.notes ? String(body.notes).trim() : "",
           timezone: body.timezone ? String(body.timezone).trim() : "",
@@ -1282,6 +1285,25 @@ export default {
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
           if (body.activeRoute !== undefined) t.activeRoute = normRouteKey(body.activeRoute);
+          if (body.dayRoutes === null) {
+            delete t.dayRoutes;
+          } else if (body.dayRoutes && typeof body.dayRoutes === "object" && !Array.isArray(body.dayRoutes)) {
+            const rawKeys = Object.keys(body.dayRoutes);
+            if (!rawKeys.length) {
+              delete t.dayRoutes;
+            } else {
+              const mergedDr = sanitizeDayRoutes(t.dayRoutes, t);
+              for (const rk of rawKeys) {
+                const nk = normDayRouteKey(rk, t);
+                if (!nk) continue;
+                const rv = normRouteKey(body.dayRoutes[rk]);
+                if (rv) mergedDr[nk] = rv;
+                else delete mergedDr[nk];
+              }
+              if (Object.keys(mergedDr).length) t.dayRoutes = mergedDr;
+              else delete t.dayRoutes;
+            }
+          }
           if (body.links !== undefined) t.links = sanitizeLinksList(body.links);
           if (body.attachments !== undefined) t.attachments = sanitizeAttachmentsList(body.attachments);
           if (body.logs !== undefined) t.logs = sanitizeLogsList(body.logs);
@@ -1387,6 +1409,7 @@ export default {
             "field_logs",
             "multi_spot_nav",
             "macro_routes_rain_plan",
+            "per_day_route_switching",
             "unscheduled_pocket",
             "taiwan_open_data",
             "files_vault",
@@ -2735,6 +2758,9 @@ export default {
         const nextLinks = body.links !== undefined ? sanitizeLinksList(body.links) : sanitizeLinksList(existing.links || []);
         const nextAtts = body.attachments !== undefined ? sanitizeAttachmentsList(body.attachments) : sanitizeAttachmentsList(existing.attachments || []);
         const nextLogs = body.logs !== undefined ? sanitizeLogsList(body.logs) : sanitizeLogsList(existing.logs || []);
+        const nextDr = body.dayRoutes !== undefined
+          ? sanitizeDayRoutes(body.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days })
+          : sanitizeDayRoutes(existing.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days });
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
@@ -2749,6 +2775,8 @@ export default {
           logs: nextLogs,
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
+        if (Object.keys(nextDr).length) store.trips[id].dayRoutes = nextDr;
+        else delete store.trips[id].dayRoutes;
         if (undecided) clampDraftSegments(store.trips[id], days);
         if (staleCalId && currentUid === "usr_admin") {
           await queueCalendarDeleteBeforeSave(env, staleCalId);
@@ -2789,10 +2817,12 @@ export default {
         const initSegs = undecided
           ? cleanNewSegs.map((s) => convertSegToUndecided({ ...s }, "", days))
           : cleanNewSegs;
+        const initDr = sanitizeDayRoutes(body.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days });
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
           activeRoute: normRouteKey(body.activeRoute),
+          ...(Object.keys(initDr).length ? { dayRoutes: initDr } : {}),
           label: body.label || "", notes: body.notes || "",
           timezone: body.timezone || "",
           homeTimezone: body.homeTimezone || "",
@@ -3924,7 +3954,7 @@ ${proposalTimeHint}
 :::
 4. 如果旅客只是閒聊、問一般天氣、問建議、或無具體要排入行程的項目，請正常文字回應，不要輸出 :::proposal 區塊。
 5. 每次 proposal 的 segments 請控制在 1 ~ 4 個精選項目以內，質量重於數量。
-6. 對於熱門餐廳或戶外行程，強烈建議主動規劃可行的 fallback (備案方案)。若同一時段有多家候選（例如「三選一」午餐或順遊多點導航），可在該 segment 附上 "spots": [{ "name": "店名", "address": "地址", "note": "特色備註" }]，讓旅客能直接一鍵各自導航。若用戶要規劃「雨天備案」「晴天主線」「展館整修備案」或「大路線 A/B」，可加上 "route": "rain" / "sunny" / "plan_b" / 自訂路線名稱（留空代表共用核心項目）；若是尚未決定哪一天的靈感/備選清單，可加上 "unscheduled": true。
+6. 對於熱門餐廳或戶外行程，強烈建議主動規劃可行的 fallback (備案方案)。若同一時段有多家候選（例如「三選一」午餐或順遊多點導航），可在該 segment 附上 "spots": [{ "name": "店名", "address": "地址", "note": "特色備註" }]，讓旅客能直接一鍵各自導航。若用戶需要跨天／全天候備案（例如「D2 下雨且博物館休館改走第3方案」「D3 停飛延泊備案」「晴天主線/雨天備案」），可無限自訂 "route"（"sunny"、"rain"、"plan_a"、"plan_b"、"plan_c"、"backup" 或自訂名稱，留空代表共用核心項目），並可在 proposal 加上 "dayRoutes": { "YYYY-MM-DD": "route" } 單獨指定某天走哪一條路線，不會影響其他天；若是尚未決定日期的靈感清單，可加上 "unscheduled": true。
 7. proposal 內的 JSON 必須是標準 JSON，請勿包含尾隨逗號或註解。`;
 
   function isDegeneratedRepetition(text) {
@@ -4593,7 +4623,8 @@ function shareRouteLabel(r) {
   if (low === "rain" || low === "rainy") return "🌧️ 雨天備案";
   if (low === "plan_a") return "🧭 大路線 A";
   if (low === "plan_b") return "🧭 大路線 B";
-  if (low === "backup") return "🛡️ 備用路線";
+  if (low === "plan_c") return "🧭 大路線 C";
+  if (low === "backup") return "🛡️ 備用／突發應變";
   return (/^[\u2600-\u27BF\uD83C-\uDBFF]/.test(k) ? "" : "🧭 ") + k;
 }
 function collectTripRoutes(segs) {
@@ -4603,11 +4634,33 @@ function collectTripRoutes(segs) {
     const r = normRouteKey(s && s.route);
     if (r && !seen.has(r)) { seen.add(r); list.push(r); }
   }
-  const order = { sunny: 1, plan_a: 2, rain: 3, rainy: 3, plan_b: 4, backup: 5 };
+  const order = { sunny: 1, plan_a: 2, rain: 3, rainy: 3, plan_b: 4, plan_c: 5, backup: 6 };
   return list.sort((a, b) => {
     const oa = order[a.toLowerCase()] || 10, ob = order[b.toLowerCase()] || 10;
     return oa !== ob ? oa - ob : a.localeCompare(b);
   });
+}
+function normDayRouteKey(k, t) {
+  const s = String(k || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^D?(\d+)$/i.exec(s);
+  if (!m) return "";
+  const dIdx = Math.max(1, parseInt(m[1], 10) || 1);
+  if (t && !t.dateUndecided && isDate(t.start)) {
+    return addDaysISO(t.start, dIdx - 1);
+  }
+  return "D" + dIdx;
+}
+function sanitizeDayRoutes(raw, t) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const nk = normDayRouteKey(k, t);
+    const rv = normRouteKey(v);
+    if (nk && rv) out[nk] = rv;
+  }
+  return out;
 }
 
 function spotMapsUrl(sp) {
@@ -5335,6 +5388,11 @@ function tripToMarkdown(t) {
   lines.push(`- **Route**: ${t.from || "?"} → ${t.to || "?"}`);
   lines.push(`- **Dates**: ${undecided ? `Undecided (${days} days${t.versionTag ? ` · ${t.versionTag}` : ""})` : `${t.start} ~ ${t.end} (${days} days)`}`);
   if (t.activeRoute) lines.push(`- **Active Route**: ${shareRouteLabel(t.activeRoute) || t.activeRoute}`);
+  const drMap = sanitizeDayRoutes(t.dayRoutes, t);
+  const drKeys = Object.keys(drMap).sort();
+  if (drKeys.length) {
+    lines.push(`- **Day Route Overrides**: ${drKeys.map((k) => `${k} → ${shareRouteLabel(drMap[k]) || drMap[k]}`).join(", ")}`);
+  }
   if (t.timezone) lines.push(`- **Timezone**: \`${t.timezone}\`${t.homeTimezone && t.homeTimezone !== t.timezone ? ` (Home: \`${t.homeTimezone}\`)` : ""}`);
   if (t.currency) lines.push(`- **Currency**: \`${t.currency}\``);
   lines.push("");
@@ -6224,6 +6282,25 @@ function applyStartDateToTrip(t, startISO, customEndISO) {
     if (wasDated) convertSegToUndecided(s, oldStart, t.days);
     return mapSegToDate(s, startISO, t.days);
   }).sort(segCmp);
+  if (t.dayRoutes && typeof t.dayRoutes === "object") {
+    const mapped = {};
+    for (const [k, vRaw] of Object.entries(t.dayRoutes)) {
+      const v = normRouteKey(vRaw);
+      if (!v) continue;
+      const m = /^D?(\d+)$/i.exec(String(k).trim());
+      if (m) {
+        const dIdx = Math.min(t.days, Math.max(1, parseInt(m[1], 10) || 1));
+        mapped[addDaysISO(startISO, dIdx - 1)] = v;
+      } else if (isDate(k) && wasDated && isDate(oldStart)) {
+        const dIdx = Math.min(t.days, Math.max(1, dayCountISO(oldStart, k)));
+        mapped[addDaysISO(startISO, dIdx - 1)] = v;
+      } else if (isDate(k)) {
+        mapped[k] = v;
+      }
+    }
+    if (Object.keys(mapped).length) t.dayRoutes = mapped;
+    else delete t.dayRoutes;
+  }
   t.updatedAt = Date.now();
   return t;
 }
@@ -6232,6 +6309,22 @@ function convertTripToUndecided(t, daysVal) {
   const prevDays = tripDayCount(t);
   const days = Math.max(1, parseInt(daysVal, 10) || prevDays);
   t.segments = (t.segments || []).map((s) => convertSegToUndecided(s, oldStart, days)).sort(segCmp);
+  if (t.dayRoutes && typeof t.dayRoutes === "object") {
+    const rev = {};
+    for (const [k, vRaw] of Object.entries(t.dayRoutes)) {
+      const v = normRouteKey(vRaw);
+      if (!v) continue;
+      if (isDate(k) && isDate(oldStart)) {
+        const dIdx = Math.min(days, Math.max(1, dayCountISO(oldStart, k)));
+        rev["D" + dIdx] = v;
+      } else if (/^D?\d+$/i.test(String(k).trim())) {
+        const dIdx = Math.min(days, Math.max(1, parseInt(String(k).replace(/^D/i, ""), 10) || 1));
+        rev["D" + dIdx] = v;
+      }
+    }
+    if (Object.keys(rev).length) t.dayRoutes = rev;
+    else delete t.dayRoutes;
+  }
   t.start = "";
   t.end = "";
   t.dateUndecided = true;
@@ -6357,7 +6450,10 @@ function shareTripHtml(t) {
   }
 
   const tripRoutes = collectTripRoutes(segs);
-  const initRoute = (t.activeRoute && tripRoutes.includes(t.activeRoute)) ? t.activeRoute : "all";
+  const shareDayRoutes = sanitizeDayRoutes(t.dayRoutes, t);
+  const initDrCount = Object.keys(shareDayRoutes).length;
+  const baseRoute = (t.activeRoute && tripRoutes.includes(t.activeRoute)) ? t.activeRoute : "";
+  const initRoute = initDrCount ? "__perday__" : (baseRoute || "all");
 
   // Group segments by day key (YYYY-MM-DD, Day N, or "tbd" unscheduled pocket)
   const dayGroups = [];
@@ -6512,24 +6608,42 @@ function shareTripHtml(t) {
   const timelineBody = dayGroups.map((grp, gi) => {
     let dayTitle = "";
     let dayDateIso = "";
+    let dayNum = gi + 1;
     if (grp.key === "tbd") {
       dayTitle = "📌 未定行程口袋（尚未決定日期時間）";
+      dayNum = 0;
     } else if (undecided) {
-      dayTitle = "Day " + grp.key.replace(/^D/, "") + " · 第 " + grp.key.replace(/^D/, "") + " 天";
+      dayNum = parseInt(grp.key.replace(/^D/, ""), 10) || (gi + 1);
+      dayTitle = "Day " + dayNum + " · 第 " + dayNum + " 天";
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(grp.key)) {
       dayDateIso = grp.key;
-      const dayNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start))
-        ? (Math.round((new Date(grp.key + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
+      dayNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start))
+        ? Math.max(1, Math.round((new Date(grp.key + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
         : (gi + 1);
-      dayTitle = "Day " + Math.max(1, dayNum) + " · " + fmtDateShort(grp.key) + " (" + fmtWeekday(grp.key) + ")";
+      dayTitle = "Day " + dayNum + " · " + fmtDateShort(grp.key) + " (" + fmtWeekday(grp.key) + ")";
     } else {
       dayTitle = "未排定時間";
+      dayNum = 0;
+    }
+    const grpRoutes = collectTripRoutes(grp.items.map((e) => e.s));
+    const dayOverride = shareDayRoutes[grp.key] || (dayNum ? shareDayRoutes["D" + dayNum] : "") || "";
+    const effR = dayOverride || baseRoute || "all";
+    let dayRouteHtml = "";
+    if (grp.key !== "tbd" && (grpRoutes.length > 0 || dayOverride)) {
+      const dOpts = grpRoutes.slice();
+      if (baseRoute && !dOpts.includes(baseRoute)) dOpts.unshift(baseRoute);
+      dayRouteHtml = '<div class="day-routes">'
+        + '<button type="button" class="day-r-pill' + (effR === "all" ? " active" : "") + '" data-share-dr="' + hesc(grp.key) + '|all">全部</button>'
+        + dOpts.map((rk) => '<button type="button" class="day-r-pill ' + routeCls(rk) + (effR === rk ? " active" : "") + '" data-share-dr="' + hesc(grp.key) + '|' + hesc(rk) + '">' + hesc(shareRouteLabel(rk) || rk) + '</button>').join("")
+        + '</div>';
     }
     return '<section class="tl-day-sec" data-day="' + hesc(grp.key) + '">'
       + '<div class="tl-milestone">'
       + '<div class="ms-pill"><span class="ms-ttl">' + hesc(dayTitle) + '</span>'
       + (dayDateIso ? '<span class="ms-wx" data-daywx="' + hesc(dayDateIso) + '"></span>' : '')
-      + '</div></div>'
+      + '</div>'
+      + dayRouteHtml
+      + '</div>'
       + grp.items.map(renderItem).join("")
       + '</section>';
   }).join("");
@@ -6548,7 +6662,10 @@ function shareTripHtml(t) {
 
   const routeBarHtml = tripRoutes.length
     ? ('<div class="route-bar" id="routeBar">'
-      + '<button type="button" class="route-pill' + (initRoute === "all" ? " active" : "") + '" data-routefilter="all">全部路線</button>'
+      + (initDrCount
+          ? ('<button type="button" class="route-pill' + (initRoute === "__perday__" ? " active" : "") + '" data-routefilter="__perday__">🗓️ 各天分流 (' + initDrCount + ')</button>')
+          : '')
+      + '<button type="button" class="route-pill' + ((initRoute === "all" || initRoute === "__all_raw__") ? " active" : "") + '" data-routefilter="' + (initDrCount ? "__all_raw__" : "all") + '">全部展開</button>'
       + tripRoutes.map((rk) => '<button type="button" class="route-pill ' + routeCls(rk) + (initRoute === rk ? " active" : "") + '" data-routefilter="' + hesc(rk) + '">' + hesc(shareRouteLabel(rk) || rk) + '</button>').join("")
       + '</div>')
     : "";
@@ -6604,6 +6721,8 @@ function shareTripHtml(t) {
     currency: t.currency || "",
     gpxCoord: gpxCoord,
     routes: tripRoutes,
+    baseActiveRoute: baseRoute,
+    dayRoutes: shareDayRoutes,
     activeRoute: initRoute
   }).replace(/</g, "\\u003c");
 
@@ -6655,7 +6774,12 @@ function shareTripHtml(t) {
     + ".tl-now-banner.show{display:flex}"
     + ".pulse-dot{width:9px;height:9px;border-radius:50%;background:var(--coral);display:inline-block;animation:pulseRing 1.8s infinite}"
     + "@keyframes pulseRing{0%{box-shadow:0 0 0 0 rgba(255,90,53,.55)}70%{box-shadow:0 0 0 8px rgba(255,90,53,0)}100%{box-shadow:0 0 0 0 rgba(255,90,53,0)}}"
-    + ".tl-milestone{display:flex;justify-content:center;margin:18px 0 14px;position:relative;z-index:2}"
+    + ".tl-milestone{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 14px;position:relative;z-index:2}"
+    + ".day-routes{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}"
+    + ".day-r-pill{border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:5px 11px;border-radius:999px;cursor:pointer;transition:all .15s ease}"
+    + ".day-r-pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}"
+    + ".day-r-pill.sunny.active{background:#D97706;color:#fff;border-color:#D97706}"
+    + ".day-r-pill.rain.active{background:#0284C7;color:#fff;border-color:#0284C7}"
     + ".ms-pill{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:8px 12px;background:var(--ink);color:#F4EFE4;padding:8px 18px;border-radius:999px;font-size:14.5px;font-weight:700;box-shadow:0 6px 16px rgba(22,19,12,.16)}"
     + ".ms-wx{font-weight:500;font-size:14px;color:#FDE68A}"
     + ".tl-item{display:grid;grid-template-columns:1fr 52px 1fr;align-items:stretch;position:relative}"
@@ -6773,18 +6897,32 @@ function shareTripHtml(t) {
     + '  modeSeg.onclick=function(e){var b=e.target.closest("[data-mode]");if(!b)return;var m=b.getAttribute("data-mode");document.body.classList.toggle("tl-vert",m==="vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});try{localStorage.setItem("share:tlmode",m);}catch(err){}};'
     + '  try{if(localStorage.getItem("share:tlmode")==="vert"){document.body.classList.add("tl-vert");modeSeg.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x.getAttribute("data-mode")==="vert");});}}catch(err){}'
     + '}'
-    + 'var activeDayFilter="all",activeRouteFilter=TRIP.activeRoute||"all";'
+    + 'var activeDayFilter="all",activeRouteFilter=TRIP.activeRoute||"all",dayOverrides=Object.assign({},TRIP.dayRoutes||{});'
+    + 'function effRouteForDay(dk){'
+    + '  if(activeRouteFilter==="__all_raw__")return"all";'
+    + '  if(dk==="tbd")return(activeRouteFilter==="__perday__"||activeRouteFilter==="all")?"all":activeRouteFilter;'
+    + '  if(dayOverrides[dk])return dayOverrides[dk];'
+    + '  if(activeRouteFilter==="__perday__")return TRIP.baseActiveRoute||"all";'
+    + '  return activeRouteFilter||"all";'
+    + '}'
     + 'function applyShareFilters(){'
-    + '  document.querySelectorAll(".tl-item").forEach(function(el){'
-    + '    var sr=el.getAttribute("data-segroute")||"";'
-    + '    var okR=(activeRouteFilter==="all"||!sr||sr===activeRouteFilter);'
-    + '    el.style.display=okR?"":"none";'
-    + '  });'
     + '  document.querySelectorAll(".tl-day-sec").forEach(function(sec){'
-    + '    var okD=(activeDayFilter==="all"||sec.getAttribute("data-day")===activeDayFilter);'
-    + '    if(!okD){sec.style.display="none";return;}'
-    + '    var hasVis=Array.prototype.some.call(sec.querySelectorAll(".tl-item"),function(el){return el.style.display!=="none";});'
-    + '    sec.style.display=hasVis?"":"none";'
+    + '    var dk=sec.getAttribute("data-day")||"";'
+    + '    var effR=effRouteForDay(dk);'
+    + '    var hasVis=false;'
+    + '    sec.querySelectorAll(".tl-item").forEach(function(el){'
+    + '      var sr=el.getAttribute("data-segroute")||"";'
+    + '      var okR=(effR==="all"||!sr||sr===effR);'
+    + '      el.style.display=okR?"":"none";'
+    + '      if(okR)hasVis=true;'
+    + '    });'
+    + '    sec.querySelectorAll("[data-share-dr]").forEach(function(btn){'
+    + '      var v=btn.getAttribute("data-share-dr")||"",sp=v.indexOf("|"),rk=sp>=0?v.slice(sp+1):"";'
+    + '      btn.classList.toggle("active",rk===effR);'
+    + '    });'
+    + '    var okD=(activeDayFilter==="all"||dk===activeDayFilter);'
+    + '    var hasDr=Boolean(sec.querySelector("[data-share-dr]"));'
+    + '    sec.style.display=(okD&&(hasVis||hasDr))?"":"none";'
     + '  });'
     + '}'
     + 'function setShareRoute(rk){'
@@ -6796,6 +6934,19 @@ function shareTripHtml(t) {
     + '}'
     + 'var routeBar=document.getElementById("routeBar");'
     + 'if(routeBar){routeBar.onclick=function(e){var b=e.target.closest("[data-routefilter]");if(!b)return;setShareRoute(b.getAttribute("data-routefilter"));};}'
+    + 'document.querySelectorAll("[data-share-dr]").forEach(function(btn){'
+    + '  btn.onclick=function(){'
+    + '    var val=btn.getAttribute("data-share-dr")||"",sep=val.indexOf("|");if(sep<0)return;'
+    + '    var dk=val.slice(0,sep),rk=val.slice(sep+1);'
+    + '    var baseDef=(activeRouteFilter!=="all"&&activeRouteFilter!=="__all_raw__"&&activeRouteFilter!=="__perday__")?activeRouteFilter:(TRIP.baseActiveRoute||"all");'
+    + '    if(rk===baseDef)delete dayOverrides[dk];else dayOverrides[dk]=rk;'
+    + '    if(activeRouteFilter==="__all_raw__"||activeRouteFilter==="all")activeRouteFilter="__perday__";'
+    + '    var rb=document.getElementById("routeBar");'
+    + '    if(rb){rb.querySelectorAll("[data-routefilter]").forEach(function(x){x.classList.toggle("active",x.getAttribute("data-routefilter")===activeRouteFilter);});}'
+    + '    applyShareFilters();'
+    + '    if(typeof updateClock==="function")updateClock();'
+    + '  };'
+    + '});'
     + 'var dayTabs=document.getElementById("dayTabs");'
     + 'if(dayTabs){dayTabs.onclick=function(e){var b=e.target.closest("[data-dayfilter]");if(!b)return;activeDayFilter=b.getAttribute("data-dayfilter");dayTabs.querySelectorAll(".day-tab").forEach(function(x){x.classList.toggle("active",x===b);});applyShareFilters();};}'
     + 'applyShareFilters();'
@@ -6837,7 +6988,9 @@ function shareTripHtml(t) {
     + '  items.forEach(function(el){'
     + '    el.classList.remove("is-done","is-live","is-next");'
     + '    var sr=el.getAttribute("data-segroute")||"";'
-    + '    var inRoute=(activeRouteFilter==="all"||!sr||sr===activeRouteFilter);'
+    + '    var sec=el.closest(".tl-day-sec"),secDk=sec?sec.getAttribute("data-day"):"";'
+    + '    var er=effRouteForDay(secDk);'
+    + '    var inRoute=(er==="all"||!sr||sr===er);'
     + '    var stS=el.getAttribute("data-start"),enS=el.getAttribute("data-end");'
     + '    var stMs=wallToEpoch(stS,tz),enMs=wallToEpoch(enS,tz);'
     + '    if(isNaN(enMs)&&!isNaN(stMs)){enMs=(stS&&stS.length>10)?(stMs+3600e3):(stMs+86400e3);}'
@@ -6924,25 +7077,27 @@ function shareTripHtml(t) {
     + '    var r=await fetch(url);if(!r.ok)throw new Error("wx");var d=await r.json();'
     + '    if(d.current){nowEl.textContent="當地現況 "+wIcon(d.current.weather_code)+" "+Math.round(d.current.temperature_2m)+"°C · "+wDesc(d.current.weather_code);}'
     + '    var dy=d.daily||{},times=dy.time||[];'
-    + '    var sumHtml=[],rainAlert=false;'
+    + '    var sumHtml=[],rainAlert=false,rainDays=[];'
     + '    times.slice(0,5).forEach(function(dt,idx){'
     + '      var hi=Math.round((dy.temperature_2m_max||[])[idx]),lo=Math.round((dy.temperature_2m_min||[])[idx]),wc=(dy.weather_code||[])[idx],pr=(dy.precipitation_probability_max||[])[idx];'
     + '      var sr=((dy.sunrise||[])[idx]||"").slice(11,16),ss=((dy.sunset||[])[idx]||"").slice(11,16);'
     + '      var pParts=dt.split("-");var dShort=(+pParts[1])+"/"+(+pParts[2]);'
     + '      var chip=dShort+" "+wIcon(wc)+" "+lo+"–"+hi+"°C"+(pr!=null?" 💧"+pr+"%":"");'
-    + '      if(pr>=40)rainAlert=true;'
+    + '      if(pr>=40){rainAlert=true;rainDays.push(dt);}'
     + '      sumHtml.push("<span>"+chip+"</span>");'
     + '      document.querySelectorAll("[data-daywx=\\""+dt+"\\"]").forEach(function(el){el.textContent=wIcon(wc)+" "+lo+"–"+hi+"°C"+(pr!=null?" · 💧"+pr+"%":"")+(sr&&ss?" · 🌅"+sr+" 🌇"+ss:"");});'
     + '      document.querySelectorAll("[data-tabwx=\\""+dt+"\\"]").forEach(function(el){el.textContent=wIcon(wc)+" "+lo+"–"+hi+"°";});'
     + '    });'
+    + '    var rainKey=(TRIP.routes||[]).find(function(r){var k=String(r||"").toLowerCase();return k==="rain"||k==="rainy"||k.indexOf("雨")>=0;})||"";'
+    + '    var pendingRain=rainKey?rainDays.filter(function(dt){return effRouteForDay(dt)!==rainKey;}):[];'
     + '    if(rainAlert){'
-    + '      var rainKey=(TRIP.routes||[]).find(function(r){var k=String(r||"").toLowerCase();return k==="rain"||k==="rainy"||k.indexOf("雨")>=0;});'
-    + '      var rainBtn=(rainKey&&activeRouteFilter!==rainKey)?("<button type=\\"button\\" class=\\"wx-rain-btn\\" id=\\"wxRainSwitch\\">切到雨天備案 ↗</button>"):"";'
+    + '      var rLbl=pendingRain.map(function(dt){var p=dt.split("-");return (+p[1])+"/"+(+p[2]);}).join("、");'
+    + '      var rainBtn=pendingRain.length?("<button type=\\"button\\" class=\\"wx-rain-btn\\" id=\\"wxRainSwitch\\">切換 "+rLbl+" 到雨天備案 ↗</button>"):"";'
     + '      sumHtml.push("<span class=\\"wx-warn\\">☔ 部分時段降雨機率偏高，建議備妥雨具或啟用備案 "+rainBtn+"</span>");'
     + '    }'
     + '    daysEl.innerHTML=sumHtml.join("");'
     + '    var swBtn=document.getElementById("wxRainSwitch");'
-    + '    if(swBtn&&typeof setShareRoute==="function"){swBtn.onclick=function(){var rk=(TRIP.routes||[]).find(function(r){var k=String(r||"").toLowerCase();return k==="rain"||k==="rainy"||k.indexOf("雨")>=0;});if(rk){setShareRoute(rk);swBtn.style.display="none";var rb=document.getElementById("routeBar");if(rb)rb.scrollIntoView({behavior:"smooth",block:"nearest"});}};}'
+    + '    if(swBtn&&rainKey&&pendingRain.length){swBtn.onclick=function(){pendingRain.forEach(function(dt){dayOverrides[dt]=rainKey;});setShareRoute("__perday__");swBtn.style.display="none";var rb=document.getElementById("routeBar");if(rb)rb.scrollIntoView({behavior:"smooth",block:"nearest"});};}'
     + '    var hr=d.hourly||{},hTime=hr.time||[];'
     + '    if(hTime.length){'
     + '      document.querySelectorAll("[data-wx-at]").forEach(function(slot){'
@@ -7943,10 +8098,12 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
    - \`ride\` 🚕: Taxis, airport transfers, and private chauffeurs.
    - \`hike\` 🥾: Hiking trails, mountaineering routes, GPX tracks, and trail videos (\`videoUrl\`).
    - \`other\` 📍: Attractions, museums, tickets/passes, activities, and meetings.
-4. **Smart Contingency, OR Candidates & Multi-Spot Navigation Pins**: Attach a backup alternative (\`fallback\`, 1-click \`swap-fallback\`) OR attach multiple navigation pins/candidate venues in \`spots[]\` (e.g. undecided lunch options "A / B / C 3-choice" or multi-stop waypoints) so every spot renders as a direct Google Maps link on cards and share pages.
-5. **Unscheduled Pocket & Macro Routes (Rainy / Renovation Backups)**:
-   - Tag undated inspiration/backup items with \`unscheduled: true\` to place them in the dedicated **"📌 未定行程口袋"** (\`Unscheduled Pocket\`) without forcing them onto Day 1.
-   - Group alternative macro plans using \`segment.route\` (e.g. \`"sunny"\` ☀️, \`"rain"\` 🌧️, \`"plan_a"\`, \`"plan_b"\`, \`"backup"\`, or custom label like \`"展館整修備案"\`; blank \`route\` = core shared item always shown across every route) and set default active route via \`trip.activeRoute\`.
+4. **Multi-Day Parallel Routes & Unlimited Per-Day Switching (\`route\` + \`trip.dayRoutes\` + \`trip.activeRoute\`) — NOT just single-slot backups!**:
+   - Create unlimited whole-day or scenario routes on \`segment.route\`: \`"sunny"\`, \`"rain"\`, \`"plan_a"\`, \`"plan_b"\`, \`"plan_c"\`, \`"backup"\`, or **any custom string** (e.g. \`"雨天休館第3案"\`, \`"停飛延泊備案"\`). Leave \`route: ""\` on shared core logistics (flights, rail, hotels) so they stay visible on every route.
+   - Switch ANY individual day independently via \`trip.dayRoutes\` (e.g. \`{ "2026-10-16": "雨天休館第3案", "2026-10-17": "停飛延泊備案" }\` — D1 stays \`sunny\`, D2 uses variant 3, D3 extends trip \`end\` and uses flight-delay route!), while \`trip.activeRoute\` sets the trip-wide default for other days.
+5. **Single-Slot Contingency (\`fallback\`), OR Candidates (\`spots[]\`) & Unscheduled Pocket (\`unscheduled\`)**:
+   - For a single stop with queues/closures, attach \`fallback\` (1-click \`swap-fallback\`) or up to 20 candidate pins in \`spots[]\` (e.g. lunch "3-choice").
+   - Set \`unscheduled: true\` on inspiration/backup items without a fixed date/day to keep them in **"📌 未定行程口袋"** without forcing them onto Day 1.
 6. **Google Places & Taiwan Tourism Open Data Discovery**: Search verified global venues (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`), plus on-demand live Taiwan Tourism Administration Open Data attractions, trails, latest activities, and open-licensed photos (\`GET /api/v1/taiwan/travel\`, \`GET /api/v1/taiwan/travel/detail\`, \`GET /api/v1/taiwan/photo\`).
 7. **Wishlist Radar & Airfare Tracking**: Maintain future destinations, target budgets, and travel months (\`GET\`, \`POST\`, \`DELETE /api/v1/wishes\`).
 8. **On-Demand Sync Trigger**: Programmatically trigger Google Calendar & Gmail synchronization passes (\`POST /api/v1/sync\`).
@@ -7967,18 +8124,18 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 
 ### Endpoints Index
 - \`GET /api/v1/status\`: **Call before every workflow** — instance health, \`version\`, \`capabilities\`, \`docs\` URLs, and integrations.
-- \`GET /api/v1/trips\`: List all trips with summary metrics, \`activeRoute\`, links, attachments, logs, and segments.
-- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`timezone\`, \`homeTimezone\`, \`currency\`, notes, and optional initial segments.
+- \`GET /api/v1/trips\`: List all trips with summary metrics, \`activeRoute\`, \`dayRoutes\`, links, attachments, logs, and segments.
+- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`dayRoutes\`, \`timezone\`, \`homeTimezone\`, \`currency\`, notes, and optional initial segments.
 - \`GET /api/v1/trips/:id\`: Retrieve single trip details by ID.
-- \`PUT /api/v1/trips/:id\`: Update trip destination, dates, \`activeRoute\`, \`timezone\`, \`homeTimezone\`, \`currency\`, photo, links, attachments, logs, or notes.
-- \`POST /api/v1/trips/:id/set-dates\`: Lock departure date on an undated draft trip and map relative \`day\` segments to calendar dates (keeps \`unscheduled\` items in pocket).
+- \`PUT /api/v1/trips/:id\`: Update trip destination, dates (e.g. extend \`end\` on flight delay), \`activeRoute\`, \`dayRoutes\` (per-day route map, merges keys; \`null\` clears), \`timezone\`, \`homeTimezone\`, \`currency\`, photo, links, attachments, logs, or notes.
+- \`POST /api/v1/trips/:id/set-dates\`: Lock departure date on an undated draft trip and map relative \`day\` segments + \`dayRoutes\` to calendar dates (keeps \`unscheduled\` items in pocket).
 - \`DELETE /api/v1/trips/:id\`: Delete a trip and its itinerary.
 - \`GET /api/v1/trips/:id/export\`: Export a single trip as Markdown (\`?format=markdown\`) or JSON (\`?format=json\`).
 - \`POST /api/v1/trips/:id/links\`: Add or update a traveler reference link bookmark on a trip.
 - \`DELETE /api/v1/trips/:id/links/:lid\`: Remove a reference link bookmark from a trip.
 - \`POST /api/v1/trips/:id/logs\`: Add or update a trip/segment field log (\`avoid\`, \`tip\`, \`highlight\`, optional text & \`media[]\` audio/video/image).
 - \`DELETE /api/v1/trips/:id/logs/:lid\`: Remove a field log entry from a trip.
-- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, \`gpx\`, \`videoUrl\`, \`menu\`, \`attachments\`).
+- \`POST /api/v1/trips/:id/segments\`: Append single segment or batch array of segments (with optional unlimited \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, \`gpx\`, \`videoUrl\`, \`menu\`, \`attachments\`).
 - \`PUT /api/v1/trips/:id/segments/:sid\`: Update an existing segment (including \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, dates).
 - \`DELETE /api/v1/trips/:id/segments/:sid\`: Delete an itinerary segment with automatic tombstoning.
 - \`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`: 1-Click swap primary plan with its backup fallback plan.
@@ -8030,7 +8187,9 @@ const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
    - \`ride\` 🚕: Taxi, airport pick-up, Uber, private chauffeur.
    - \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
    - \`other\` 📍: Sightseeing attractions, theme parks, museum entries, appointments.
-3. **Contingency / Fallback Plans**: Any segment can hold an embedded \`fallback\` object representing a backup alternative. If the primary plan is full, closed, or delayed, the user can switch to the fallback plan in 1 click in the UI, or agents can invoke \`/swap-fallback\`.
+3. **Multi-Day Parallel Routes, Per-Day Switching & Single-Slot Backups**:
+   - **Full-Day / Scenario Routes (\`segment.route\` + \`trip.dayRoutes\` + \`trip.activeRoute\`)**: Plans support **unlimited parallel routes** per day or per trip (e.g., \`"sunny"\`, \`"rain"\`, \`"plan_a"\`, \`"plan_b"\`, \`"plan_c"\`, \`"backup"\`, or custom strings like \`"雨天休館第3案"\`, \`"停飛延泊備案"\`). Items with \`route: ""\` are shared core items visible across every route. Use \`trip.dayRoutes\` (\`{ "2026-10-16": "雨天休館第3案", "2026-10-17": "停飛延泊備案" }\`) to switch individual days independently without affecting D1 or D3!
+   - **Single-Slot Fallback (\`segment.fallback\`) & OR Spots (\`spots[]\`)**: For a single venue alternative, attach \`fallback\` (1-click \`/swap-fallback\`) or up to 20 candidate navigation pins in \`spots[]\`.
 4. **Data Layer Purity**: Never localize data literals (e.g. store \`"flight"\`, not \`"航班"\`). UI and markdown formatters handle display localization.
 
 ---
@@ -8061,7 +8220,11 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "dateUndecided": false,             // boolean (true for undated multi-day draft versions)
   "days": 6,                          // number (trip duration in days; required >=1 when undated)
   "versionTag": "6-Day Draft",        // string (optional version label, e.g. "2天版", "3天版")
-  "activeRoute": "sunny",             // string (optional default route key: "sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom, "" = show all)
+  "activeRoute": "sunny",             // string (optional global default route key, "" = show all unless overridden per day)
+  "dayRoutes": {                      // object (optional per-day route overrides; key: YYYY-MM-DD or "D1"/"D2")
+    "2026-10-16": "雨天休館第3案",
+    "2026-10-17": "停飛延泊備案"
+  },
   "label": "Tokyo Autumn Voyage",     // string (human-friendly trip title)
   "notes": "Flight booked via BR198", // string (free-text trip notes)
   "timezone": "Asia/Tokyo",           // string (IANA timezone, e.g. "Asia/Tokyo")
@@ -8091,7 +8254,7 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "startTime": "18:00",               // string (optional HH:mm for undated drafts)
   "endTime": "19:30",                 // string (optional HH:mm for undated drafts)
   "unscheduled": false,               // boolean (true puts segment in "📌 未定行程口袋" without assigning a day/date)
-  "route": "sunny",                   // string (optional macro route tag: "sunny"|"rain"|"plan_a"|"plan_b"|"backup"|custom; "" = shared across all routes)
+  "route": "sunny",                   // string (unlimited route tag: "sunny"|"rain"|"plan_a"|"plan_b"|"plan_c"|"backup"|custom; "" = shared core)
   "conf": "RES-889900",               // string (optional confirmation / booking reference)
   "videoUrl": "https://youtu.be/...", // string (optional YouTube or trail/route video URL)
   "source": "manual",                 // string (always "manual" for agent items)
@@ -8195,6 +8358,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "field_logs",
     "multi_spot_nav",
     "macro_routes_rain_plan",
+    "per_day_route_switching",
     "unscheduled_pocket",
     "taiwan_open_data",
     "files_vault",
@@ -8237,6 +8401,7 @@ Retrieves all trips sorted chronologically by start date.
       "start": "2026-10-15",
       "end": "2026-10-20",
       "activeRoute": "sunny",
+      "dayRoutes": { "2026-10-16": "rain" },
       "label": "Tokyo Autumn Voyage",
       "timezone": "Asia/Tokyo",
       "segmentCount": 5,
@@ -8260,6 +8425,7 @@ Creates a new trip.
   "start": "2026-10-15",
   "end": "2026-10-20",
   "activeRoute": "sunny",
+  "dayRoutes": { "2026-10-16": "rain" },
   "label": "Tokyo Autumn Voyage",
   "notes": "Trip planned by AI assistant",
   "timezone": "Asia/Tokyo",
@@ -8269,11 +8435,12 @@ Creates a new trip.
 - **Response**: \`201 Created\`
 
 #### \`PUT /api/v1/trips/:id\`
-Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`activeRoute\`, \`label\`, \`notes\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`photo\`).
+Updates an existing trip's properties (\`from\`, \`to\`, \`start\`, \`end\`, \`activeRoute\`, \`dayRoutes\`, \`label\`, \`notes\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`photo\`).
+- **Per-Day Route Switching (\`dayRoutes\`)**: Keys can be \`YYYY-MM-DD\` or \`"D2"\` / \`"2"\` (auto-resolved on dated trips). Merges keys into existing \`dayRoutes\`: set \`{ "dayRoutes": { "2026-10-16": "雨天休館第3案", "2026-10-17": "停飛延泊備案" } }\` to switch D2 & D3 independently while keeping D1 on \`sunny\`; send \`"2026-10-16": ""\` to clear one day, or \`"dayRoutes": null\` / \`{}\` to reset all overrides. Combine with \`end\` extension when a flight delay adds extra days!
 - **Response**: \`200 OK\`
 
 #### \`POST /api/v1/trips/:id/set-dates\`
-Locks a concrete departure date onto an undated multi-day draft trip (\`dateUndecided: true\`) and converts relative \`day\` segments into concrete calendar dates (segments with \`unscheduled: true\` remain in the Unscheduled Pocket).
+Locks a concrete departure date onto an undated multi-day draft trip (\`dateUndecided: true\`) and converts relative \`day\` segments and \`dayRoutes\` into concrete calendar dates (segments with \`unscheduled: true\` remain in the Unscheduled Pocket).
 - **Request Body**: \`{ "start": "2026-11-10", "end": "2026-11-12" }\` (\`end\` optional, defaults from \`days\`)
 - **Response**: \`200 OK\`
 
@@ -8286,7 +8453,7 @@ Deletes a trip and its itinerary.
 ### 4.3 Segments & Fallback Orchestration
 
 #### \`POST /api/v1/trips/:id/segments\`
-Appends one or more itinerary segments to an existing trip. Supports \`route\` (\`"sunny"\`, \`"rain"\`, \`"plan_a"\`, \`"plan_b"\`, \`"backup"\`, or custom string such as \`"展館整修備案"\`; blank = core shared) and \`unscheduled: true\` (adds to Unscheduled Pocket without assigning day/date).
+Appends one or more itinerary segments to an existing trip. Supports unlimited \`route\` strings (\`"sunny"\`, \`"rain"\`, \`"plan_a"\`, \`"plan_b"\`, \`"plan_c"\`, \`"backup"\`, or any custom scenario such as \`"雨天休館第3案"\`, \`"停飛延泊備案"\`; blank = core shared across every route) and \`unscheduled: true\` (adds to Unscheduled Pocket without assigning day/date).
 - **Batch Support**: Accepts either a single segment object \`{ ... }\` or an array of segment objects \`[ { ... }, { ... } ]\`.
 - **Request Body (Batch Example)**:
 \`\`\`json
@@ -8605,12 +8772,40 @@ Every itinerary segment must strictly use one of the following 8 categories:
 7. \`hike\` 🥾: Hiking trails, mountaineering routes, and GPX tracks.
 8. \`other\` 📍: Sightseeing attractions, museums, activities, meetings.
 
-## Contingency, "OR" Candidates, Unscheduled Pocket & Macro Routes
-Travelers encounter unexpected queues, rain, museum closures/renovations, or undecided "OR" choices:
-- **Backup Alternative (\`fallback\`)**: Attach one standby backup in \`fallback\` (1-click swappable via \`swap_fallback\`).
-- **Multiple Navigation Pins / "OR" Options (\`spots[]\`)**: Pass \`spots\` (\`[{ "name": "...", "address": "...", "note": "..." }]\`) so each candidate renders as an instant Google Maps link on cards and the share view.
-- **Unscheduled Pocket (\`unscheduled: true\`)**: For inspiration, rainy backups, or dining options not yet assigned to a specific day/date, set \`"unscheduled": true\` (they stay in **"📌 未定行程口袋"** and are never forced onto Day 1, even when \`set_trip_dates\` runs).
-- **Macro Routes & Rain / Renovation Plans (\`route\` + \`trip.activeRoute\`)**: Tag alternative plans with \`"route": "sunny"\` (☀️), \`"rain"\` (🌧️), \`"plan_a"\`, \`"plan_b"\`, \`"backup"\`, or a custom string (e.g. \`"展館整修備案"\`). Leave \`route\` empty for shared core items (flights, hotels, Shinkansen) so they stay visible across every route!
+## Multi-Day Parallel Routes, Per-Day Switching (Unlimited Routes) vs Single-Slot Fallback
+888travel supports **BOTH** whole-day/multi-scenario parallel itineraries AND single-stop backups — **do NOT assume backups are limited to 1 single-slot fallback or 2 routes**:
+
+1. **Unlimited Multi-Day / Per-Day Routes (\`segment.route\` + \`trip.dayRoutes\` + \`trip.activeRoute\`)**:
+   - Assign **unlimited** route labels on \`segment.route\`: \`"sunny"\` (☀️), \`"rain"\` (🌧️), \`"plan_a"\`, \`"plan_b"\`, \`"plan_c"\`, \`"backup"\`, or **any custom string** (e.g. \`"雨天休館第3案"\`, \`"停飛延泊備案"\`). Leave \`route: ""\` on shared core items (flights, rail, hotels) so they stay visible across all routes.
+   - Switch **each day independently** via \`trip.dayRoutes\` (without changing D1 or D3 when D2 changes!):
+     - Example: D1 passed on \`sunny\`, D2 hits rain + museum closed so D2 switches to a 3rd route (\`"雨天休館第3案"\`), D3 hits a flight cancellation (neither sunny nor rainy!) so D3 extends \`trip.end\` (+1 day) and switches to \`"停飛延泊備案"\`:
+1) Append parallel route segments (any number of variants per day) via \`POST /api/v1/trips/:id/segments\`:
+\`\`\`json
+[
+  { "type": "hotel", "name": "Shinjuku Hotel (Core)", "start": "2026-10-15", "end": "2026-10-18", "route": "" },
+  { "type": "other", "name": "D2 Outdoor Park", "start": "2026-10-16T10:00", "route": "sunny" },
+  { "type": "other", "name": "D2 Art Museum", "start": "2026-10-16T10:00", "route": "rain" },
+  { "type": "other", "name": "D2 Rain + Museum Closed Plan 3 (Aquarium & Mall)", "start": "2026-10-16T10:00", "route": "雨天休館第3案" },
+  { "type": "flight", "name": "D3 Original Return Flight", "start": "2026-10-17T18:00", "route": "sunny" },
+  { "type": "hotel", "name": "D3 Flight-Delay Extra Night + Rebooking", "start": "2026-10-17T19:00", "end": "2026-10-18T11:00", "route": "停飛延泊備案" }
+]
+\`\`\`
+2) Switch ONLY D2 & D3 (and extend \`end\` on flight cancellation) via \`PUT /api/v1/trips/:id\` (D1 stays \`sunny\`):
+\`\`\`json
+{
+  "end": "2026-10-18",
+  "activeRoute": "sunny",
+  "dayRoutes": {
+    "2026-10-16": "雨天休館第3案",
+    "2026-10-17": "停飛延泊備案"
+  }
+}
+\`\`\`
+2. **Single-Slot Fallback (\`fallback\`) & "OR" Candidates (\`spots[]\`)**:
+   - Attach one 1-click swappable backup in \`fallback\` (\`swap_fallback\`), OR up to 20 candidate pins in \`spots[]\` (e.g. lunch "3-choice").
+3. **Unscheduled Pocket (\`unscheduled: true\`)**:
+   - For inspiration or backup options not yet tied to any day, set \`"unscheduled": true\` so they live in **"📌 未定行程口袋"** (never forced onto Day 1, even when \`set_trip_dates\` runs).
+
 \`\`\`json
 {
   "type": "restaurant",
@@ -8640,7 +8835,7 @@ Check instance health, version, trip counts, and active integration flags.
 - **Method**: \`GET /api/v1/status\`
 
 ### 2. \`list_trips\`
-Retrieve all existing trips to check dates or find a trip ID.
+Retrieve all existing trips to check dates, \`activeRoute\`, \`dayRoutes\`, or find a trip ID.
 - **Method**: \`GET /api/v1/trips\`
 
 ### 3. \`get_trip\`
@@ -8648,7 +8843,7 @@ Fetch complete trip details including all segments and notes.
 - **Method**: \`GET /api/v1/trips/:id\`
 
 ### 4. \`create_trip\`
-Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, and optional default \`activeRoute\`).
+Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, \`activeRoute\`, and per-day \`dayRoutes\`).
 - **Method**: \`POST /api/v1/trips\`
 - **Payload**:
   \`\`\`json
@@ -8658,6 +8853,7 @@ Create a new multi-day trip container (supports fixed dates, \`dateUndecided: tr
     "start": "2026-10-15",
     "end": "2026-10-20",
     "activeRoute": "sunny",
+    "dayRoutes": { "2026-10-16": "rain" },
     "label": "Tokyo Autumn Voyage",
     "timezone": "Asia/Tokyo",
     "notes": "Autumn trip to Tokyo and Hakone"
@@ -8665,12 +8861,12 @@ Create a new multi-day trip container (supports fixed dates, \`dateUndecided: tr
   \`\`\`
 
 ### 4b. \`set_trip_dates\`
-Lock a departure date on an undecided multi-day draft trip and automatically map relative \`day\` segments to calendar dates (preserving \`unscheduled: true\` pocket items).
+Lock a departure date on an undecided multi-day draft trip and automatically map relative \`day\` segments + \`dayRoutes\` to calendar dates (preserving \`unscheduled: true\` pocket items).
 - **Method**: \`POST /api/v1/trips/:id/set-dates\`
 - **Payload**: \`{ "start": "2026-11-10" }\` (optional \`"end"\`).
 
 ### 5. \`update_trip\`
-Modify trip dates, destination, \`activeRoute\`, notes, timezone, or photo.
+Modify trip dates (e.g. extend \`end\`), destination, \`activeRoute\`, per-day \`dayRoutes\` (merges keys; pass \`""\` per day or \`null\` to clear), notes, timezone, or photo.
 - **Method**: \`PUT /api/v1/trips/:id\`
 
 ### 6. \`delete_trip\`

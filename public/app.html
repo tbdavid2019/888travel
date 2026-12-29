@@ -1109,6 +1109,12 @@
   .seg-route-badge.sunny{background:rgba(217,119,6,.12);color:#B45309}
   .seg-route-badge.rain{background:rgba(2,132,199,.14);color:#0369A1}
   .seg-route-badge.tbd{background:rgba(124,58,237,.1);color:#6D28D9}
+  .focus-day-routes{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .focus-dr-pill{border:1px solid var(--line);background:var(--card);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:600;padding:5px 11px;border-radius:999px;cursor:pointer;transition:all .15s ease}
+  .focus-dr-pill:hover{border-color:var(--ink);color:var(--ink)}
+  .focus-dr-pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .focus-dr-pill.sunny.active{background:#D97706;color:#fff;border-color:#D97706}
+  .focus-dr-pill.rain.active{background:#0284C7;color:#fff;border-color:#0284C7}
 
   .focus-now-banner{display:none;align-items:center;justify-content:center;gap:8px;margin:0 auto 14px;padding:8px 18px;border-radius:999px;background:#FFF7ED;border:1px solid rgba(255,90,53,.35);color:#9A3412;font-size:14.5px;font-weight:700;width:fit-content;max-width:100%}
   .focus-now-banner.show{display:flex}
@@ -1713,6 +1719,23 @@
       }
       return s;
     }).sort(segCmp);
+    if(tr.dayRoutes && typeof tr.dayRoutes === "object"){
+      var mappedDr = {};
+      Object.keys(tr.dayRoutes).forEach(function(k){
+        var v = normRouteKey(tr.dayRoutes[k]); if(!v) return;
+        var dm = /^D?(\d+)$/i.exec(k);
+        if(dm){
+          var dIdx = Math.min(maxDays, Math.max(1, parseInt(dm[1], 10) || 1));
+          mappedDr[addDaysISO(startISO, dIdx - 1)] = v;
+        } else if(isDateISO(k) && wasDated && isDateISO(oldStart)){
+          var dIdx2 = Math.min(maxDays, Math.max(1, dayDiff(oldStart, k) + 1));
+          mappedDr[addDaysISO(startISO, dIdx2 - 1)] = v;
+        } else if(isDateISO(k)){
+          mappedDr[k] = v;
+        }
+      });
+      tr.dayRoutes = mappedDr;
+    }
     tr.updatedAt=Date.now();
     return tr;
   }
@@ -1751,6 +1774,20 @@
     var oldStart=tr.start;
     var days=Math.max(1,parseInt(daysVal,10)||tripDays(tr));
     tr.segments=(tr.segments||[]).map(function(s){return convertSegToUndecided(s,oldStart,days);}).sort(segCmp);
+    if(tr.dayRoutes && typeof tr.dayRoutes === "object"){
+      var revDr = {};
+      Object.keys(tr.dayRoutes).forEach(function(k){
+        var v = normRouteKey(tr.dayRoutes[k]); if(!v) return;
+        if(isDateISO(k) && isDateISO(oldStart)){
+          var dIdx = Math.min(days, Math.max(1, dayDiff(oldStart, k) + 1));
+          revDr["D" + dIdx] = v;
+        } else if(/^D?\d+$/i.test(k)){
+          var dIdx2 = Math.min(days, Math.max(1, parseInt(k.replace(/^D/i, ""), 10) || 1));
+          revDr["D" + dIdx2] = v;
+        }
+      });
+      tr.dayRoutes = revDr;
+    }
     tr.start="";
     tr.end="";
     tr.dateUndecided=true;
@@ -2955,6 +2992,7 @@
     if(low === "rain" || low === "rainy") return isZH() ? "🌧️ 雨天備案" : "🌧️ Rainy Plan";
     if(low === "plan_a") return isZH() ? "🧭 大路線 A" : "🧭 Route A";
     if(low === "plan_b") return isZH() ? "🧭 大路線 B" : "🧭 Route B";
+    if(low === "plan_c") return isZH() ? "🧭 大路線 C" : "🧭 Route C";
     if(low === "backup") return isZH() ? "🛡️ 備用路線" : "🛡️ Backup Route";
     return (/^[\u2600-\u27BF\uD83C-\uDBFF]/.test(k) ? "" : "🧭 ") + k;
   }
@@ -2972,14 +3010,36 @@
       var r = normRouteKey(s && s.route);
       if(r && !seen[r]){ seen[r] = 1; list.push(r); }
     });
-    var order = { sunny: 1, plan_a: 2, rain: 3, rainy: 3, plan_b: 4, backup: 5 };
+    var order = { sunny: 1, plan_a: 2, rain: 3, rainy: 3, plan_b: 4, plan_c: 5, backup: 6 };
     return list.sort(function(a, b){
       var oa = order[a.toLowerCase()] || 10, ob = order[b.toLowerCase()] || 10;
       return oa !== ob ? oa - ob : a.localeCompare(b);
     });
   }
+  function sanitizeDayRoutes(raw){
+    var out = {};
+    if(!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(function(k){
+      var dk = String(k || "").trim();
+      var rk = normRouteKey(raw[k]);
+      if(!dk || !rk) return;
+      if(/^\d{4}-\d{2}-\d{2}$/.test(dk)){ out[dk] = rk; }
+      else if(/^D?\d+$/i.test(dk)){ out["D" + parseInt(dk.replace(/^D/i, ""), 10)] = rk; }
+    });
+    return out;
+  }
+  function getEffectiveDayRoute(tr, dk, baseFilter, dayNum){
+    if(baseFilter === "__all_raw__") return "all";
+    var dr = tr && tr.dayRoutes && typeof tr.dayRoutes === "object" ? tr.dayRoutes : null;
+    if(dr && dk){
+      if(dr[dk]) return dr[dk];
+      if(dayNum && dr["D" + dayNum]) return dr["D" + dayNum];
+    }
+    if(!baseFilter || baseFilter === "__perday__") return normRouteKey(tr && tr.activeRoute) || "all";
+    return baseFilter;
+  }
   function segMatchesRoute(s, activeR){
-    if(!activeR || activeR === "all") return true;
+    if(!activeR || activeR === "all" || activeR === "__all_raw__") return true;
     var sr = normRouteKey(s && s.route);
     return !sr || sr === activeR;
   }
@@ -3185,9 +3245,11 @@
       : '<span class="c-date">'+fmtRange(t.start,t.end)+'</span>';
     var verChip=t.versionTag?'<span class="c-ver">'+esc(t.versionTag)+'</span>':'';
     var trRoutes=collectTripRoutes(t.segments);
+    var drCnt=t.dayRoutes?Object.keys(sanitizeDayRoutes(t.dayRoutes)).length:0;
     var routeChip=t.activeRoute
-      ? '<span class="seg-route-badge '+routeCls(t.activeRoute)+'">'+esc(routeLabel(t.activeRoute))+'</span>'
-      : (trRoutes.length>1 ? '<span class="c-ver">'+(isZH()?(trRoutes.length+" 條路線"):(trRoutes.length+" routes"))+'</span>' : '');
+      ? '<span class="seg-route-badge '+routeCls(t.activeRoute)+'">'+esc(routeLabel(t.activeRoute))+(drCnt?(' · +'+drCnt+'天'):'')+'</span>'
+      : (drCnt ? '<span class="seg-route-badge">'+(isZH()?("🗓️ "+drCnt+" 天獨立路線"):("🗓️ "+drCnt+" day overrides"))+'</span>'
+        : (trRoutes.length>1 ? '<span class="c-ver">'+(isZH()?(trRoutes.length+" 條路線"):(trRoutes.length+" routes"))+'</span>' : ''));
     var gpxSegs=(t.segments||[]).filter(function(s){return s.gpx&&s.gpx.distanceKm;});
     var gpxChip="";
     if(gpxSegs.length){
@@ -3367,7 +3429,9 @@
     focusTripId = target.id;
     focusDayFilter = "all";
     var trR = collectTripRoutes(target.segments);
-    focusRouteFilter = (target.activeRoute && trR.indexOf(target.activeRoute) >= 0) ? target.activeRoute : "all";
+    var drCnt = Object.keys(sanitizeDayRoutes(target.dayRoutes)).length;
+    if(drCnt) focusRouteFilter = "__perday__";
+    else focusRouteFilter = (target.activeRoute && trR.indexOf(target.activeRoute) >= 0) ? target.activeRoute : "all";
     openSet[target.id] = true;
     activeRouteTripId = target.id;
     activeRouteSid = sid || null;
@@ -3537,9 +3601,43 @@
               ? (isZH() ? ("✓ 已設為預設採用路線：" + routeLabel(t.activeRoute)) : ("Pinned active route: " + routeLabel(t.activeRoute)))
               : (isZH() ? "已恢復顯示全部路線" : "Unpinned active route"));
           });
+          return;
+        }
+        var cr = e.target.closest("[data-cleardayroutes]");
+        if(cr){
+          delete t.dayRoutes;
+          focusRouteFilter = t.activeRoute || "all";
+          persistTrip(t, "update").then(function(){
+            render();
+            toast(isZH() ? "已清除各天單獨路線設定" : "Cleared per-day route overrides");
+          });
         }
       };
     }
+    document.querySelectorAll("#focusTlWrap [data-dayroute]").forEach(function(btn){
+      btn.onclick = function(ev){
+        ev.stopPropagation();
+        var val = btn.getAttribute("data-dayroute") || "";
+        var sep = val.indexOf("|");
+        if(sep < 0) return;
+        var dk = val.slice(0, sep), rk = val.slice(sep + 1);
+        var nextDr = sanitizeDayRoutes(t.dayRoutes);
+        var baseDef = (focusRouteFilter !== "all" && focusRouteFilter !== "__all_raw__" && focusRouteFilter !== "__perday__")
+          ? focusRouteFilter
+          : (normRouteKey(t.activeRoute) || "all");
+        if(rk === baseDef){ delete nextDr[dk]; }
+        else { nextDr[dk] = rk; }
+        if(Object.keys(nextDr).length) t.dayRoutes = nextDr;
+        else delete t.dayRoutes;
+        if(focusRouteFilter === "__all_raw__" || focusRouteFilter === "all") focusRouteFilter = "__perday__";
+        persistTrip(t, "update").then(function(){
+          render();
+          toast(isZH()
+            ? ("✓ " + dk + " 已切換為：" + (rk === "all" ? "全部顯示" : routeLabel(rk)))
+            : ("Switched " + dk + " to " + (rk === "all" ? "All" : routeLabel(rk))));
+        });
+      };
+    });
     var dayTabs = document.getElementById("focusDayTabs");
     if(dayTabs){
       dayTabs.onclick = function(e){
@@ -3609,23 +3707,35 @@
         var inRange = dKeys.filter(function(dk){ return dk >= t.start.slice(0, 10) && dk <= t.end.slice(0, 10); });
         if(inRange.length) showKeys = inRange;
       }
-      var maxRain = 0;
+      var maxRain = 0, rainDays = [];
       var chips = showKeys.slice(0, 4).map(function(dk){
         var dw = w.dailyMap[dk];
         if(dw.rain != null && dw.rain > maxRain) maxRain = dw.rain;
+        if(dw.rain != null && dw.rain >= 50) rainDays.push(dk);
         var p = dk.split("-");
         var dTxt = isZH() ? (Number(p[1]) + "/" + Number(p[2])) : dk.slice(5);
         return "<span>" + dTxt + " " + wIcon(dw.code) + " " + fmtTemp(dw.lo) + "–" + fmtTemp(dw.hi) + tempUnit() + (dw.rain != null ? " 💧" + dw.rain + "%" : "") + "</span>";
       }).join("");
       var rainRouteKey = collectTripRoutes(t.segments).find(function(r){ return routeCls(r) === "rain"; }) || "";
-      var rainSwitchBtn = (rainRouteKey && focusRouteFilter !== rainRouteKey)
-        ? (' <button type="button" id="focusRainQuickBtn" style="margin-left:6px;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:2px 9px;font-size:13.5px;font-weight:700;cursor:pointer">' + (isZH() ? "切換雨天備案 →" : "Switch to Rainy Plan →") + '</button>')
+      var pendingRainDays = rainRouteKey ? rainDays.filter(function(dk){ return getEffectiveDayRoute(t, dk, focusRouteFilter) !== rainRouteKey; }) : [];
+      var rainDayLbls = pendingRainDays.map(function(dk){ var p = dk.split("-"); return Number(p[1]) + "/" + Number(p[2]); }).join("、");
+      var rainSwitchBtn = pendingRainDays.length
+        ? (' <button type="button" id="focusRainQuickBtn" style="margin-left:6px;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:2px 9px;font-size:13.5px;font-weight:700;cursor:pointer">' + (isZH() ? ("切換 " + rainDayLbls + " 到雨天備案 →") : ("Switch " + rainDayLbls + " to Rainy Plan →")) + '</button>')
         : "";
       var alertHtml = maxRain >= 50 ? ('<div class="focus-wx-warn">☔ ' + (isZH() ? "部分時段降雨機率偏高，建議備妥雨具或啟用備案" : "High rain chance ahead — consider rain gear or backup") + rainSwitchBtn + '</div>') : "";
       wxDaysEl.innerHTML = chips + alertHtml;
       var rqBtn = document.getElementById("focusRainQuickBtn");
-      if(rqBtn && rainRouteKey){
-        rqBtn.onclick = function(){ focusRouteFilter = rainRouteKey; focusDayFilter = "all"; render(); };
+      if(rqBtn && rainRouteKey && pendingRainDays.length){
+        rqBtn.onclick = function(){
+          var nextDr = sanitizeDayRoutes(t.dayRoutes);
+          pendingRainDays.forEach(function(dk){ nextDr[dk] = rainRouteKey; });
+          t.dayRoutes = nextDr;
+          focusRouteFilter = "__perday__";
+          persistTrip(t, "update").then(function(){
+            render();
+            toast(isZH() ? ("☔ 已切換 " + rainDayLbls + " 為雨天備案") : ("Switched rainy day(s) to Rainy Plan"));
+          });
+        };
       }
       document.querySelectorAll("[data-ftabwx]").forEach(function(el){
         var dw = w.dailyMap[el.getAttribute("data-ftabwx")];
@@ -3636,20 +3746,16 @@
   function renderFocusTripView(t){
     var allSegs = (t.segments || []).slice().sort(segCmp);
     var tripRoutes = collectTripRoutes(allSegs);
-    var activeR = (focusRouteFilter !== "all" && tripRoutes.indexOf(focusRouteFilter) >= 0) ? focusRouteFilter : "all";
-    var segs = activeR === "all" ? allSegs : allSegs.filter(function(s){ return segMatchesRoute(s, activeR); });
+    var drMap = sanitizeDayRoutes(t.dayRoutes);
+    var drCount = Object.keys(drMap).length;
+    var activeR = (focusRouteFilter === "__perday__" || focusRouteFilter === "__all_raw__")
+      ? focusRouteFilter
+      : ((focusRouteFilter !== "all" && tripRoutes.indexOf(focusRouteFilter) >= 0) ? focusRouteFilter : "all");
     var undecided = isUndecided(t);
     var totalDays = tripDays(t);
     var tz = t.timezone || IATA_TZ[(t.to || "").toUpperCase()] || getHomeTz();
     var homeTzVal = t.homeTimezone || getHomeTz();
     var sameTz = (tz === homeTzVal);
-    var gpxSegs = segs.filter(function(s){ return s.gpx && s.gpx.distanceKm; });
-    var gpxBadge = "";
-    if(gpxSegs.length){
-      var sumKm = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.distanceKm) || 0); }, 0);
-      var sumGain = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.gainM) || 0); }, 0);
-      gpxBadge = '<span class="focus-gpx-chip">🥾 ' + sumKm.toFixed(1) + ' km · +' + Math.round(sumGain) + 'm</span>';
-    }
     var dateLabel = undecided
       ? ((isZH() ? "時間未定 · " : "Undecided · ") + totalDays + (isZH() ? " 天" : " days"))
       : (fmtFocusDateShort(t.start) + " – " + fmtFocusDateShort(t.end) + " (" + totalDays + (isZH() ? " 天" : " days") + ")");
@@ -3662,9 +3768,9 @@
         dayMap[dkD] = grpD;
         dayGroups.push(grpD);
       }
-      segs.forEach(function(s, idx){
+      allSegs.forEach(function(s, idx){
         if(isSegUnscheduled(s, t)){
-          if(!tbdGroup){ tbdGroup = { key: "tbd", items: [] }; dayMap["tbd"] = tbdGroup; }
+          if(!tbdGroup){ tbdGroup = { key: "tbd", dayNum: 0, items: [] }; dayMap["tbd"] = tbdGroup; }
           tbdGroup.items.push({ s: s, idx: idx });
           return;
         }
@@ -3674,15 +3780,18 @@
       });
       if(tbdGroup) dayGroups.push(tbdGroup);
     } else {
-      segs.forEach(function(s, idx){
+      allSegs.forEach(function(s, idx){
         if(isSegUnscheduled(s, t)){
-          if(!tbdGroup){ tbdGroup = { key: "tbd", items: [] }; dayMap["tbd"] = tbdGroup; }
+          if(!tbdGroup){ tbdGroup = { key: "tbd", dayNum: 0, items: [] }; dayMap["tbd"] = tbdGroup; }
           tbdGroup.items.push({ s: s, idx: idx });
           return;
         }
         var dk = String(s.start).slice(0, 10);
         if(!dayMap[dk]){
-          var gObj = { key: dk, items: [] };
+          var dNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start) && /^\d{4}-\d{2}-\d{2}$/.test(dk))
+            ? (Math.round((new Date(dk + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
+            : (dayGroups.length + 1);
+          var gObj = { key: dk, dayNum: Math.max(1, dNum), items: [] };
           dayMap[dk] = gObj;
           dayGroups.push(gObj);
         }
@@ -3690,19 +3799,48 @@
       });
       if(tbdGroup) dayGroups.push(tbdGroup);
     }
+    var visibleCount = 0;
+    var segs = [];
+    dayGroups.forEach(function(grp){
+      grp.rawRoutes = collectTripRoutes(grp.items.map(function(e){ return e.s; }));
+      grp.effRoute = grp.key === "tbd"
+        ? ((activeR === "__all_raw__" || activeR === "__perday__" || activeR === "all") ? "all" : activeR)
+        : getEffectiveDayRoute(t, grp.key, activeR, grp.dayNum);
+      grp.visibleItems = grp.effRoute === "all"
+        ? grp.items
+        : grp.items.filter(function(e){ return segMatchesRoute(e.s, grp.effRoute); });
+      visibleCount += grp.visibleItems.length;
+      grp.visibleItems.forEach(function(e){ segs.push(e.s); });
+    });
+    var gpxSegs = segs.filter(function(s){ return s.gpx && s.gpx.distanceKm; });
+    var gpxBadge = "";
+    if(gpxSegs.length){
+      var sumKm = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.distanceKm) || 0); }, 0);
+      var sumGain = gpxSegs.reduce(function(a, s){ return a + (Number(s.gpx.gainM) || 0); }, 0);
+      gpxBadge = '<span class="focus-gpx-chip">🥾 ' + sumKm.toFixed(1) + ' km · +' + Math.round(sumGain) + 'm</span>';
+    }
     if(focusDayFilter !== "all" && !dayMap[focusDayFilter]) focusDayFilter = "all";
 
     var routeBarHtml = "";
     if(tripRoutes.length){
-      var isPinned = (activeR !== "all" && t.activeRoute === activeR);
+      var specificGlobal = (activeR !== "all" && activeR !== "__all_raw__" && activeR !== "__perday__");
+      var isPinned = (specificGlobal && t.activeRoute === activeR);
+      var allKey = drCount ? "__all_raw__" : "all";
+      var isAllActive = (activeR === "all" || activeR === "__all_raw__");
       routeBarHtml = '<div class="focus-route-bar" id="focusRouteBar">'
-        + '<button type="button" class="focus-route-pill' + (activeR === "all" ? ' active' : '') + '" data-focusroute="all">' + (isZH() ? "全部路線" : "All Routes") + ' (' + allSegs.length + ')</button>'
+        + (drCount
+            ? '<button type="button" class="focus-route-pill' + (activeR === "__perday__" ? ' active' : '') + '" data-focusroute="__perday__">🗓️ ' + (isZH() ? ("各天分流 (" + drCount + ")") : ("Per-Day (" + drCount + ")")) + '</button>'
+            : '')
+        + '<button type="button" class="focus-route-pill' + (isAllActive ? ' active' : '') + '" data-focusroute="' + allKey + '">' + (isZH() ? "全部展開" : "Show All") + ' (' + allSegs.length + ')</button>'
         + tripRoutes.map(function(rk){
             var cnt = allSegs.filter(function(s){ return segMatchesRoute(s, rk); }).length;
             return '<button type="button" class="focus-route-pill ' + routeCls(rk) + (activeR === rk ? ' active' : '') + '" data-focusroute="' + esc(rk) + '">' + esc(routeLabel(rk)) + ' (' + cnt + ')</button>';
           }).join("")
-        + (activeR !== "all"
-            ? '<button type="button" class="focus-route-pin' + (isPinned ? ' is-pinned' : '') + '" data-pinroute="' + esc(activeR) + '">' + (isPinned ? (isZH() ? "★ 已採用為預設" : "★ Pinned Active") : (isZH() ? "☆ 設為目前採用" : "☆ Pin as Active")) + '</button>'
+        + (specificGlobal
+            ? '<button type="button" class="focus-route-pin' + (isPinned ? ' is-pinned' : '') + '" data-pinroute="' + esc(activeR) + '">' + (isPinned ? (isZH() ? "★ 已採用為預設" : "★ Pinned Active") : (isZH() ? "☆ 設為全域預設" : "☆ Pin Default")) + '</button>'
+            : '')
+        + (drCount
+            ? '<button type="button" class="focus-route-pin" data-cleardayroutes="1">↺ ' + (isZH() ? "清除單日設定" : "Reset Day Overrides") + '</button>'
             : '')
         + '</div>';
     }
@@ -3731,7 +3869,7 @@
     '</div>';
 
     var dayTabsHtml = dayGroups.length > 1
-      ? ('<div class="focus-day-tabs" id="focusDayTabs"><button type="button" class="focus-day-tab' + (focusDayFilter === "all" ? ' active' : '') + '" data-focusday="all">' + (isZH() ? "全部" : "All") + ' (' + segs.length + ')</button>'
+      ? ('<div class="focus-day-tabs" id="focusDayTabs"><button type="button" class="focus-day-tab' + (focusDayFilter === "all" ? ' active' : '') + '" data-focusday="all">' + (isZH() ? "全部" : "All") + ' (' + visibleCount + ')</button>'
         + dayGroups.map(function(grp, gi){
             var lbl = grp.key === "tbd"
               ? (isZH() ? "📌 未定" : "📌 TBD")
@@ -3751,14 +3889,24 @@
         dayTitle = isZH() ? ("Day " + dn + " · 第 " + dn + " 天") : ("Day " + dn);
       } else if(/^\d{4}-\d{2}-\d{2}$/.test(grp.key)){
         dayDateIso = grp.key;
-        var dayNum = (t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start))
-          ? (Math.round((new Date(grp.key + "T12:00:00Z") - new Date(t.start.slice(0, 10) + "T12:00:00Z")) / 86400000) + 1)
-          : (gi + 1);
+        var dayNum = grp.dayNum || (gi + 1);
         dayTitle = "Day " + Math.max(1, dayNum) + " · " + fmtFocusDateShort(grp.key) + " (" + fmtFocusWeekday(grp.key) + ")";
       } else {
         dayTitle = isZH() ? "未排定時間" : "Unscheduled";
       }
-      var cardsHtml = grp.items.length ? grp.items.map(function(entry){
+      var daySwitcherHtml = "";
+      var hasDayOverride = Boolean(drMap[grp.key] || (grp.dayNum && drMap["D" + grp.dayNum]));
+      if(grp.key !== "tbd" && (grp.rawRoutes.length > 0 || hasDayOverride)){
+        var dOpts = grp.rawRoutes.slice();
+        if(t.activeRoute && dOpts.indexOf(t.activeRoute) < 0) dOpts.unshift(t.activeRoute);
+        daySwitcherHtml = '<div class="focus-day-routes">'
+          + '<button type="button" class="focus-dr-pill' + (grp.effRoute === "all" ? ' active' : '') + '" data-dayroute="' + esc(grp.key) + '|all">' + (isZH() ? "全部" : "All") + '</button>'
+          + dOpts.map(function(rk){
+              return '<button type="button" class="focus-dr-pill ' + routeCls(rk) + (grp.effRoute === rk ? ' active' : '') + '" data-dayroute="' + esc(grp.key) + '|' + esc(rk) + '">' + esc(routeLabel(rk)) + '</button>';
+            }).join("")
+          + '</div>';
+      }
+      var cardsHtml = grp.visibleItems.length ? grp.visibleItems.map(function(entry){
         var s = entry.s, idx = entry.idx, cc = cat(s.type);
         var when = fmtSegWhen(s, t);
         var rawAddr = String(s.address || "");
@@ -3854,6 +4002,7 @@
         + '<div class="focus-ms-pill"><span>' + esc(dayTitle) + '</span>'
         + (dayDateIso ? '<span class="focus-ms-wx" data-daywx-trip="' + t.id + '" data-daywx-date="' + esc(dayDateIso) + '"></span>' : '')
         + '</div>'
+        + daySwitcherHtml
         + (undecided && grp.dayNum ? '<button type="button" class="day-add-btn" data-addsegday="' + t.id + '|' + grp.dayNum + '">' + (isZH() ? "+ 新增第 " + grp.dayNum + " 天" : "+ Add Day " + grp.dayNum) + '</button>' : '')
         + '</div>'
         + cardsHtml
@@ -4325,15 +4474,18 @@
     var showConf=s.conf&&String(s.conf).indexOf("seed")!==0&&String(s.conf).indexOf("man:")!==0?s.conf:"";
     var optL=isZH()?"(選填)":"(optional)";
     var undecided = Boolean(tr && isUndecided(tr));
-    var curRoute = normRouteKey(s.route || (!s.sid && focusTripId === (tr && tr.id) && focusRouteFilter !== "all" ? focusRouteFilter : ""));
+    var focusDefR = (focusRouteFilter !== "all" && focusRouteFilter !== "__all_raw__" && focusRouteFilter !== "__perday__") ? focusRouteFilter : "";
+    var curRoute = normRouteKey(s.route || (!s.sid && focusTripId === (tr && tr.id) ? focusDefR : ""));
     var presetRoutes = [
-      ["", isZH() ? "共用主線（晴雨皆保留）" : "Shared Core (All Routes)"],
+      ["", isZH() ? "共用主線（晴雨／突發皆保留）" : "Shared Core (All Routes)"],
       ["sunny", isZH() ? "☀️ 晴天主線" : "☀️ Sunny Route"],
       ["rain", isZH() ? "🌧️ 雨天備案" : "🌧️ Rainy Plan"],
       ["plan_a", isZH() ? "🧭 大路線 A" : "🧭 Macro Route A"],
-      ["plan_b", isZH() ? "🧭 大路線 B" : "🧭 Macro Route B"]
+      ["plan_b", isZH() ? "🧭 大路線 B" : "🧭 Macro Route B"],
+      ["plan_c", isZH() ? "🧭 大路線 C" : "🧭 Macro Route C"],
+      ["backup", isZH() ? "🛡️ 備用／突發應變（停飛・休館）" : "🛡️ Backup / Contingency"]
     ];
-    var knownKeys = { "": 1, sunny: 1, rain: 1, plan_a: 1, plan_b: 1 };
+    var knownKeys = { "": 1, sunny: 1, rain: 1, plan_a: 1, plan_b: 1, plan_c: 1, backup: 1 };
     collectTripRoutes(tr && tr.segments).forEach(function(rk){
       if(!knownKeys[rk.toLowerCase()] && !knownKeys[rk]){ knownKeys[rk] = 1; presetRoutes.push([rk, routeLabel(rk)]); }
     });
@@ -4480,7 +4632,7 @@
     return '<h3>'+(s.sid?(isZH()?"編輯細項規劃":"Edit plan"):(isZH()?"新增細項規劃":"Add plan"))+'</h3>'+
       '<div class="two">'+
         '<div class="field"><label>'+(isZH()?"類別":"Type")+'</label><select id="g_type">'+opts+'</select></div>'+
-        '<div class="field"><label>'+(isZH()?"路線 / 晴雨備案":"Route / Rain Plan")+' <span class="opt">'+optL+'</span></label><select id="g_route_sel">'+routeOpts+'</select><input id="g_route_custom" type="text" style="display:none;margin-top:6px" placeholder="'+(isZH()?"輸入大路線名稱，例如：環湖北線 / 展館備案":"Custom route name")+'"/></div>'+
+        '<div class="field"><label>'+(isZH()?"所屬路線 / 備案方案":"Route / Plan Variant")+' <span class="opt">'+optL+'</span></label><select id="g_route_sel">'+routeOpts+'</select><input id="g_route_custom" type="text" style="display:none;margin-top:6px" placeholder="'+(isZH()?"自訂路線名稱（例：雨天休館第3案 / 停飛延泊）":"Custom route (e.g. Museum Closed / Flight Delay)")+'"/></div>'+
       '</div>'+
       gpxDropHtml+
       segAttHtml+
@@ -6901,6 +7053,12 @@
     var lines = ["# " + (t.label || t.to || "Trip"), ""];
     lines.push("- **Route**: " + (t.from || "?") + " → " + (t.to || "?"));
     lines.push("- **Dates**: " + (isUndecided(t) ? ("Undecided (" + tripDays(t) + " days)") : (t.start + " ~ " + t.end)));
+    if(t.activeRoute) lines.push("- **Active Route**: " + routeLabel(t.activeRoute));
+    var drOut = sanitizeDayRoutes(t.dayRoutes);
+    var drKeys = Object.keys(drOut);
+    if(drKeys.length){
+      lines.push("- **Day Route Overrides**: " + drKeys.sort().map(function(k){ return k + " → " + routeLabel(drOut[k]); }).join(", "));
+    }
     if(t.timezone) lines.push("- **Timezone**: `" + t.timezone + "`");
     lines.push("");
     if(t.notes) lines.push("## Notes", "", t.notes.trim(), "");
@@ -9867,6 +10025,13 @@
     }
 
     if(!targetTrip.segments) targetTrip.segments = [];
+    if(prop.data.activeRoute !== undefined) targetTrip.activeRoute = normRouteKey(prop.data.activeRoute);
+    if(prop.data.dayRoutes && typeof prop.data.dayRoutes === "object"){
+      var mergedDr = sanitizeDayRoutes(targetTrip.dayRoutes);
+      var addDr = sanitizeDayRoutes(prop.data.dayRoutes);
+      Object.keys(addDr).forEach(function(k){ mergedDr[k] = addDr[k]; });
+      if(Object.keys(mergedDr).length) targetTrip.dayRoutes = mergedDr;
+    }
 
     var segments = prop.data.segments || [];
     var targetIsUndecided = isUndecided(targetTrip);
