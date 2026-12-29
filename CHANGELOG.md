@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.19.0] - 2026-12-29
+
+### Added
+- **期限雷達（Deadlines Radar）與個人證件效期追蹤**:
+  - 支援 Trip 與 Segment 層級的 `deadlines[]`（`lottery` / `apply` / `cancel` / `payment` / `checkin` / `doc` / `custom`），並整合未付款餘額到期日（`segment.cost.dueDate`）與個人證件效期（`GET`/`PUT /api/v1/documents`，自動檢查出國旅程護照是否滿 6 個月、租車行程駕照覆蓋日期）。
+  - 提供 `GET / POST / PATCH / DELETE /api/v1/deadlines`、`/cal.ics` 提醒事件輸出，以及首頁無待辦即自動隱藏的 `#deadlineRadar` 精簡清單。
+- **費用與待付狀態追蹤（`Segment.cost`）**:
+  - 細項支援 `cost: { amount, paidAmount, currency, status, dueDate, note }`，於 Trip 卡片、焦點視圖與唯讀分享頁依幣別彙總預算、已付與待付餘額，到期未付款自動進入期限雷達。
+- **今日現場模式（`/app/today`）、登山離線打包與唯讀分享隱私控管**:
+  - 新增 `/app/today` 現場視圖與 `📍 今日現場` 快速入口，支援現場標記 `done` / `skipped`、紀錄 `actualAt`、非破壞性 `+15m` / `+30m` 順延偏移與當日票券快速預覽。
+  - 升級 `sw.js`（`travel-v9` + `travel-offline-v1`）支援 App 與 `/t/:token` 分享頁「📥 離線打包」，山區無訊號亦可開啟完整行程與票券檔案；新增分享頁隱私遮罩（`hideSensitive` 隱藏金額、確認碼、證件票券）與效期控管（`expiresDays` / `expiresAt` / `revoke`）。
+- **輕量可行性檢查（`validate`）、一鍵存為範本（`clone-template`）與可收合打包清單（`packing`）**:
+  - `POST /api/v1/trips/:id/validate` 檢查時段重疊（排除跨日飯店住宿）、入住視窗衝突、登山 GPX 日落摸黑風險、轉乘過緊、證件效期與可選 Google Places 營業時間（`checkPlaces: true`）。
+  - 支援一鍵將已完成旅程複製為乾淨未定日期範本（`POST /api/v1/trips/:id/clone-template`）與極簡可收合 `trip.packing[]` 打包清單（健行 / 出國 / 親子預設模板）。
+- **Agent Discovery 同步釐清**:
+  - `/llms.txt` 新增 Web App 與分享頁內建功能摘要區塊（天氣雨天一鍵切路線、焦點/現場模式、雙時區、匯率、GPX/EP 與 Waiter Mode），同步更新 `/llms-full.txt` 與 `/skill.md` 至 `v2.19.0`。
+
 ## [2.18.0] - 2026-12-29
 
 ### Added

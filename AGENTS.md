@@ -72,6 +72,9 @@ interface Trip {
   links?: TripLink[];      // Reference bookmarks & friend recommendations
   attachments?: AttachmentRef[]; // Tickets, passes, docs in KV Vault
   logs?: FieldLog[];       // Field notes, avoid warnings, audio/video reflections
+  deadlines?: DeadlineItem[]; // Trip-level deadlines (lottery, apply, cancel, payment, checkin, custom)
+  packing?: PackingItem[]; // Collapsible trip packing checklist items
+  shareOpts?: { hideSensitive?: boolean; expiresAt?: number | null }; // Read-only share privacy & TTL
   photo?: string;          // Custom photo URL or blank for auto-destination photo
   calEventId?: string;     // Synced Google Calendar event ID
   updatedAt?: number;      // Epoch millisecond timestamp
@@ -100,6 +103,10 @@ interface Segment {
   gpx?: object;            // Parsed GPX distance, elevation, DIN 33466 duration, ep, and epPerHour
   spots?: SpotPin[];       // Multiple navigation pins / undecided "OR" candidate options
   menu?: object;           // Restaurant menu items & pre-order quantities
+  cost?: object;           // Payment status & cost { amount, paidAmount, currency, status, dueDate, note }
+  deadlines?: DeadlineItem[]; // Segment-level deadlines (cancel, payment, lottery, checkin, apply)
+  liveStatus?: "" | "done" | "skipped"; // Live field tracking status on /app/today
+  actualAt?: string;       // Optional HH:mm actual completion/arrival time
   attachments?: AttachmentRef[]; // Tickets, passes, PDFs, or trail videos
   fallback?: object;       // Contingency backup plan (swappable in 1 click)
 }
@@ -144,7 +151,7 @@ interface Segment {
   - `POST /trips/share` & `GET /t/:token`: Generates temporary or persistent read-only companion link.
   - `GET /taiwan/travel`, `/taiwan/travel/detail`, `/taiwan/photo`: On-demand Taiwan Tourism Open Data proxy (`media.taiwan.net.tw`).
 - **Agent API & Discovery Endpoints**:
-  - `/api/v1/*` (`status`, `trips`, `trips/:id/set-dates`, `segments`, `swap-fallback`, `links`, `logs`, `menu`, `export`, `files`, `gpx/parse`, `ingest`, `places/*`, `taiwan/*`, `wishes`, `sync`, `backups`, `copilot/chat`).
+  - `/api/v1/*` (`status`, `deadlines`, `documents`, `trips`, `trips/:id/set-dates`, `trips/:id/validate`, `trips/:id/packing`, `trips/:id/clone-template`, `trips/:id/share`, `segments`, `swap-fallback`, `links`, `logs`, `menu`, `export`, `files`, `gpx/parse`, `ingest`, `places/*`, `taiwan/*`, `wishes`, `sync`, `backups`, `copilot/chat`).
   - `/llms.txt` (`LLMS_TXT`), `/llms-full.txt` (`LLMS_FULL_TXT`), `/skill.md` (`SKILL_MD`).
 - **Crons**:
   - Hourly: Scans Gmail for new `+trip` forwarded bookings.
@@ -197,7 +204,7 @@ External LLM agents cache instructions across sessions. **Whenever ANY commit ad
          throw new Error(name + ' missing re-fetch URLs');
        }
      }
-     for (const ep of ['/api/v1/status','/api/v1/trips','/api/v1/trips/:id/set-dates','/api/v1/taiwan/travel','/api/v1/gpx/parse','/api/v1/ingest','/api/v1/files','/api/v1/trips/:id/logs','/api/v1/trips/:id/links','/api/v1/trips/:id/segments/:sid/menu','/api/v1/trips/:id/export']) {
+     for (const ep of ['/api/v1/status','/api/v1/deadlines','/api/v1/documents','/api/v1/trips','/api/v1/trips/:id/set-dates','/api/v1/trips/:id/validate','/api/v1/trips/:id/packing','/api/v1/trips/:id/clone-template','/api/v1/trips/:id/share','/api/v1/taiwan/travel','/api/v1/gpx/parse','/api/v1/ingest','/api/v1/files','/api/v1/trips/:id/logs','/api/v1/trips/:id/links','/api/v1/trips/:id/segments/:sid/menu','/api/v1/trips/:id/export']) {
        if (!full.includes(ep)) throw new Error('LLMS_FULL_TXT missing endpoint: ' + ep);
      }
      console.log('Discovery Sync OK: v' + ver[1]);

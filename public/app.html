@@ -1210,6 +1210,32 @@
     .trip-search input{width:100%;max-width:100%}
     .listhead-acts{width:100%;justify-content:space-between}
   }
+  .dl-radar{display:none;margin:0 0 18px;padding:12px 16px;border-radius:16px;background:var(--card);border:1.5px solid rgba(255,90,53,.28);box-shadow:0 6px 20px -12px rgba(22,19,12,.15)}
+  .dl-radar.show{display:block}
+  .dl-radar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .dl-radar-ttl{font-size:14.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .dl-list{display:flex;flex-wrap:wrap;gap:8px}
+  .dl-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:14px;color:var(--ink);max-width:100%}
+  .dl-chip.overdue{background:#FEF2F2;border-color:rgba(220,38,38,.35);color:#991B1B}
+  .dl-chip.soon{background:#FFFBEB;border-color:rgba(217,119,6,.35);color:#92400E}
+  .dl-chk{width:20px;height:20px;border-radius:6px;border:1.5px solid currentColor;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;font-weight:700;flex:none}
+  .dl-chk:hover{background:rgba(22,19,12,.08)}
+  .dl-jump{cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:rgba(22,19,12,.25);text-underline-offset:2px}
+  .cost-pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:13.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(27,138,87,.1);color:#14532D;border:1px solid rgba(27,138,87,.22)}
+  .cost-pill.due{background:rgba(217,119,6,.12);color:#92400E;border-color:rgba(217,119,6,.3)}
+  .live-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 0;padding:10px 14px;border-radius:14px;background:rgba(255,90,53,.08);border:1px solid rgba(255,90,53,.28)}
+  .live-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .live-btn{border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:13.5px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+  .live-btn.active-done{background:#E7F5EE;border-color:#1B8A57;color:#14532D}
+  .live-btn.active-skip{background:#F3F4F6;border-color:#9CA3AF;color:#4B5563}
+  .focus-tl-card.is-live-done{opacity:.72}
+  .focus-tl-card.is-live-skip{opacity:.55;border-style:dashed}
+  .val-box{margin-top:12px;padding:14px 16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line)}
+  .val-row{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px}
+  .val-row:first-of-type{border-top:0}
+  .pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:10px}
+  .pack-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:14px}
+  .pack-item.checked span{text-decoration:line-through;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1232,6 +1258,7 @@
     </div>
   </header>
 
+  <section id="deadlineRadar" class="dl-radar"></section>
   <section id="hero"></section>
   <section class="stats" id="stats"></section>
 
@@ -1447,8 +1474,8 @@
     else{mem[key]=val;}
   }catch(e){console.error("save",e);}}
 
-  var trips=[], wishes=[], home=(isZH()?"TPE":"OPO"), homeTz="", settings={workerUrl:""}, syncState="local", authToken="";
-  var tab="upcoming", openSet={}, openNotesSet={}, calMonths=6;
+  var trips=[], wishes=[], documents=[], globalDeadlines=[], home=(isZH()?"TPE":"OPO"), homeTz="", settings={workerUrl:""}, syncState="local", authToken="";
+  var tab="upcoming", openSet={}, openNotesSet={}, calMonths=6, liveShiftMap={}, focusValidateMap={}, packingOpenMap={};
 
   /* ===================== timezone helpers ===================== */
   function getHomeTz(){
@@ -2860,6 +2887,295 @@
       (ef.ep ? (" · EP " + ef.ep.toFixed(1) + (ef.epPerHour != null ? (" (" + ef.epPerHour.toFixed(1) + " EP/h)") : "")) : "");
   }
 
+  /* ===================== v2.19.0 Deadlines, Cost, Docs, Offline, Validate, Packing ===================== */
+  function dlTypeLabel(t){
+    var zh = { lottery: "抽籤", cancel: "免費取消", payment: "付款", checkin: "報到", apply: "申請", doc: "證件", custom: "提醒" };
+    var en = { lottery: "Lottery", cancel: "Free cancel", payment: "Payment", checkin: "Check-in", apply: "Apply", doc: "Document", custom: "Reminder" };
+    return (isZH() ? zh : en)[t] || (isZH() ? "提醒" : "Reminder");
+  }
+  function computeTripCostClient(tr){
+    var byCur = {}, unpaidCount = 0;
+    ((tr && tr.segments) || []).forEach(function(s){
+      if(!s || !s.cost) return;
+      var amt = Number(s.cost.amount) || 0, paid = Number(s.cost.paidAmount) || 0;
+      if(!amt && !paid) return;
+      var cur = String(s.cost.currency || "TWD").toUpperCase() || "TWD";
+      var st = s.cost.status || (amt > 0 && paid >= amt ? "paid" : (paid > 0 ? "deposit" : "unpaid"));
+      if(!byCur[cur]) byCur[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, count: 0 };
+      var b = byCur[cur]; b.count++;
+      if(st === "refunded"){ b.refunded += amt; return; }
+      b.total += amt;
+      var pVal = Math.min(amt || paid, st === "paid" ? Math.max(amt, paid) : paid);
+      b.paid += pVal;
+      var rem = Math.max(0, Math.round((amt - pVal) * 100) / 100);
+      b.remaining = Math.round((b.remaining + rem) * 100) / 100;
+      if(rem > 0 && st !== "paid") unpaidCount++;
+    });
+    return { byCurrency: byCur, unpaidCount: unpaidCount, hasCosts: Object.keys(byCur).length > 0 };
+  }
+  function fmtCostSummaryLine(cs){
+    if(!cs || !cs.hasCosts) return "";
+    return Object.keys(cs.byCurrency).map(function(cur){
+      var b = cs.byCurrency[cur];
+      return cur + " " + Math.round(b.total).toLocaleString() + (b.remaining > 0 ? (isZH() ? (" (待付 " + Math.round(b.remaining).toLocaleString() + ")") : (" (due " + Math.round(b.remaining).toLocaleString() + ")")) : (isZH() ? " (已付清)" : " (paid)"));
+    }).join(" · ");
+  }
+  function addMonthsLocalISO(iso, months){
+    if(!isDateISO(iso)) return "";
+    var p = iso.split("-").map(function(n){ return parseInt(n, 10); });
+    var dt = new Date(Date.UTC(p[0], (p[1] - 1) + months, 1));
+    var last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+    dt.setUTCDate(Math.min(p[2], last));
+    return dt.toISOString().slice(0, 10);
+  }
+  function isIntlTripClient(t){
+    if(!t) return false;
+    if(t.timezone && t.timezone !== "Asia/Taipei") return true;
+    var twRe = /(台灣|臺灣|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|日月潭|阿里山|清境|溪頭|太魯閣|墾丁|九份|合歡山|玉山|雪山|北大武|眠月線|taiwan|taipei|kaohsiung|taichung|tainan|hualien|taitung|nantou|chiayi|pingtung|yilan)/i;
+    var twIata = { TPE:1,TSA:1,RMQ:1,KHH:1,TTT:1,HUN:1,KNH:1,MZG:1,LZN:1,MFK:1,GNI:1,KYD:1,CYI:1,TNN:1,PIF:1 };
+    var to = String(t.to || "").trim(), from = String(t.from || "").trim();
+    if(to && (twIata[to.toUpperCase()] || twRe.test(to))) return false;
+    if(from && (twIata[from.toUpperCase()] || twRe.test(from)) && to) return true;
+    if(/^[A-Z]{3}$/i.test(to) && !twIata[to.toUpperCase()]) return true;
+    return false;
+  }
+  function collectDeadlinesClient(days){
+    days = days || 45;
+    var td = todayISO(), items = [];
+    function pushIt(r){
+      if(r.done) return;
+      var dl = dayDiff(td, r.at.slice(0, 10));
+      if(dl > days && !r.alwaysShow) return;
+      items.push(Object.assign({}, r, { daysLeft: dl, overdue: dl < 0 }));
+    }
+    trips.forEach(function(t){
+      var tName = t.label || codeify(t.to) || "Trip";
+      (t.deadlines || []).forEach(function(d){
+        if(d && d.at) pushIt({ did: d.did, source: "trip", tripId: t.id, tripLabel: tName, sid: "", segName: "", type: d.type || "custom", at: d.at, note: d.note || "", done: Boolean(d.done) });
+      });
+      (t.segments || []).forEach(function(s){
+        (s.deadlines || []).forEach(function(d){
+          if(d && d.at) pushIt({ did: d.did, source: "segment", tripId: t.id, tripLabel: tName, sid: s.sid, segName: s.name || "", type: d.type || "custom", at: d.at, note: d.note || "", done: Boolean(d.done) });
+        });
+        if(s.cost && s.cost.dueDate && s.cost.status !== "paid" && s.cost.status !== "refunded"){
+          var rem = Math.max(0, Math.round(((Number(s.cost.amount) || 0) - (Number(s.cost.paidAmount) || 0)) * 100) / 100);
+          if(rem > 0) pushIt({ did: "cost_" + t.id + "_" + s.sid, source: "cost", tripId: t.id, tripLabel: tName, sid: s.sid, segName: s.name || "", type: "payment", at: s.cost.dueDate, note: (s.cost.currency || "TWD") + " " + rem, done: false, readonly: true });
+        }
+      });
+      var endOrStart = t.end || t.start || "";
+      if(!isUndecided(t) && isDateISO(endOrStart) && endOrStart >= td){
+        var intl = isIntlTripClient(t), hasCar = (t.segments || []).some(function(s){ return s && s.type === "car"; });
+        (documents || []).forEach(function(doc){
+          if(!doc || !isDateISO(doc.expiresAt)) return;
+          if(intl && doc.type === "passport"){
+            var needUntil = addMonthsLocalISO(endOrStart, 6);
+            if(doc.expiresAt < needUntil) pushIt({ did: "doc_pp_" + doc.id + "_" + t.id, source: "document", tripId: t.id, tripLabel: tName, sid: "", segName: doc.label, type: "doc", at: t.start || endOrStart, note: (isZH() ? "護照效期不足 6 個月 (到期 " : "Passport <6m validity (exp ") + doc.expiresAt + ")", done: false, readonly: true, alwaysShow: true });
+          }
+          if(hasCar && (doc.type === "driver_license" || doc.type === "idp") && doc.expiresAt < endOrStart){
+            pushIt({ did: "doc_dl_" + doc.id + "_" + t.id, source: "document", tripId: t.id, tripLabel: tName, sid: "", segName: doc.label, type: "doc", at: t.start || endOrStart, note: (isZH() ? "駕照未涵蓋租車日 (" : "License expires before trip (") + doc.expiresAt + ")", done: false, readonly: true, alwaysShow: true });
+          }
+        });
+      }
+    });
+    (documents || []).forEach(function(doc){
+      if(!doc || !isDateISO(doc.expiresAt)) return;
+      if(dayDiff(td, doc.expiresAt) <= 90) pushIt({ did: "doc_exp_" + doc.id, source: "document", tripId: "", tripLabel: isZH() ? "證件效期" : "Documents", sid: "", segName: doc.label, type: "doc", at: doc.expiresAt, note: doc.label + (isZH() ? " 即將到期" : " expiring soon"), done: false, readonly: true });
+    });
+    items.sort(function(a, b){
+      if(a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      return a.at < b.at ? -1 : (a.at > b.at ? 1 : 0);
+    });
+    return items;
+  }
+  async function toggleDeadlineDone(did){
+    var targetTrip = null;
+    trips.forEach(function(t){
+      (t.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; targetTrip = t; } });
+      (t.segments || []).forEach(function(s){ (s.deadlines || []).forEach(function(d){ if(d.did === did){ d.done = !d.done; targetTrip = t; } }); });
+    });
+    if(targetTrip){
+      await persistTrip(targetTrip, "update");
+      render();
+      toast(isZH() ? "✓ 已更新期限狀態" : "✓ Deadline updated");
+    } else if(settings.workerUrl){
+      try{
+        await fetch(settings.workerUrl + "/deadlines/toggle", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()), body: JSON.stringify({ did: did }) });
+        await loadDeadlinesAndDocs();
+      }catch(e){}
+    }
+  }
+  function renderDeadlineRadar(){
+    var el = document.getElementById("deadlineRadar");
+    if(!el) return;
+    if(focusTripId){ el.classList.remove("show"); el.innerHTML = ""; return; }
+    var items = collectDeadlinesClient(45);
+    if(!items.length){ el.classList.remove("show"); el.innerHTML = ""; return; }
+    var overCnt = items.filter(function(x){ return x.overdue; }).length;
+    el.classList.add("show");
+    el.innerHTML =
+      '<div class="dl-radar-head">' +
+        '<div class="dl-radar-ttl">⏰ ' + (isZH() ? "期限雷達" : "Deadline Radar") +
+          (overCnt ? (' <span class="c-badge" style="background:rgba(220,38,38,.12);color:#991B1B">' + overCnt + (isZH() ? " 項已逾期" : " overdue") + '</span>') : '') +
+        '</div>' +
+        '<span style="font-size:13.5px;color:var(--muted)">' + items.length + (isZH() ? " 項待辦（未來 45 天）" : " upcoming (45d)") + '</span>' +
+      '</div>' +
+      '<div class="dl-list">' + items.slice(0, 8).map(function(d){
+        var cls = d.overdue ? "overdue" : (d.daysLeft <= 7 ? "soon" : "");
+        var whenTxt = d.at.slice(5) + (d.daysLeft < 0 ? (isZH() ? (" (逾期" + Math.abs(d.daysLeft) + "天)") : (" (" + Math.abs(d.daysLeft) + "d ago)")) : (d.daysLeft === 0 ? (isZH() ? " (今天)" : " (today)") : (" (" + d.daysLeft + "d)")));
+        var lbl = (d.segName || d.tripLabel || "") + (d.note ? (" · " + d.note) : "");
+        return '<div class="dl-chip ' + cls + '">' +
+          (!d.readonly ? ('<button type="button" class="dl-chk" data-dlchk="' + esc(d.did) + '" title="' + (isZH() ? "標記完成" : "Mark done") + '">✓</button>') : '<span>⚠️</span>') +
+          '<span class="' + (d.tripId ? 'dl-jump' : '') + '"' + (d.tripId ? (' data-dljump="' + esc(d.tripId) + '"') : '') + '><b>[' + esc(dlTypeLabel(d.type)) + ']</b> ' + esc(lbl) + ' · <span style="font-family:var(--mono)">' + esc(whenTxt) + '</span></span>' +
+        '</div>';
+      }).join("") + '</div>';
+    el.querySelectorAll("[data-dlchk]").forEach(function(b){ b.onclick = function(){ toggleDeadlineDone(b.getAttribute("data-dlchk")); }; });
+    el.querySelectorAll("[data-dljump]").forEach(function(s){ s.onclick = function(){ enterFocusTrip(s.getAttribute("data-dljump")); }; });
+  }
+  async function loadDeadlinesAndDocs(){
+    if(!settings.workerUrl) return;
+    try{
+      var r = await fetch(settings.workerUrl + "/documents", { headers: authHeaders() });
+      if(r.ok){ var d = await r.json(); if(Array.isArray(d.documents)){ documents = d.documents; save("documents", documents); } }
+    }catch(e){}
+    renderDeadlineRadar();
+  }
+  function shiftClockText(hhmm, deltaMin){
+    if(!hhmm || !deltaMin) return "";
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim());
+    if(!m) return "";
+    var tot = ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + deltaMin) % 1440 + 1440) % 1440;
+    return String(Math.floor(tot / 60)).padStart(2, "0") + ":" + String(tot % 60).padStart(2, "0");
+  }
+  async function runOfflineBundleTrip(t){
+    if(!t) return;
+    await save("trips", trips);
+    await save("documents", documents);
+    var savedFiles = 0;
+    if("caches" in window){
+      try{
+        var c = await caches.open("travel-offline-v1");
+        try{ await c.add("/app"); }catch(e){}
+        if(t.shareToken){ try{ await c.add("/t/" + t.shareToken); }catch(e){} }
+        var fids = [];
+        (t.attachments || []).forEach(function(a){ if(a && a.id && fids.indexOf(a.id) < 0) fids.push(a.id); });
+        (t.segments || []).forEach(function(s){ (s.attachments || []).forEach(function(a){ if(a && a.id && fids.indexOf(a.id) < 0) fids.push(a.id); }); });
+        (t.logs || []).forEach(function(lg){ (lg.media || []).forEach(function(m){ if(m && m.id && fids.indexOf(m.id) < 0) fids.push(m.id); }); });
+        for(var i = 0; i < fids.length; i++){
+          var u = (settings.workerUrl || "") + "/files/" + encodeURIComponent(fids[i]);
+          try{
+            var resp = await fetch(u, { headers: authHeaders() });
+            if(resp.ok){ await c.put(new Request(location.origin + "/files/" + encodeURIComponent(fids[i])), resp); savedFiles++; }
+          }catch(e){}
+        }
+      }catch(e){}
+    }
+    toast(isZH() ? ("📥 已離線打包本趟行程" + (savedFiles ? ("（含 " + savedFiles + " 個票券/GPX 檔案）") : "，無訊號山區也可檢視")) : ("📥 Trip bundled offline (" + savedFiles + " files)"));
+  }
+  function validateTripLocal(t){
+    var issues = [], undecided = isUndecided(t), segs = (t.segments || []).filter(function(s){ return s && !s.unscheduled; }).slice().sort(segCmp);
+    function parseMin(str){ var m = /^(\d{1,2}):(\d{2})/.exec(String(str || "").trim()); return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null; }
+    function rCompat(a, b){ var ra = normRouteKey(a && a.route), rb = normRouteKey(b && b.route); return !ra || !rb || ra === rb; }
+    var byDay = {};
+    segs.forEach(function(s){
+      if(s.type === "hotel") return;
+      var dk = undecided ? (s.day ? "D" + s.day : "") : (s.start ? s.start.slice(0, 10) : "");
+      if(!dk) return;
+      if(!byDay[dk]) byDay[dk] = [];
+      byDay[dk].push(s);
+    });
+    Object.keys(byDay).forEach(function(dk){
+      var list = byDay[dk];
+      for(var i = 0; i < list.length; i++){
+        var a = list[i], smA = parseMin(undecided ? a.startTime : getSegTime(a.start));
+        var emA = parseMin(undecided ? a.endTime : getSegTime(a.end));
+        if(smA !== null && emA === null && a.gpx) emA = smA + Math.round(((a.gpx.hasTimestamps ? (a.gpx.totalSec || a.gpx.movingSec) : (a.gpx.estSec * (a.gpx.paceFactor || 1))) || 0) / 60);
+        if(smA === null || emA === null) continue;
+        for(var j = i + 1; j < list.length; j++){
+          var b = list[j], smB = parseMin(undecided ? b.startTime : getSegTime(b.start));
+          var emB = parseMin(undecided ? b.endTime : getSegTime(b.end));
+          if(smB !== null && emB === null && b.gpx) emB = smB + Math.round(((b.gpx.hasTimestamps ? (b.gpx.totalSec || b.gpx.movingSec) : (b.gpx.estSec * (b.gpx.paceFactor || 1))) || 0) / 60);
+          if(smB !== null && emB !== null && rCompat(a, b) && smA < emB && smB < emA){
+            issues.push({ code: "time_overlap", severity: "error", name: a.name + " ↔ " + b.name, message: dk + (isZH() ? " 時段重疊" : " time overlap") });
+          }
+        }
+      }
+    });
+    return issues;
+  }
+  async function runTripValidate(tripId, checkPlaces){
+    var t = trips.find(function(x){ return x.id === tripId; });
+    if(!t) return;
+    if(settings.workerUrl){
+      try{
+        var r = await fetch(settings.workerUrl + "/trips/validate", {
+          method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+          body: JSON.stringify({ id: tripId, checkPlaces: Boolean(checkPlaces) })
+        });
+        var d = await r.json();
+        if(r.ok && d.ok){ focusValidateMap[tripId] = d.issues || []; render(); return; }
+      }catch(e){}
+    }
+    focusValidateMap[tripId] = validateTripLocal(t);
+    render();
+  }
+  async function saveTripAsTemplate(tripId){
+    var src = trips.find(function(x){ return x.id === tripId; });
+    if(!src) return;
+    var tplName = prompt(isZH() ? "範本名稱（將轉為時間未定草稿，換日期即可重用）：" : "Template name (undecided reusable draft):", (src.label || src.to || "Trip") + (isZH() ? " (範本)" : " (Template)"));
+    if(tplName === null) return;
+    if(settings.workerUrl){
+      try{
+        var r = await fetch(settings.workerUrl + "/trips/clone-template", {
+          method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+          body: JSON.stringify({ id: tripId, label: tplName.trim() })
+        });
+        var d = await r.json();
+        if(r.ok && d.ok && d.trip){
+          trips.push(d.trip); save("trips", trips);
+          tab = "drafts"; setActiveTab(); enterFocusTrip(d.trip.id);
+          toast(isZH() ? "✓ 已存為可重用範本" : "✓ Saved as reusable template");
+          return;
+        }
+      }catch(e){}
+    }
+    var copy = JSON.parse(JSON.stringify(src));
+    convertTripToUndecided(copy, tripDays(src));
+    copy.id = uid(); copy.label = tplName.trim() || ((src.label || src.to) + " (範本)");
+    delete copy.calEventId; delete copy.shareToken; delete copy.shareOpts; copy.deadlines = [];
+    copy.segments = (copy.segments || []).map(function(s){ s.sid = uid(); s.conf = "man:" + uid(); s.source = "manual"; delete s.liveStatus; delete s.actualAt; delete s.deadlines; if(s.cost) delete s.cost.dueDate; return s; });
+    if(Array.isArray(copy.packing)) copy.packing = copy.packing.map(function(p){ p.checked = false; return p; });
+    trips.push(copy); await persistTrip(copy, "create");
+    tab = "drafts"; setActiveTab(); enterFocusTrip(copy.id);
+    toast(isZH() ? "✓ 已存為可重用範本" : "✓ Saved as reusable template");
+  }
+  var PACKING_PRESETS = {
+    hike: { zh: ["頭燈（含備用電池）", "兩截式雨衣／防風外套", "離線地圖與 GPX", "行動電源與充電線", "飲水 2L＋行動糧", "個人急救包與防曬", "登山杖", "身分證件／入園證"], en: ["Headlamp", "Rain shell", "Offline GPX map", "Power bank", "2L Water & snacks", "First-aid kit", "Trekking poles", "Permit & ID"] },
+    intl: { zh: ["護照（確認效期滿6個月）", "海外網卡／eSIM", "萬用轉接頭", "信用卡＋外幣現鈔", "旅平險保單", "常備藥品"], en: ["Passport (6m+ valid)", "SIM / eSIM", "Power adapter", "Cards & cash", "Travel insurance", "Medications"] },
+    family: { zh: ["退燒／腸胃常備藥", "濕紙巾／酒精", "兒童水壺與點心", "防蚊液／防曬乳", "輕便推車／背巾", "備用衣物一套"], en: ["Basic meds", "Wet wipes", "Kids bottle & snacks", "Bug spray / sunscreen", "Spare clothes"] }
+  };
+  function renderFocusPackingCard(t){
+    var items = Array.isArray(t.packing) ? t.packing : [];
+    var isOpen = Boolean(packingOpenMap[t.id]);
+    var doneCnt = items.filter(function(p){ return p.checked; }).length;
+    return '<div class="focus-sec-card">' +
+      '<div class="focus-sec-head" style="cursor:pointer" data-togglepack="' + t.id + '">' +
+        '<h3>🎒 ' + (isZH() ? "行李與裝備清單" : "Packing Checklist") + (items.length ? (' (' + doneCnt + '/' + items.length + ')') : '') + '</h3>' +
+        '<span class="mini" style="pointer-events:none">' + (isOpen ? (isZH() ? "收合 ▲" : "Hide ▲") : (isZH() ? "展開 ▼" : "Open ▼")) + '</span>' +
+      '</div>' +
+      (isOpen ? (
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' +
+          '<button type="button" class="mini" data-packpreset="' + t.id + '|hike">🥾 ' + (isZH() ? "+ 登山健行模板" : "+ Hiking Gear") + '</button>' +
+          '<button type="button" class="mini" data-packpreset="' + t.id + '|intl">✈️ ' + (isZH() ? "+ 出國必備模板" : "+ Intl Essentials") + '</button>' +
+          '<button type="button" class="mini" data-packpreset="' + t.id + '|family">👨‍👩‍👧 ' + (isZH() ? "+ 親子模板" : "+ Family") + '</button>' +
+        '</div>' +
+        '<div class="pack-grid">' + items.map(function(p, idx){
+          return '<label class="pack-item' + (p.checked ? ' checked' : '') + '"><div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1"><input type="checkbox" data-packchk="' + t.id + '|' + idx + '" ' + (p.checked ? 'checked' : '') + ' style="width:auto"><span>' + esc(p.name) + '</span></div><button type="button" data-packrm="' + t.id + '|' + idx + '" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px">&times;</button></label>';
+        }).join("") + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:10px"><input id="packAddInp_' + t.id + '" type="text" placeholder="' + (isZH() ? "新增自訂裝備…" : "Add item…") + '" style="flex:1;padding:7px 11px;font-size:14px"><button type="button" class="mini primary" data-packadd="' + t.id + '">' + (isZH() ? "加入" : "Add") + '</button></div>'
+      ) : '') +
+    '</div>';
+  }
+
   
   function updateStaticTexts(){
     var at = document.getElementById("appTitle");
@@ -2937,6 +3253,7 @@
     var lab=live?(isZH()?"當前停留剩餘天數":("day"+(n===1?"":"s")+" left in")):(isZH()?"天後啟程前往":"days to");
     var pillText=live?(isZH()?"旅途中":"NOW"):(isZH()?"下一趟旅程":"NEXT TRIP");
     var openText=isZH()?"查看行程規劃":"Open itinerary";
+    var liveBtn=live?('<button class="hero-btn" id="heroToday" style="background:var(--coral);border-color:var(--coral);color:#fff">📍 '+(isZH()?"今日現場":"Today Live")+'</button>'):"";
     var durText=duration(next.start,next.end)+(isZH()?" 天":" days");
     var city=codeify(next.to)||"Travel";
     var dateStr=fmtRange(next.start,next.end).toUpperCase();
@@ -2947,13 +3264,15 @@
           '<div class="hero-count"><span class="num">'+n+'</span>'+
             '<div class="lab"><div>'+lab+'</div><div class="city">'+esc(codeify(next.to))+'</div></div></div>'+
           '<div class="route"><span class="code">'+esc(codeify(next.from))+'</span><span class="line"></span>'+plane(22,"color:var(--coral)")+'<span class="code">'+esc(codeify(next.to))+'</span></div>'+
-          '<div class="hero-actions"><button class="hero-btn" id="heroOpen">'+openText+' <span style="font-size:17px">&rarr;</span></button>'+
+          '<div class="hero-actions">'+liveBtn+'<button class="hero-btn" id="heroOpen">'+openText+' <span style="font-size:17px">&rarr;</span></button>'+
             '<span class="hero-cap">'+esc(next.label||codeify(next.to))+' · '+durText+'</span></div>'+
         '</div>'+
         '<div class="hero-photo"><img src="'+esc(next.photo||destPhoto(next.to,1200))+'"'+(next.photo?'':' data-city="'+esc(next.to)+'"')+' alt="'+esc(next.to)+'"><div class="hero-fade"></div></div>'+
       '</div>';
     var b=document.getElementById("heroOpen");
     if(b)b.onclick=function(){ enterFocusTrip(next.id); };
+    var tb=document.getElementById("heroToday");
+    if(tb)tb.onclick=function(){ focusDayFilter = todayISO(); enterFocusTrip(next.id); };
   }
 
   /* ===================== stats (preserved values, new look) ===================== */
@@ -3131,8 +3450,15 @@
     var lnkCnt = (s.links && s.links.length) ? s.links.length : 0;
     var menuItems = (s.menu && Array.isArray(s.menu.items)) ? s.menu.items : [];
     var preItems = menuItems.filter(function(it){ return (it.qty || 0) > 0; });
-    if(attCnt || lnkCnt || menuItems.length || s.videoUrl){
+    if(attCnt || lnkCnt || menuItems.length || s.videoUrl || (s.cost && s.cost.amount) || s.liveStatus){
       metaPills = '<div class="seg-meta-pills">';
+      if(s.liveStatus === "done") metaPills += '<span class="seg-mpill" style="background:rgba(27,138,87,.12);color:#14532D">✅ '+(isZH()?'已完成':'Done')+'</span>';
+      else if(s.liveStatus === "skipped") metaPills += '<span class="seg-mpill">⏭️ '+(isZH()?'已略過':'Skipped')+'</span>';
+      if(s.cost && s.cost.amount){
+        var cRem = Math.max(0, Math.round(((Number(s.cost.amount)||0) - (Number(s.cost.paidAmount)||0))*100)/100);
+        var isDue = cRem > 0 && s.cost.status !== "paid" && s.cost.status !== "refunded";
+        metaPills += '<span class="cost-pill'+(isDue?' due':'')+'">💳 '+esc(s.cost.currency||'TWD')+' '+Math.round(Number(s.cost.amount)||0).toLocaleString()+(isDue?(isZH()?(' · 待付 '+Math.round(cRem).toLocaleString()):(' · due '+Math.round(cRem).toLocaleString())):(s.cost.status==="refunded"?(isZH()?' · 已退款':' · refunded'):(isZH()?' · 已付':' · paid')))+'</span>';
+      }
       if(s.videoUrl) metaPills += '<span class="seg-mpill">'+lucideIcon('video',11)+' '+(isZH()?'路線影片':'Video')+'</span>';
       if(attCnt) metaPills += '<span class="seg-mpill file">'+lucideIcon('paperclip',11)+' '+attCnt+(isZH()?' 份附件':' file'+(attCnt>1?'s':''))+'</span>';
       if(lnkCnt) metaPills += '<span class="seg-mpill">'+lucideIcon('link',11)+' '+lnkCnt+(isZH()?' 個連結':' link'+(lnkCnt>1?'s':''))+'</span>';
@@ -3297,6 +3623,8 @@
       var sumEp=Math.round((sumKm+sumGain/100)*10)/10;
       gpxChip='<span class="gpx-trip-chip">🥾 '+sumKm.toFixed(1)+' km · +'+Math.round(sumGain)+'m'+(sumEp?' · ⚡ EP '+sumEp.toFixed(1):'')+'</span>';
     }
+    var costSum=computeTripCostClient(t);
+    var costChip=costSum.hasCosts?'<span class="cost-pill'+(costSum.unpaidCount?' due':'')+'">💳 '+esc(fmtCostSummaryLine(costSum))+'</span>':'';
     var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期":"Pick departure date")+'">📅 '+(isZH()?"決定日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
     var segCnt=(t.segments||[]).length;
@@ -3308,6 +3636,7 @@
         '<button type="button" data-upfile="'+t.id+'">'+lucideIcon('paperclip',15)+' <span>'+(isZH()?"上傳票券 / 影片":"Upload Ticket / Media")+'</span></button>'+
         '<button type="button" data-addlink="'+t.id+'">'+lucideIcon('link',15)+' <span>'+(isZH()?"新增攻略連結":"Add Link")+'</span></button>'+
         '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
+        '<button type="button" data-clonetpl="'+t.id+'">'+lucideIcon('file-code',15)+' <span>'+(isZH()?"存為可重用範本":"Save as Template")+'</span></button>'+
         (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
         '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
         '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',15)+' <span>'+(isZH()?"分享":"Share")+'</span></button>'+
@@ -3322,7 +3651,7 @@
         '<div class="trip-body"><div class="trip-top"><div>'+
           '<div class="trip-route"><span class="code">'+esc(codeify(t.from))+'</span>'+plane(16,"color:var(--cobalt)")+'<span class="code">'+esc(codeify(t.to))+'</span></div>'+
           (t.label?'<h3>'+esc(t.label)+'</h3>':'<h3 class="empty">'+(isZH()?"未命名旅程":"Untitled trip")+'</h3>')+
-          '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+routeChip+gpxChip+badge+'</div>'+
+          '<div class="chips">'+dateChip+'<span class="c-dur">'+days+(isZH()?" 天":" DAYS")+'</span>'+verChip+routeChip+gpxChip+costChip+badge+'</div>'+
           '<div class="destinfo" data-dest="'+t.id+'"></div>'+
         '</div><div class="card-acts">'+setDateBtn+'<button class="mini primary" data-focustrip="'+t.id+'">'+(isZH()?"聚焦時間軸 →":"Timeline →")+'</button><button class="mini" data-edit="'+t.id+'">'+(isZH()?"編輯":"Edit")+'</button>'+moreMenu+'</div></div></div>'+
       '</div>'+
@@ -3896,11 +4225,14 @@
       '<button type="button" class="mini" data-moremenu="'+t.id+'" aria-label="More actions" title="'+(isZH()?"更多":"More")+'" style="padding:8px 12px">⋯</button>'+
       '<div class="card-menu" id="cmenu_'+t.id+'">'+
         '<button type="button" data-ai="'+t.id+'">'+lucideIcon('sparkles',15)+' <span>'+(isZH()?"AI 規劃":"AI Plan")+'</span></button>'+
+        '<button type="button" data-validate="'+t.id+'">'+lucideIcon('shield-check',15)+' <span>'+(isZH()?"🩺 行程體檢":"🩺 Validate")+'</span></button>'+
+        '<button type="button" data-bundleoffline="'+t.id+'">'+lucideIcon('download',15)+' <span>'+(isZH()?"📥 離線打包本趟":"📥 Offline Bundle")+'</span></button>'+
         '<button type="button" data-addlog="'+t.id+'">'+lucideIcon('mic',15)+' <span>'+(isZH()?"隨行紀錄 / 避坑":"Field Log / Avoid")+'</span></button>'+
         '<button type="button" data-upfile="'+t.id+'">'+lucideIcon('paperclip',15)+' <span>'+(isZH()?"上傳票券 / 影片":"Upload Ticket / Media")+'</span></button>'+
         '<button type="button" data-addlink="'+t.id+'">'+lucideIcon('link',15)+' <span>'+(isZH()?"新增攻略連結":"Add Link")+'</span></button>'+
         '<button type="button" data-photo="'+t.id+'">'+lucideIcon('image',15)+' <span>'+(isZH()?"更換封面相片":"Change photo")+'</span></button>'+
         '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
+        '<button type="button" data-clonetpl="'+t.id+'">'+lucideIcon('file-code',15)+' <span>'+(isZH()?"存為可重用範本":"Save as Template")+'</span></button>'+
         (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
         '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
         '<button type="button" data-sharetrip="'+t.id+'">'+lucideIcon('share-2',15)+' <span>'+(isZH()?"分享":"Share")+'</span></button>'+
@@ -3908,6 +4240,14 @@
         '<button type="button" class="del" data-del="'+t.id+'">'+lucideIcon('trash-2',15)+' <span>'+(isZH()?"刪除":"Delete")+'</span></button>'+
       '</div>'+
     '</div>';
+
+    var tdIso = todayISO();
+    var isTripToday = Boolean(!undecided && isDateISO(t.start) && isDateISO(t.end) && t.start <= tdIso && tdIso <= t.end);
+    var curShiftMin = Number(liveShiftMap[t.id] || 0);
+    var costSumF = computeTripCostClient(t);
+    var costBadgeF = costSumF.hasCosts
+      ? ('<span class="focus-ver-chip" style="background:rgba(27,138,87,.22);border-color:rgba(134,239,172,.35)">💳 ' + esc(fmtCostSummaryLine(costSumF)) + '</span>')
+      : "";
 
     var dayTabsHtml = dayGroups.length > 1
       ? ('<div class="focus-day-tabs" id="focusDayTabs"><button type="button" class="focus-day-tab' + (focusDayFilter === "all" ? ' active' : '') + '" data-focusday="all">' + (isZH() ? "全部" : "All") + ' (' + visibleCount + ')</button>'
@@ -4017,6 +4357,30 @@
           return '<div class="focus-log-box ' + esc(lg.tag || "tip") + '"><div style="font-weight:700;margin-bottom:2px">' + tLbl + '</div>' + (lg.text ? '<div>' + esc(lg.text) + '</div>' : '') + '</div>';
         }).join("");
 
+        var costHtmlF = "";
+        if(s.cost && s.cost.amount){
+          var remF = Math.max(0, Math.round(((Number(s.cost.amount) || 0) - (Number(s.cost.paidAmount) || 0)) * 100) / 100);
+          var isDueF = remF > 0 && s.cost.status !== "paid" && s.cost.status !== "refunded";
+          costHtmlF = '<span class="cost-pill' + (isDueF ? ' due' : '') + '">💳 ' + esc(s.cost.currency || "TWD") + ' ' + Math.round(Number(s.cost.amount) || 0).toLocaleString()
+            + (isDueF ? (isZH() ? (' · 待付 ' + Math.round(remF).toLocaleString()) : (' · due ' + Math.round(remF).toLocaleString())) : (s.cost.status === "refunded" ? (isZH() ? ' · 已退款' : ' · refunded') : (isZH() ? ' · 已付' : ' · paid'))) + '</span>';
+        }
+        var segDls = (Array.isArray(s.deadlines) ? s.deadlines : []).filter(function(d){ return d && !d.done; });
+        var segDlHtml = segDls.length ? ('<div class="seg-meta-pills">' + segDls.map(function(d){
+          return '<span class="seg-mpill" style="background:rgba(217,119,6,.12);color:#92400E">⏰ ' + esc(dlTypeLabel(d.type)) + ' ' + esc(d.at.slice(5)) + (d.note ? (' · ' + esc(d.note)) : '') + '</span>';
+        }).join("") + '</div>') : "";
+        var shiftBadge = "";
+        if(curShiftMin > 0 && dayDateIso === tdIso && !s.liveStatus && s.start && s.start.length > 10){
+          var shiftedT = shiftClockText(s.start.slice(11, 16), curShiftMin);
+          if(shiftedT) shiftBadge = '<span class="seg-mpill" style="background:rgba(255,90,53,.12);color:var(--coral)">⏱️ ' + (isZH() ? ('現場順延 → ' + shiftedT) : ('Shifted → ' + shiftedT)) + '</span>';
+        }
+        var liveCardCls = s.liveStatus === "done" ? " is-live-done" : (s.liveStatus === "skipped" ? " is-live-skip" : "");
+        var liveActsHtml = (!undecided && (isTripToday || s.liveStatus))
+          ? ('<div class="live-acts">'
+            + '<button type="button" class="live-btn' + (s.liveStatus === "done" ? ' active-done' : '') + '" data-livestat="' + t.id + '|' + s.sid + '|done">✓ ' + (isZH() ? "已完成" : "Done") + (s.actualAt && s.liveStatus === "done" ? (' (' + esc(s.actualAt) + ')') : '') + '</button>'
+            + '<button type="button" class="live-btn' + (s.liveStatus === "skipped" ? ' active-skip' : '') + '" data-livestat="' + t.id + '|' + s.sid + '|skipped">↷ ' + (isZH() ? "跳過" : "Skip") + '</button>'
+            + '</div>')
+          : "";
+
         var sideCls = idx % 2 === 0 ? "side-r" : "side-l";
         return '<div class="focus-tl-item ' + sideCls + '" data-start="' + esc(s.start || "") + '" data-end="' + esc(s.end || "") + '" style="--nc:' + cc.c + '">'
           + '<div class="focus-tl-opp">'
@@ -4024,19 +4388,20 @@
           + dualWhen
           + '<div class="focus-opp-meta">' + wxChip + '<span class="itin-rt-pill" data-frt></span></div>'
           + '</div>'
-          + '<div class="focus-tl-axis"><span class="focus-tl-top"></span><span class="focus-tl-dot">' + segTypeIcon(s.type, 15) + '</span><span class="focus-tl-bot"></span></div>'
-          + '<div class="focus-tl-card" data-plan="' + t.id + '|' + s.sid + '">'
+          + '<div class="focus-tl-axis"><span class="focus-tl-top"></span><span class="focus-tl-dot">' + (s.liveStatus === "done" ? lucideIcon('check', 15) : segTypeIcon(s.type, 15)) + '</span><span class="focus-tl-bot"></span></div>'
+          + '<div class="focus-tl-card' + liveCardCls + '" data-plan="' + t.id + '|' + s.sid + '">'
           + '<div class="focus-card-head">'
-          + '<div class="focus-card-head-l">' + segTypeBadge(s.type) + segRouteBadge(s) + (s.rating ? '<span class="rating-badge">' + lucideIcon('star', 12) + ' ' + s.rating + '</span>' : '') + '</div>'
+          + '<div class="focus-card-head-l">' + segTypeBadge(s.type) + segRouteBadge(s) + (s.rating ? '<span class="rating-badge">' + lucideIcon('star', 12) + ' ' + s.rating + '</span>' : '') + costHtmlF + shiftBadge + '</div>'
           + '<div class="focus-card-acts"><button type="button" class="focus-ico-btn" data-editseg="' + t.id + '|' + s.sid + '" title="' + (isZH() ? "編輯" : "Edit") + '">' + lucideIcon('pencil', 13) + '</button><button type="button" class="focus-ico-btn del" data-delseg="' + t.id + '|' + s.sid + '" title="' + (isZH() ? "刪除" : "Delete") + '">&times;</button></div>'
           + '</div>'
           + '<div class="focus-mob-meta">' + (when ? '<span>' + esc(when) + '</span>' : '') + '<span class="itin-rt-pill" data-frt-m></span>' + wxChip + '</div>'
           + '<div class="focus-rt-prog" data-frt-prog></div>'
           + '<div class="focus-card-ttl">' + esc(s.name || (isZH() ? "規劃項目" : "Plan")) + '</div>'
           + (s.note ? '<div class="focus-card-note">' + esc(s.note) + '</div>' : '')
+          + (s.conf && !/^(man:|seed|gcal:)/.test(s.conf) ? '<div class="focus-card-note" style="font-family:var(--mono);font-size:13.5px;color:var(--muted)">🔑 ' + esc(s.conf) + '</div>' : '')
           + (addrText || mapsUrl ? '<div class="focus-card-addr">' + (addrText ? '<span>📍 ' + esc(addrText) + '</span>' : '') + (mapsUrl ? '<a class="focus-map-link" href="' + esc(mapsUrl) + '" target="_blank" rel="noopener">' + (isZH() ? "導航 ↗" : "Maps ↗") + '</a>' : '') + '</div>' : '')
           + renderSpotsPillsHtml(s.spots)
-          + fbHtml + gpxBar + videoHtml + menuPill + segAttHtml + segLogsHtml
+          + segDlHtml + fbHtml + gpxBar + videoHtml + menuPill + segAttHtml + segLogsHtml + liveActsHtml
           + '</div></div>';
       }).join("") : '<div class="day-empty" style="text-align:center">' + (isZH() ? "這一天尚未安排細項" : "No plans yet for this day") + '</div>';
 
@@ -4083,6 +4448,41 @@
           + '</div>' : '<div style="font-size:14.5px;color:var(--muted)">' + (isZH() ? "尚無旅程附件或攻略連結。" : "No trip files or links attached yet.") + '</div>')
       + '</div>';
 
+    var todayTicketPairs = [];
+    if(isTripToday){
+      (t.attachments || []).forEach(function(a){ if(a && (a.kind === "ticket" || a.kind === "pass")) todayTicketPairs.push({ tid: t.id, a: a }); });
+      (t.segments || []).filter(function(s){ return s.start && s.start.slice(0, 10) === tdIso; }).forEach(function(s){
+        (s.attachments || []).forEach(function(a){ if(a && (a.kind === "ticket" || a.kind === "pass")) todayTicketPairs.push({ tid: t.id, a: a }); });
+      });
+    }
+    var liveBarHtml = isTripToday
+      ? ('<div class="live-bar">'
+        + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:700"><span>📍 ' + (isZH() ? "今日現場模式" : "Today Live") + (curShiftMin ? (' (' + (isZH() ? ("已順延 +" + curShiftMin + "分") : ("+" + curShiftMin + "m")) + ')') : '') + '</span>'
+        + todayTicketPairs.slice(0, 3).map(function(p){ return '<button type="button" class="mini" data-prevfile="' + p.tid + '|' + esc(p.a.id) + '">🎫 ' + esc(p.a.name) + '</button>'; }).join("")
+        + '</div>'
+        + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
+        + '<button type="button" class="mini" data-liveshift="' + t.id + '|15">+15m</button>'
+        + '<button type="button" class="mini" data-liveshift="' + t.id + '|30">+30m</button>'
+        + (curShiftMin ? '<button type="button" class="mini" data-liveshift="' + t.id + '|0">' + (isZH() ? "重設時刻" : "Reset") + '</button>' : '')
+        + '</div></div>')
+      : "";
+
+    var valIssues = focusValidateMap[t.id];
+    var validateBoxHtml = Array.isArray(valIssues)
+      ? ('<div class="val-box">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+        + '<strong style="font-size:15px">🩺 ' + (isZH() ? "行程可行性體檢" : "Itinerary Validation") + (valIssues.length ? (' (' + valIssues.length + ')') : (isZH() ? ' — 全部通過 ✓' : ' — All Clear ✓')) + '</strong>'
+        + '<div style="display:flex;gap:6px">'
+        + ((settings.googlePlacesConfigured || (typeof localStorage !== "undefined" && localStorage.getItem("travel:places_configured") === "1")) ? '<button type="button" class="mini" data-validateplaces="' + t.id + '">' + (isZH() ? "查店家營業時間" : "Check Places Hours") + '</button>' : '')
+        + '<button type="button" class="mini" data-closeval="' + t.id + '">&times;</button>'
+        + '</div></div>'
+        + (valIssues.length ? valIssues.map(function(is){
+            var ico = is.severity === "error" ? "🔴" : "🟡";
+            return '<div class="val-row"><span>' + ico + '</span><div><b>' + esc(is.name || is.code) + '</b> — ' + esc(is.message) + '</div></div>';
+          }).join("") : '<div style="font-size:14px;color:var(--green)">' + (isZH() ? "未偵測到時段重疊、GPX 摸黑或證件效期異常。" : "No time overlaps, GPX sunset risks, or document issues found.") + '</div>')
+        + '</div>')
+      : "";
+
     return '<div class="focus-nav">'
       + '<div class="focus-nav-l">'
       + '<button type="button" class="focus-back" data-focusback="1">' + (isZH() ? "← 所有旅程" : "← All trips") + '</button>'
@@ -4091,6 +4491,7 @@
       + '<div class="focus-nav-r">'
       + '<button type="button" class="mini primary" data-addseg="' + t.id + '">' + (isZH() ? "+ 新增細項" : "+ Add plan") + '</button>'
       + '<button type="button" class="mini" data-magic="' + t.id + '">' + (isZH() ? "+ 匯入" : "+ Import") + '</button>'
+      + '<button type="button" class="mini" data-bundleoffline="' + t.id + '" title="' + (isZH() ? "下載此行程與檔案供無訊號山區使用" : "Cache offline") + '">📥 ' + (isZH() ? "離線打包" : "Offline") + '</button>'
       + '<button type="button" class="mini" data-sharetrip="' + t.id + '">' + lucideIcon('share-2', 14) + ' ' + (isZH() ? "分享" : "Share") + '</button>'
       + '<button type="button" class="mini" data-edit="' + t.id + '">' + (isZH() ? "編輯" : "Edit") + '</button>'
       + moreMenu
@@ -4099,11 +4500,11 @@
       + '<div class="focus-hero-top"><div class="focus-top-pills">'
       + '<span class="focus-route-chip">' + esc((t.from ? codeify(t.from) + " → " : "") + (t.to || (isZH() ? "目的地" : "Destination"))) + '</span>'
       + (t.versionTag ? '<span class="focus-ver-chip">' + esc(t.versionTag) + '</span>' : '')
-      + gpxBadge
+      + gpxBadge + costBadgeF
       + '</div><span class="focus-phase" id="focusRtPhase">' + (isZH() ? "⏳ 讀取狀態…" : "⏳ Loading…") + '</span></div>'
       + '<div class="focus-hero-main"><div>'
       + '<h1>' + esc(t.label || codeify(t.to) || (isZH() ? "未命名旅程" : "Untitled Trip")) + '</h1>'
-      + '<p class="focus-hero-sub">' + esc(dateLabel) + (tz ? " · " + esc(tz) : "") + '</p>'
+      + '<p class="focus-hero-sub">' + esc(dateLabel) + (tz ? " · " + esc(tz) : "") + (syncState === "offline" ? (isZH() ? " · 📴 離線快取" : " · 📴 Offline") : "") + '</p>'
       + '</div></div>'
       + '<div class="focus-tele">'
       + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🕒 ' + (isZH() ? "目的地真實時間" : "Local Time") + '</span><span>' + esc(tz) + '</span></div><div class="focus-tele-v" id="focusLiveClock">--:--:--</div><div class="focus-tele-sub" id="focusDualClockSub"></div><div class="focus-tele-sub" id="focusLiveNext">' + (isZH() ? "讀取行程時間軸…" : "Calculating…") + '</div></div>'
@@ -4111,6 +4512,8 @@
       + '</div>'
       + '<div class="focus-fx-card" id="focusFxCard"><div style="font-size:14.5px;color:#F4EFE4">💱 <strong id="focusFxRateTxt"></strong></div><div class="focus-fx-conv"><input type="number" id="focusFxForInp" class="focus-fx-inp" value="1000" min="0" step="any"><span id="focusFxCurLbl" style="font-size:14px">JPY</span><span>⇄</span><input type="number" id="focusFxTwdInp" class="focus-fx-inp" value="" min="0" step="any"><span style="font-size:14px">TWD</span></div></div>'
       + '</section>'
+      + liveBarHtml
+      + validateBoxHtml
       + (t.notes ? '<div class="focus-notes-wrap">' + renderTripNotes(t) + '</div>' : '')
       + routeBarHtml
       + '<div class="focus-tl-bar">' + dayTabsHtml
@@ -4118,7 +4521,7 @@
       + '</div>'
       + '<div class="focus-now-banner" id="focusNowBanner"><span class="focus-pulse-dot"></span><span id="focusNowBannerTxt"></span></div>'
       + '<div class="focus-tl-wrap' + (appTlMode === "vert" ? " vert" : "") + '" id="focusTlWrap">' + (timelineBody || emptyState(isZH() ? "尚無行程細項" : "No plans yet", isZH() ? "新增第一個航班、飯店或景點開始規劃。" : "Add your first stop.")) + '</div>'
-      + focusLogsCard + focusVaultCard;
+      + focusLogsCard + focusVaultCard + renderFocusPackingCard(t);
   }
 
   function render(){
@@ -4140,6 +4543,7 @@
       if(statsEl) statsEl.style.display = "none";
       if(tabsEl) tabsEl.style.display = "none";
       if(listHeadEl) listHeadEl.style.display = "none";
+      renderDeadlineRadar();
       renderStats();
       list.innerHTML = renderFocusTripView(focusTrip);
       hydrateFocusTrip(focusTrip);
@@ -4151,6 +4555,7 @@
     if(tabsEl) tabsEl.style.display = "";
     if(listHeadEl) listHeadEl.style.display = "";
 
+    renderDeadlineRadar();
     renderHero();
     renderStats();
     document.getElementById("listTitle").textContent=tab==="upcoming"?(isZH()?"即將啟程":"Upcoming"):tab==="drafts"?(isZH()?"時間未定 · 行程版本":"Undecided · Draft Versions"):tab==="past"?(isZH()?"歷史回憶":"Past"):tab==="map"?(isZH()?"足跡地圖":"Been there"):tab==="timeline"?(isZH()?"我的行程方向":"Where I’m headed"):(isZH()?"行事曆總覽":"Calendar");
@@ -4269,6 +4674,7 @@
     }
     var mTab = p.match(/^\/app\/([a-z]+)$/);
     if(mTab){
+      if(mTab[1] === "today") return { today: true };
       if(ROUTE_TABS[mTab[1]]) return { tab: mTab[1] };
       if(mTab[1] === "settings") return { modal: "settings" };
       if(mTab[1] === "copilot") return { modal: "copilot" };
@@ -4282,6 +4688,19 @@
     var r = parseAppRoute();
     isApplyingRoute = true;
     try{
+      if(r.today){
+        var td = todayISO();
+        var liveTrip = trips.find(function(x){ return !isUndecided(x) && x.start <= td && td <= x.end; });
+        if(liveTrip){
+          tab = "upcoming"; setActiveTab();
+          focusTripId = liveTrip.id;
+          focusDayFilter = td;
+          openSet[liveTrip.id] = true;
+          activeRouteTripId = liveTrip.id;
+          render();
+          return;
+        }
+      }
       if(r.tripId){
         var target = trips.find(function(x){ return x.id === r.tripId; });
         if(target){
@@ -4672,6 +5091,46 @@
       '</div>'+
     '</div>';
 
+    var cObj = s.cost || {};
+    var hasCost = Boolean(cObj.amount || cObj.paidAmount);
+    var costCurVal = cObj.currency || tr.currency || "TWD";
+    var costStatusVal = cObj.status || (cObj.amount > 0 && cObj.paidAmount >= cObj.amount ? "paid" : (cObj.paidAmount > 0 ? "deposit" : "unpaid"));
+    var costHtml = '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(27,138,87,0.02)">'+
+      '<div id="cost_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>💳 '+(isZH()?"費用 / 訂金與尾款":"Cost &amp; Payment")+'</span>'+(hasCost?'<span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+(isZH()?"已填":"Set")+'</span>':'')+'</div>'+
+        '<span id="cost_caret" style="font-size:14px;color:var(--muted)">'+(hasCost?'▲':'▼')+'</span>'+
+      '</div>'+
+      '<div id="cost_fields" style="'+(hasCost?'':'display:none;')+'margin-top:10px">'+
+        '<div class="two">'+
+          '<div class="field"><label>'+(isZH()?"總金額":"Total")+'</label><input id="g_cost_amt" type="number" min="0" step="any" value="'+esc(cObj.amount!=null?cObj.amount:"")+'" placeholder="3200"></div>'+
+          '<div class="field"><label>'+(isZH()?"幣別":"Currency")+'</label><input id="g_cost_cur" type="text" maxlength="4" value="'+esc(costCurVal)+'" placeholder="TWD / JPY"></div>'+
+        '</div>'+
+        '<div class="two">'+
+          '<div class="field"><label>'+(isZH()?"已付金額":"Paid")+'</label><input id="g_cost_paid" type="number" min="0" step="any" value="'+esc(cObj.paidAmount!=null?cObj.paidAmount:"")+'" placeholder="0"></div>'+
+          '<div class="field"><label>'+(isZH()?"狀態":"Status")+'</label><select id="g_cost_status">'+
+            '<option value="unpaid"'+(costStatusVal==="unpaid"?" selected":"")+'>'+(isZH()?"未付":"Unpaid")+'</option>'+
+            '<option value="deposit"'+(costStatusVal==="deposit"?" selected":"")+'>'+(isZH()?"已付訂金":"Deposit")+'</option>'+
+            '<option value="paid"'+(costStatusVal==="paid"?" selected":"")+'>'+(isZH()?"已付清":"Paid")+'</option>'+
+            '<option value="refunded"'+(costStatusVal==="refunded"?" selected":"")+'>'+(isZH()?"已退款":"Refunded")+'</option>'+
+          '</select></div>'+
+        '</div>'+
+        field(isZH()?"尾款 / 扣款截止日":"Payment Due Date","g_cost_due","date",cObj.dueDate||"","",optL)+
+      '</div>'+
+    '</div>';
+
+    var segDlArr = Array.isArray(s.deadlines) ? s.deadlines : [];
+    var hasSegDl = segDlArr.length > 0;
+    var segDlHtml = '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(217,119,6,0.03)">'+
+      '<div id="segdl_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>⏰ '+(isZH()?"期限提醒（取消 / 抽籤 / 報到）":"Deadlines (Cancel / Lottery)")+'</span>'+(hasSegDl?'<span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+segDlArr.length+'</span>':'')+'</div>'+
+        '<span id="segdl_caret" style="font-size:14px;color:var(--muted)">'+(hasSegDl?'▲':'▼')+'</span>'+
+      '</div>'+
+      '<div id="segdl_fields" style="'+(hasSegDl?'':'display:none;')+'margin-top:10px">'+
+        '<div id="g_dl_list"></div>'+
+        '<button type="button" class="mini" id="g_dl_add" style="min-height:32px;padding:4px 12px;font-size:14px">+ '+(isZH()?"新增期限":"Add Deadline")+'</button>'+
+      '</div>'+
+    '</div>';
+
     return '<h3>'+(s.sid?(isZH()?"編輯細項規劃":"Edit plan"):(isZH()?"新增細項規劃":"Add plan"))+'</h3>'+
       '<div class="two">'+
         '<div class="field"><label>'+(isZH()?"類別":"Type")+'</label><select id="g_type">'+opts+'</select></div>'+
@@ -4687,6 +5146,8 @@
       whenFieldsHtml+
       field(isZH()?"🎬 路線影片 / YouTube 連結":"🎬 Route Video / YouTube URL","g_video_url","url",s.videoUrl||"","https://youtu.be/... / https://www.youtube.com/watch?v=...",optL,"g_video_lbl")+
       field(isZH()?"預訂確認代碼":"Confirmation","g_conf","text",showConf,p.confPh,optL,"g_conf_lbl")+
+      costHtml+
+      segDlHtml+
       fbHtml+
       '<div class="err" id="gerr"></div>'+
       '<div class="modal-actions"><button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="saveSeg">'+(s.sid?(isZH()?"儲存細項":"Save plan"):(isZH()?"新增細項":"Add plan"))+'</button></div>';
@@ -5447,6 +5908,7 @@
   var currentSegLinks = [];
   var currentSegMenu = null;
   var currentSegSpots = [];
+  var currentSegDeadlines = [];
   function openSeg(tripId,sid,defaultDay){
     var tr=trips.find(function(x){return x.id===tripId;});if(!tr)return;
     var s=sid?(tr.segments||[]).find(function(x){return x.sid===sid;}):{};
@@ -5457,6 +5919,7 @@
     currentSegLinks = (s && Array.isArray(s.links)) ? JSON.parse(JSON.stringify(s.links)) : [];
     currentSegMenu = (s && s.menu) ? JSON.parse(JSON.stringify(s.menu)) : null;
     currentSegSpots = (s && Array.isArray(s.spots)) ? JSON.parse(JSON.stringify(s.spots)) : [];
+    currentSegDeadlines = (s && Array.isArray(s.deadlines)) ? JSON.parse(JSON.stringify(s.deadlines)) : [];
     modal.dataset.segTrip=tripId;modal.dataset.segSid=sid||"";
     openModal(segForm(s||{}, tr, defaultDay));
     document.getElementById("cancelBtn").onclick=closeModal;
@@ -5737,6 +6200,72 @@
       };
     }
 
+    // Toggle Cost & Payment accordion
+    var costToggleBtn = document.getElementById("cost_toggle_btn");
+    var costFields = document.getElementById("cost_fields");
+    var costCaret = document.getElementById("cost_caret");
+    if(costToggleBtn && costFields){
+      costToggleBtn.onclick = function(){
+        var isH = costFields.style.display === "none";
+        costFields.style.display = isH ? "" : "none";
+        if(costCaret) costCaret.textContent = isH ? "▲" : "▼";
+      };
+    }
+
+    // Wire Segment Deadlines Editor
+    var segDlToggle = document.getElementById("segdl_toggle_btn");
+    var segDlFields = document.getElementById("segdl_fields");
+    var segDlCaret = document.getElementById("segdl_caret");
+    var segDlListEl = document.getElementById("g_dl_list");
+    var segDlAddBtn = document.getElementById("g_dl_add");
+    function syncSegDlDom(){
+      if(!segDlListEl) return;
+      var next = [];
+      segDlListEl.querySelectorAll(".dl-edit-row").forEach(function(r, idx){
+        var prev = currentSegDeadlines[idx] || {};
+        var at = (r.querySelector(".dl-at") ? r.querySelector(".dl-at").value : "").trim();
+        var tp = (r.querySelector(".dl-tp") ? r.querySelector(".dl-tp").value : "custom");
+        var nt = (r.querySelector(".dl-nt") ? r.querySelector(".dl-nt").value : "").trim();
+        if(!at) return;
+        next.push({ did: prev.did || ("dl_" + uid()), type: tp, at: at, note: nt, done: Boolean(prev.done) });
+      });
+      currentSegDeadlines = next;
+    }
+    function renderSegDlDom(){
+      if(!segDlListEl) return;
+      var dlOpts = [["cancel", isZH()?"免費取消":"Free cancel"], ["lottery", isZH()?"抽籤":"Lottery"], ["payment", isZH()?"付款":"Payment"], ["checkin", isZH()?"開放報到":"Check-in"], ["apply", isZH()?"申請":"Apply"], ["custom", isZH()?"提醒":"Reminder"]];
+      segDlListEl.innerHTML = currentSegDeadlines.map(function(d, idx){
+        return '<div class="dl-edit-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">' +
+          '<select class="dl-tp" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' + dlOpts.map(function(o){ return '<option value="'+o[0]+'"'+(d.type===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("") + '</select>' +
+          '<input class="dl-at" type="date" value="'+esc((d.at||"").slice(0,10))+'" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' +
+          '<input class="dl-nt" type="text" value="'+esc(d.note||"")+'" placeholder="'+(isZH()?"備註（例：23:59前免費退）":"Note")+'" style="flex:1;min-width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' +
+          '<button type="button" class="ico-act del" data-rmdl="'+idx+'" style="min-width:30px;height:30px">&times;</button>' +
+        '</div>';
+      }).join("");
+      segDlListEl.querySelectorAll("[data-rmdl]").forEach(function(b){
+        b.onclick = function(){ syncSegDlDom(); currentSegDeadlines.splice(parseInt(b.dataset.rmdl, 10), 1); renderSegDlDom(); };
+      });
+    }
+    renderSegDlDom();
+    if(segDlToggle && segDlFields){
+      segDlToggle.onclick = function(){
+        var isH = segDlFields.style.display === "none";
+        segDlFields.style.display = isH ? "" : "none";
+        if(segDlCaret) segDlCaret.textContent = isH ? "▲" : "▼";
+        if(isH && !currentSegDeadlines.length){
+          currentSegDeadlines.push({ did: "dl_" + uid(), type: "cancel", at: val("g_start_date") || todayISO(), note: "", done: false });
+          renderSegDlDom();
+        }
+      };
+    }
+    if(segDlAddBtn){
+      segDlAddBtn.onclick = function(){
+        syncSegDlDom();
+        currentSegDeadlines.push({ did: "dl_" + uid(), type: "cancel", at: val("g_start_date") || todayISO(), note: "", done: false });
+        renderSegDlDom();
+      };
+    }
+
     // Google Places Search
     var placesBtn = document.getElementById("g_places_btn");
     var placesBox = document.getElementById("g_places_box");
@@ -5991,6 +6520,28 @@
       if(currentPlace.placeId) segData.placeId = currentPlace.placeId;
     }
 
+    var cAmtRaw = val("g_cost_amt"), cPaidRaw = val("g_cost_paid");
+    if(cAmtRaw !== "" || cPaidRaw !== ""){
+      var cAmt = Math.max(0, Number(cAmtRaw) || 0), cPaid = Math.max(0, Number(cPaidRaw) || 0);
+      var cCur = (val("g_cost_cur") || "TWD").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TWD";
+      var cSt = val("g_cost_status") || (cAmt > 0 && cPaid >= cAmt ? "paid" : (cPaid > 0 ? "deposit" : "unpaid"));
+      if(cSt === "paid" && cPaidRaw === "" && cAmt > 0) cPaid = cAmt;
+      segData.cost = { amount: cAmt, paidAmount: cPaid, currency: cCur, status: cSt };
+      var cDue = val("g_cost_due");
+      if(/^\d{4}-\d{2}-\d{2}$/.test(cDue)) segData.cost.dueDate = cDue;
+    }
+    var segDlRows = document.querySelectorAll("#g_dl_list .dl-edit-row");
+    var cleanSegDls = [];
+    segDlRows.forEach(function(r, idx){
+      var prev = currentSegDeadlines[idx] || {};
+      var at = (r.querySelector(".dl-at") ? r.querySelector(".dl-at").value : "").trim();
+      var tp = (r.querySelector(".dl-tp") ? r.querySelector(".dl-tp").value : "custom");
+      var nt = (r.querySelector(".dl-nt") ? r.querySelector(".dl-nt").value : "").trim();
+      if(!at) return;
+      cleanSegDls.push({ did: prev.did || ("dl_" + uid()), type: tp, at: at, note: nt, done: Boolean(prev.done) });
+    });
+    if(cleanSegDls.length) segData.deadlines = cleanSegDls;
+
     if(sid){
       var s=tr.segments.find(function(x){return x.sid===sid;});
       if(s){
@@ -6006,6 +6557,8 @@
         if(!currentSegLinks || !currentSegLinks.length) delete s.links;
         if(!currentSegMenu) delete s.menu;
         if(!segData.spots || !segData.spots.length) delete s.spots;
+        if(!segData.cost) delete s.cost;
+        if(!segData.deadlines || !segData.deadlines.length) delete s.deadlines;
         if(!fbName) delete s.fallback;
         if(!segEndDay) delete s.endDay;
         if(!startTime) delete s.startTime;
@@ -6191,6 +6744,17 @@
     field(isZH()?"旅程標題":"Label","f_label","text",t.label,isZH()?"例如：沖繩快閃版本":"Okinawa Draft",optL)+
     field(isZH()?"目的地時區 (Destination Timezone)":"Destination Timezone","f_tz","text",t.timezone||"",isZH()?"例如：Asia/Tokyo（留空則自動解析）":"e.g. Asia/Tokyo (blank = auto-detect)",optL)+
     '<div class="field"><label>'+(isZH()?"備註說明":"Notes")+' <span class="opt">'+optL+'</span></label><textarea id="f_notes" placeholder="'+(isZH()?"落地簽、飯店已預付、攜帶轉接頭...":"Visa on arrival, hotel prepaid, bring adapter...")+'">'+esc(t.notes||"")+'</textarea></div>'+
+    (function(){
+      var tDls = Array.isArray(t.deadlines) ? t.deadlines : [];
+      var hasDls = tDls.length > 0;
+      return '<div style="margin:4px 0 14px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(217,119,6,0.03)">'+
+        '<div id="f_dl_toggle" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
+          '<div style="font-size:14px;font-weight:600;color:var(--ink)">⏰ '+(isZH()?"旅程期限提醒（入園抽籤 / 簽證 / 開搶）":"Trip Deadlines (Lottery / Permit)")+(hasDls?' <span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+tDls.length+'</span>':'')+'</div>'+
+          '<span id="f_dl_caret" style="font-size:14px;color:var(--muted)">'+(hasDls?'▲':'▼')+'</span>'+
+        '</div>'+
+        '<div id="f_dl_fields" style="'+(hasDls?'':'display:none;')+'margin-top:10px"><div id="f_dl_list"></div><button type="button" class="mini" id="f_dl_add" style="min-height:32px;padding:4px 12px;font-size:14px">+ '+(isZH()?"新增期限":"Add Deadline")+'</button></div>'+
+      '</div>';
+    })()+
     '<div class="err" id="ferr"></div>'+
     (!t.id ? '<div class="gpx-drop" id="f_gpx_drop" style="margin:6px 0 14px;padding:11px 14px"><input type="file" id="f_gpx_file" accept=".gpx,application/gpx+xml,text/xml" style="display:none"><div class="gpx-drop-head"><div class="gpx-drop-title" style="font-size:14.5px">'+lucideIcon('mountain',15)+' <span>'+(isZH()?"從 GPX 檔案快速建立登山旅程 (選填)":"Quick-fill from .gpx file (optional)")+'</span></div><button type="button" class="mini" id="f_gpx_pick" style="min-height:30px;padding:3px 10px;font-size:14px;border-color:rgba(13,148,136,.35);color:#0F766E">'+(isZH()?"選擇 GPX":"Choose GPX")+'</button></div><div id="f_gpx_prev"></div></div>' : '')+
     '<div class="modal-actions"><button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="saveTrip">'+(t.id?(isZH()?"儲存旅程":"Save trip"):(isZH()?"新增旅程":"Add trip"))+'</button></div>';}
@@ -6283,8 +6847,52 @@
         }
       };
     }
+    var editTripRef = modal.dataset.editId ? trips.find(function(x){ return x.id === modal.dataset.editId; }) : null;
+    var curTripDls = (editTripRef && Array.isArray(editTripRef.deadlines)) ? JSON.parse(JSON.stringify(editTripRef.deadlines)) : [];
+    var fDlTgl = document.getElementById("f_dl_toggle"), fDlFields = document.getElementById("f_dl_fields"), fDlCaret = document.getElementById("f_dl_caret"), fDlList = document.getElementById("f_dl_list"), fDlAdd = document.getElementById("f_dl_add");
+    function syncTripDlDom(){
+      if(!fDlList) return;
+      var nx = [];
+      fDlList.querySelectorAll(".tdl-row").forEach(function(r, idx){
+        var prev = curTripDls[idx] || {};
+        var at = (r.querySelector(".tdl-at") ? r.querySelector(".tdl-at").value : "").trim();
+        var tp = (r.querySelector(".tdl-tp") ? r.querySelector(".tdl-tp").value : "custom");
+        var nt = (r.querySelector(".tdl-nt") ? r.querySelector(".tdl-nt").value : "").trim();
+        if(!at) return;
+        nx.push({ did: prev.did || ("dl_" + uid()), type: tp, at: at, note: nt, done: Boolean(prev.done) });
+      });
+      curTripDls = nx;
+    }
+    function renderTripDlDom(){
+      if(!fDlList) return;
+      var opts = [["lottery", isZH()?"抽籤":"Lottery"], ["apply", isZH()?"申請入園":"Apply"], ["cancel", isZH()?"免費取消":"Free cancel"], ["payment", isZH()?"付款":"Payment"], ["checkin", isZH()?"報到":"Check-in"], ["custom", isZH()?"提醒":"Reminder"]];
+      fDlList.innerHTML = curTripDls.map(function(d, idx){
+        return '<div class="tdl-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">' +
+          '<select class="tdl-tp" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' + opts.map(function(o){ return '<option value="'+o[0]+'"'+(d.type===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join("") + '</select>' +
+          '<input class="tdl-at" type="date" value="'+esc((d.at||"").slice(0,10))+'" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' +
+          '<input class="tdl-nt" type="text" value="'+esc(d.note||"")+'" placeholder="'+(isZH()?"事項說明（如：眠月線搶抽籤）":"Note")+'" style="flex:1;min-width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">' +
+          '<button type="button" class="ico-act del" data-rmtdl="'+idx+'" style="min-width:30px;height:30px">&times;</button>' +
+        '</div>';
+      }).join("");
+      fDlList.querySelectorAll("[data-rmtdl]").forEach(function(b){
+        b.onclick = function(){ syncTripDlDom(); curTripDls.splice(parseInt(b.dataset.rmtdl, 10), 1); renderTripDlDom(); };
+      });
+    }
+    renderTripDlDom();
+    if(fDlTgl && fDlFields){
+      fDlTgl.onclick = function(){
+        var h = fDlFields.style.display === "none";
+        fDlFields.style.display = h ? "" : "none";
+        if(fDlCaret) fDlCaret.textContent = h ? "▲" : "▼";
+        if(h && !curTripDls.length){ curTripDls.push({ did: "dl_" + uid(), type: "lottery", at: todayISO(), note: "", done: false }); renderTripDlDom(); }
+      };
+    }
+    if(fDlAdd){
+      fDlAdd.onclick = function(){ syncTripDlDom(); curTripDls.push({ did: "dl_" + uid(), type: "lottery", at: todayISO(), note: "", done: false }); renderTripDlDom(); };
+    }
     var st=document.getElementById("saveTrip");
     if(st)st.onclick=async function(){
+      syncTripDlDom();
       var from=val("f_from"),to=val("f_to"),s=val("f_start"),e=val("f_end"),label=val("f_label"),tz=val("f_tz"),notes=val("f_notes"),err=document.getElementById("ferr");err.textContent="";
       var undecided=(val("f_undecided")==="1");
       var daysVal=Math.max(1,parseInt(val("f_days"),10)||1);
@@ -6300,6 +6908,7 @@
         var t=trips.find(function(x){return x.id===id;});
         var wasUndecided=isUndecided(t);
         t.from=from;t.to=to;t.label=label;t.timezone=tz;t.notes=notes;t.versionTag=verTag;
+        if(curTripDls.length) t.deadlines = curTripDls; else delete t.deadlines;
         if(undecided){
           if(!wasUndecided)convertTripToUndecided(t,daysVal);
           else{t.start="";t.end="";t.dateUndecided=true;t.days=daysVal;clampDraftSegments(t,daysVal);t.updatedAt=Date.now();}
@@ -6338,6 +6947,7 @@
           initSegs.push(pSeg);
         }
         var nt={id:uid(),from:from,to:to,start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?daysVal:duration(s,e),versionTag:verTag,label:label,timezone:tz,notes:notes,segments:initSegs,updatedAt:Date.now()};
+        if(curTripDls.length) nt.deadlines = curTripDls;
         trips.push(nt);
         savedTrip=nt;
         await persistTrip(nt,"create");
@@ -7130,7 +7740,14 @@
       lines.push("- **Day Route Overrides**: " + drKeys.sort().map(function(k){ return k + " → " + routeLabel(drOut[k]); }).join(", "));
     }
     if(t.timezone) lines.push("- **Timezone**: `" + t.timezone + "`");
+    var costS = computeTripCostClient(t);
+    if(costS.hasCosts) lines.push("- **Payments**: " + fmtCostSummaryLine(costS));
     lines.push("");
+    if(Array.isArray(t.deadlines) && t.deadlines.length){
+      lines.push("## Deadlines", "");
+      t.deadlines.forEach(function(d){ lines.push("- [" + (d.done ? "x" : " ") + "] **" + d.at + "** [" + dlTypeLabel(d.type) + "] " + (d.note || "")); });
+      lines.push("");
+    }
     if(t.notes) lines.push("## Notes", "", t.notes.trim(), "");
     var segs = (t.segments || []).slice().sort(segCmp);
     if(segs.length){
@@ -7138,7 +7755,8 @@
       segs.forEach(function(s){
         var when = fmtSegWhen(s, t) || "TBD";
         var rLbl = s.route ? (" [" + routeLabel(s.route) + "]") : "";
-        lines.push("### [" + (s.type || "other") + "] " + (s.name || "Plan") + " (" + when + ")" + rLbl);
+        var stLbl = s.liveStatus === "done" ? " ✅" : (s.liveStatus === "skipped" ? " ⏭️" : "");
+        lines.push("### [" + (s.type || "other") + "] " + (s.name || "Plan") + " (" + when + ")" + rLbl + stLbl);
         if(s.address) lines.push("- **Address**: " + s.address);
         if(Array.isArray(s.spots) && s.spots.length){
           lines.push("- **Navigation Pins**:");
@@ -7148,6 +7766,7 @@
           });
         }
         if(s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push("- **Confirmation**: `" + s.conf + "`");
+        if(s.cost && s.cost.amount) lines.push("- **Cost**: " + (s.cost.currency || "TWD") + " " + s.cost.amount + " (Paid " + (s.cost.paidAmount || 0) + ", Status: " + (s.cost.status || "unpaid") + ")");
         if(s.note) lines.push("- **Notes**: " + s.note);
         if(s.gpx && s.gpx.distanceKm) lines.push("- **GPX**: " + gpxSummaryLine(s.gpx));
         if(s.menu && Array.isArray(s.menu.items) && s.menu.items.length){
@@ -7160,6 +7779,11 @@
         if(s.fallback && s.fallback.name) lines.push("- **Fallback**: " + s.fallback.name);
         lines.push("");
       });
+    }
+    if(Array.isArray(t.packing) && t.packing.length){
+      lines.push("## Packing Checklist", "");
+      t.packing.forEach(function(p){ lines.push("- [" + (p.checked ? "x" : " ") + "] " + p.name); });
+      lines.push("");
     }
     if(Array.isArray(t.links) && t.links.length){
       lines.push("## Reference Links", "");
@@ -7206,7 +7830,7 @@
 
   document.getElementById("list").addEventListener("click",function(e){
     if(e.target.closest("a[href]")){closeAllCardMenus();return;}
-    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-openfx],[data-addlog],[data-dellog],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-jumptrip],[data-focustrip],[data-focusback]");
+    var t=e.target.closest("[data-moremenu],[data-edit],[data-del],[data-editw],[data-delw],[data-toggle],[data-togglenote],[data-addseg],[data-addsegday],[data-impgpx],[data-magic],[data-upfile],[data-addlink],[data-dellink],[data-prevfile],[data-delfile],[data-openfx],[data-addlog],[data-dellog],[data-exportmd],[data-editseg],[data-delseg],[data-ics],[data-photo],[data-plan],[data-sharetrip],[data-ai],[data-setdates],[data-clone],[data-clonetpl],[data-validate],[data-validateplaces],[data-closeval],[data-bundleoffline],[data-livestat],[data-liveshift],[data-togglepack],[data-packpreset],[data-packchk],[data-packrm],[data-packadd],[data-jumptrip],[data-focustrip],[data-focusback]");
     if(!t)return;
     if(t.dataset.moremenu){
       e.stopPropagation();
@@ -7220,6 +7844,68 @@
     closeAllCardMenus();
     if(t.dataset.focusback){exitFocusTrip();}
     else if(t.dataset.focustrip){enterFocusTrip(t.dataset.focustrip);}
+    else if(t.dataset.validate){runTripValidate(t.dataset.validate, false);}
+    else if(t.dataset.validateplaces){runTripValidate(t.dataset.validateplaces, true);}
+    else if(t.dataset.closeval){delete focusValidateMap[t.dataset.closeval];render();}
+    else if(t.dataset.bundleoffline){var bt=trips.find(function(x){return x.id===t.dataset.bundleoffline;});if(bt)runOfflineBundleTrip(bt);}
+    else if(t.dataset.clonetpl){saveTripAsTemplate(t.dataset.clonetpl);}
+    else if(t.dataset.liveshift){
+      var lsP=t.dataset.liveshift.split("|"), shMin=parseInt(lsP[1],10)||0;
+      if(shMin===0) liveShiftMap[lsP[0]]=0; else liveShiftMap[lsP[0]]=(Number(liveShiftMap[lsP[0]]||0)+shMin);
+      render();
+    }
+    else if(t.dataset.livestat){
+      e.stopPropagation();
+      var lvP=t.dataset.livestat.split("|");
+      var trLv=trips.find(function(x){return x.id===lvP[0];});
+      var segLv=trLv&&(trLv.segments||[]).find(function(x){return x.sid===lvP[1];});
+      if(segLv){
+        if(segLv.liveStatus===lvP[2]){ delete segLv.liveStatus; delete segLv.actualAt; }
+        else{
+          segLv.liveStatus=lvP[2];
+          if(lvP[2]==="done"){
+            var tzLv=trLv.timezone||IATA_TZ[(trLv.to||"").toUpperCase()]||getHomeTz();
+            segLv.actualAt=fmtDestTime(tzLv)||new Date().toTimeString().slice(0,5);
+          } else delete segLv.actualAt;
+        }
+        persistTrip(trLv,"update").then(function(){render();});
+      }
+    }
+    else if(t.dataset.togglepack){packingOpenMap[t.dataset.togglepack]=!packingOpenMap[t.dataset.togglepack];render();}
+    else if(t.dataset.packpreset){
+      var ppK=t.dataset.packpreset.split("|"), trPk=trips.find(function(x){return x.id===ppK[0];}), ps=PACKING_PRESETS[ppK[1]];
+      if(trPk && ps){
+        trPk.packing=trPk.packing||[];
+        var havePk={};trPk.packing.forEach(function(p){havePk[p.name]=1;});
+        (isZH()?ps.zh:ps.en).forEach(function(nm){if(!havePk[nm]) trPk.packing.push({id:"pk_"+uid(),name:nm,checked:false});});
+        persistTrip(trPk,"update").then(function(){render();});
+      }
+    }
+    else if(t.dataset.packchk){
+      e.stopPropagation();
+      var pkC=t.dataset.packchk.split("|"), trPkC=trips.find(function(x){return x.id===pkC[0];}), idxC=parseInt(pkC[1],10);
+      if(trPkC && trPkC.packing && trPkC.packing[idxC]){
+        trPkC.packing[idxC].checked=!trPkC.packing[idxC].checked;
+        persistTrip(trPkC,"update").then(function(){render();});
+      }
+    }
+    else if(t.dataset.packrm){
+      e.stopPropagation();
+      var pkR=t.dataset.packrm.split("|"), trPkR=trips.find(function(x){return x.id===pkR[0];}), idxR=parseInt(pkR[1],10);
+      if(trPkR && trPkR.packing){
+        trPkR.packing.splice(idxR,1);
+        persistTrip(trPkR,"update").then(function(){render();});
+      }
+    }
+    else if(t.dataset.packadd){
+      var tidA=t.dataset.packadd, trPkA=trips.find(function(x){return x.id===tidA;}), inpA=document.getElementById("packAddInp_"+tidA);
+      var vA=inpA?inpA.value.trim():"";
+      if(trPkA && vA){
+        trPkA.packing=trPkA.packing||[];
+        trPkA.packing.push({id:"pk_"+uid(),name:vA,checked:false});
+        persistTrip(trPkA,"update").then(function(){render();});
+      }
+    }
     else if(t.dataset.ai){openCopilot(t.dataset.ai);}
     else if(t.dataset.magic){openMagicIngestModal(t.dataset.magic);}
     else if(t.dataset.upfile){openQuickUploadModal(t.dataset.upfile);}
@@ -7368,14 +8054,40 @@
   var langSegEl = document.getElementById("langSeg"); if(langSegEl) langSegEl.onclick=function(e){ var btn=e.target.closest("[data-setlang]"); if(btn){ setLang(btn.getAttribute("data-setlang")); } };
   function copyText(text,msg){msg=msg||"Copied";if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){toast(msg);},function(){fb(text,msg);});else fb(text,msg);
     function fb(t,m){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast(m);}catch(e){toast("Copy failed");}document.body.removeChild(ta);}}
-  // Companion link: the worker mints a private read-only URL for this one trip.
+  // Companion link: read-only share dialog with hideSensitive + expiration options + revoke.
   async function shareTrip(id){
     if(!settings.workerUrl){toast(isZH()?"分享功能需啟用雲端同步模式——請先至「設定」填入 Worker 網址":"Sharing needs Synced mode — set a Worker URL in Settings");return;}
-    try{var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:id})});
-      var d=await r.json();
-      if(!r.ok||!d.url){toast(d.error||"Could not create the link");return;}
-      copyText(d.url,isZH()?"旅程專屬連結已複製——持連結者可唯讀查看此行程":"Link copied — anyone with it sees this trip, read-only");}
-    catch(e){toast("Worker not reachable");}
+    var tr=trips.find(function(x){return x.id===id;});
+    var opts=(tr&&tr.shareOpts)||{};
+    var hasTok=Boolean(tr&&tr.shareToken);
+    openModal(
+      '<h3>🔗 '+(isZH()?"家人 / 旅伴唯讀分享":"Share Read-Only Link")+'</h3>'+
+      '<label style="display:flex;align-items:center;gap:8px;font-size:15px;margin:8px 0 14px;cursor:pointer"><input type="checkbox" id="sh_hide_sens" '+(opts.hideSensitive?'checked':'')+' style="width:auto"><span>🔒 '+(isZH()?"隱藏金額、訂房代號與機票憑證":"Hide amounts, booking codes & tickets")+'</span></label>'+
+      '<div class="field"><label>'+(isZH()?"連結有效期限":"Link Expiration")+'</label><select id="sh_ttl"><option value="0">'+(isZH()?"永久有效（可隨時撤銷）":"Never expires (revocable)")+'</option><option value="7">'+(isZH()?"7 天後自動過期":"Expires in 7 days")+'</option><option value="30">'+(isZH()?"30 天後自動過期":"Expires in 30 days")+'</option></select></div>'+
+      (hasTok?'<div style="font-size:13.5px;color:var(--muted);margin-bottom:8px;word-break:break-all">'+(isZH()?"目前連結：":"Active: ")+esc(settings.workerUrl+'/t/'+tr.shareToken)+(opts.expiresAt?(' · '+(isZH()?'到期 ':'Exp ')+opts.expiresAt.slice(0,10)):'')+'</div>':'')+
+      '<div class="modal-actions">'+(hasTok?'<button class="btn" id="sh_revoke" style="border-color:rgba(255,90,53,.4);color:var(--coral)">🚫 '+(isZH()?"撤銷連結":"Revoke")+'</button>':'')+'<button class="btn" id="cancelBtn">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="sh_mint">📋 '+(isZH()?"產生並複製連結":"Copy Link")+'</button></div>'
+    );
+    document.getElementById("cancelBtn").onclick=closeModal;
+    var revBtn=document.getElementById("sh_revoke");
+    if(revBtn) revBtn.onclick=async function(){
+      try{
+        var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:id,revoke:true})});
+        if(r.ok && tr){delete tr.shareToken;delete tr.shareOpts;save("trips",trips);}
+        closeModal();toast(isZH()?"已撤銷分享連結":"Share link revoked");
+      }catch(e){toast("Worker not reachable");}
+    };
+    document.getElementById("sh_mint").onclick=async function(){
+      var hideSens=Boolean(document.getElementById("sh_hide_sens")&&document.getElementById("sh_hide_sens").checked);
+      var expDays=parseInt(val("sh_ttl"),10)||0;
+      try{
+        var r=await fetch(settings.workerUrl+"/trips/share",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({id:id,hideSensitive:hideSens,expiresDays:expDays})});
+        var d=await r.json();
+        if(!r.ok||!d.url){toast(d.error||"Could not create link");return;}
+        if(tr){tr.shareToken=d.url.split("/t/").pop();tr.shareOpts={...(d.expiresAt?{expiresAt:d.expiresAt}:{}),...(d.hideSensitive?{hideSensitive:true}:{})};save("trips",trips);}
+        closeModal();
+        copyText(d.url,isZH()?"分享連結已複製 ✓":"Share link copied ✓");
+      }catch(e){toast("Worker not reachable");}
+    };
   }
 
   /* ===================== help ===================== */
@@ -7462,6 +8174,16 @@
         '<div class="field"><label>'+(isZH()?"度量單位":"Units")+'</label><select id="s_units"><option value="metric"'+(settings.units==="imperial"?"":" selected")+'>'+(isZH()?"公制 (km / °C)":"Metric (km / °C)")+'</option><option value="imperial"'+(settings.units==="imperial"?" selected":"")+'>'+(isZH()?"美制 (mi / °F)":"US (mi / °F)")+'</option></select></div>'+
         field(isZH()?"Worker 同步網址":"Worker URL","s_worker","text",settings.workerUrl,"https://travel-sync.you.workers.dev",isZH()?"(留空僅存本機)":"(blank = local only)")+
         '<div class="hint"><span class="status local" id="status"><span class="dot"></span>Local</span></div>'+
+        '<div style="margin:14px 0 8px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--card)">'+
+          '<div id="s_doc_toggle" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:15px;font-weight:700;color:var(--ink)">'+
+            '<span>🪪 '+(isZH()?"證件與資格效期（護照 / 駕照 / 保險）":"Documents &amp; Eligibility Expiry")+(documents.length?' <span style="font-size:14px;color:var(--muted);font-weight:500">('+documents.length+')</span>':'')+'</span>'+
+            '<span id="s_doc_caret" style="font-size:14px;color:var(--muted)">▼</span>'+
+          '</div>'+
+          '<div id="s_doc_fields" style="display:none;margin-top:12px">'+
+            '<div id="s_doc_list"></div>'+
+            '<button type="button" class="btn" id="s_doc_add" style="margin-top:6px;padding:6px 12px;font-size:14px">+ '+(isZH()?"新增證件":"Add Document")+'</button>'+
+          '</div>'+
+        '</div>'+
         (settings.workerUrl ? (
           '<div class="pk-box" id="pkSettingsBox">'+
             '<div class="pk-head">'+
@@ -8682,7 +9404,62 @@
         copyText(d.url,isZH()?"日曆訂閱網址已複製 — 請貼入日曆 App 中的「透過網址訂閱」":"Feed link copied — paste it into your calendar app");}
       catch(e){toast(isZH()?"無法連線至 Worker":"Worker not reachable");}
     };
+    var curDocs = Array.isArray(documents) ? JSON.parse(JSON.stringify(documents)) : [];
+    var sDocTgl = document.getElementById("s_doc_toggle"), sDocFields = document.getElementById("s_doc_fields"), sDocCaret = document.getElementById("s_doc_caret"), sDocList = document.getElementById("s_doc_list"), sDocAdd = document.getElementById("s_doc_add");
+    function syncDocsDom(){
+      if(!sDocList) return;
+      var nx = [];
+      sDocList.querySelectorAll(".sdoc-row").forEach(function(r, idx){
+        var prev = curDocs[idx] || {};
+        var tp = (r.querySelector(".sdoc-tp") ? r.querySelector(".sdoc-tp").value : "passport");
+        var lbl = (r.querySelector(".sdoc-lbl") ? r.querySelector(".sdoc-lbl").value : "").trim();
+        var exp = (r.querySelector(".sdoc-exp") ? r.querySelector(".sdoc-exp").value : "").trim();
+        if(!lbl || !exp) return;
+        nx.push({ id: prev.id || ("doc_" + uid()), type: tp, label: lbl, expiresAt: exp });
+      });
+      curDocs = nx;
+    }
+    function renderDocsDom(){
+      if(!sDocList) return;
+      var dOpts = [["passport", isZH()?"護照":"Passport"], ["driver_license", isZH()?"駕照":"Driver License"], ["idp", isZH()?"國際駕照":"IDP"], ["insurance", isZH()?"旅遊保險":"Insurance"], ["membership", isZH()?"會員/通行證":"Membership"], ["other", isZH()?"其他":"Other"]];
+      sDocList.innerHTML = curDocs.map(function(d, idx){
+        return '<div class="sdoc-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">'+
+          '<select class="sdoc-tp" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+dOpts.map(function(o){return '<option value="'+o[0]+'"'+(d.type===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join("")+'</select>'+
+          '<input class="sdoc-lbl" type="text" value="'+esc(d.label||"")+'" placeholder="'+(isZH()?"持有人 / 名稱（如：我的護照）":"Label")+'" style="flex:1;min-width:120px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+
+          '<input class="sdoc-exp" type="date" value="'+esc((d.expiresAt||"").slice(0,10))+'" style="padding:6px 8px;border-radius:8px;border:1px solid var(--line);font-size:14px">'+
+          '<button type="button" class="ico-act del" data-rmsdoc="'+idx+'" style="min-width:30px;height:30px">&times;</button>'+
+        '</div>';
+      }).join("");
+      sDocList.querySelectorAll("[data-rmsdoc]").forEach(function(b){
+        b.onclick = function(){ syncDocsDom(); curDocs.splice(parseInt(b.dataset.rmsdoc, 10), 1); renderDocsDom(); };
+      });
+    }
+    renderDocsDom();
+    if(settings.workerUrl){
+      fetch(apiBase()+"/documents", { headers: authHeaders() }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+        if(d && Array.isArray(d.documents)){
+          documents = d.documents;
+          curDocs = JSON.parse(JSON.stringify(documents));
+          save("documents", documents);
+          renderDocsDom();
+        }
+      }).catch(function(){});
+    }
+    if(sDocTgl && sDocFields){
+      sDocTgl.onclick = function(){
+        var h = sDocFields.style.display === "none";
+        sDocFields.style.display = h ? "" : "none";
+        if(sDocCaret) sDocCaret.textContent = h ? "▲" : "▼";
+        if(h && !curDocs.length){ curDocs.push({ id: "doc_" + uid(), type: "passport", label: isZH()?"個人護照":"Passport", expiresAt: todayISO() }); renderDocsDom(); }
+      };
+    }
+    if(sDocAdd){
+      sDocAdd.onclick = function(){ syncDocsDom(); curDocs.push({ id: "doc_" + uid(), type: "passport", label: "", expiresAt: todayISO() }); renderDocsDom(); };
+    }
     document.getElementById("saveSet").onclick=async function(){
+      syncDocsDom();
+      documents = curDocs;
+      await save("documents", documents);
       var imp=val("imp");
       var chosenLang = val("s_lang") || "zh-TW";
       if(chosenLang !== LANG) setLang(chosenLang);
@@ -8697,6 +9474,11 @@
             method:"POST",
             headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
             body:JSON.stringify({home:home,homeTz:homeTz,units:settings.units})
+          });
+          await fetch(apiBase()+"/documents",{
+            method:"PUT",
+            headers:Object.assign({"Content-Type":"application/json"},authHeaders()),
+            body:JSON.stringify({documents:documents})
           });
         }catch(e){}
       }
@@ -9660,7 +10442,7 @@
       trips=(Array.isArray(data)?data:(data.trips||[])).map(function(t){
         var s=norm(t.start),e=norm(t.end);
         var und=Boolean(t.dateUndecided||!isDateISO(s)||!isDateISO(e));
-        return{
+        return Object.assign({},t,{
           id:t.id||uid(),
           from:t.from||"",
           to:t.to||"",
@@ -9676,12 +10458,23 @@
           photo:t.photo||"",
           calEventId:t.calEventId,
           updatedAt:t.updatedAt||0
-        };
+        });
       });
       ensureIds();
       await save("trips",trips);syncState="synced";
       loadServerSettings();
-    }catch(e){syncState="offline";}
+      loadDeadlinesAndDocs();
+    }catch(e){
+      syncState="offline";
+      if(!trips.length){
+        var cachedT=await load("trips",[]);
+        if(Array.isArray(cachedT)&&cachedT.length){trips=cachedT;ensureIds();}
+      }
+      if(!documents.length){
+        var cachedD=await load("documents",[]);
+        if(Array.isArray(cachedD)) documents=cachedD;
+      }
+    }
     updateStatusChip();render();
   }
   async function persistTrip(t,mode){
