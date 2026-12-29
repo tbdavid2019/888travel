@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - 導入與分享頁一致的深色遙測 Hero（即時當地時鐘＋家鄉雙時區＋時差、即時氣象＋每日預報＋大雨預警、即時匯率雙向換算器）、天數篩選膠囊（`全部` / `D1` / `D2`...）、`交錯時間軸 / 垂直單側軸` 模式切換、即時下一站脈衝倒數提示，以及保留編輯、刪除、Google 地圖導航直連、YouTube 影片嵌入、隨行避坑紀錄與票券 Vault 管理的交錯時間軸卡片。
 - **20+ 旅程清單即時搜尋列（`#tripSearchInp`）**：
   - 於「即將出發 / 時間未定 / 歷史回憶」超過兩筆旅程時自動顯示搜尋列，可依目的地、標題、備註或任何行程細項名稱即時過濾。
+- **中文／台灣開源自動配圖＋交通部觀光署最新開放資料即時串接（`media.taiwan.net.tw`）**：
+  - 升級 [`wikiImage`](file:///home/antigravity/tbdavid2019/888travel/travel-app.html) 與 [`cityPhoto`](file:///home/antigravity/tbdavid2019/888travel/travel-app.html)：支援中文維基百科（`zh.wikipedia.org`）、Wikimedia Commons 風景圖庫與台灣地名斷詞（如 `南投溪頭`、`嘉義阿里山`、`伊達邵`），過濾 SVG 地圖／衛星縮圖，徹底修正台灣目的地退回通用相機預設圖之問題。
+  - 新增零資料庫膨脹的按需代理端點（`GET /taiwan/travel`、`GET /taiwan/travel/detail`、`GET /taiwan/photo` 與 Agent RESTful `/api/v1/taiwan/*`），可即時搜尋交通部觀光署最新景點、活動、步道、自行車道與開放授權風景圖，並在「更換封面相片」與「+ 匯入 → 🇹🇼 觀光署最新」直接預覽與一鍵加入行程。
 
 ## [2.13.0] - 2026-12-29
 

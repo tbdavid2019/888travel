@@ -950,8 +950,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.13.0\"",
-          "X-888travel-Version": "2.13.0"
+          "ETag": "\"v2.14.0\"",
+          "X-888travel-Version": "2.14.0"
         }
       }));
     }
@@ -961,8 +961,8 @@ export default {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.13.0\"",
-          "X-888travel-Version": "2.13.0"
+          "ETag": "\"v2.14.0\"",
+          "X-888travel-Version": "2.14.0"
         }
       }));
     }
@@ -973,8 +973,8 @@ export default {
         headers: {
           "Content-Type": (isMd ? "text/markdown" : "text/plain") + "; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
-          "ETag": "\"v2.13.0\"",
-          "X-888travel-Version": "2.13.0"
+          "ETag": "\"v2.14.0\"",
+          "X-888travel-Version": "2.14.0"
         }
       }));
     }
@@ -1339,7 +1339,7 @@ export default {
         return cors(json({
           ok: true,
           service: "888travel",
-          version: "2.13.0",
+          version: "2.14.0",
           instance: url.origin,
           serverTime: new Date().toISOString(),
           totalTrips: trips.length,
@@ -1354,6 +1354,7 @@ export default {
             "dual_timezone",
             "fx_rates",
             "field_logs",
+            "taiwan_open_data",
             "files_vault",
             "multimodal_ingest",
             "reference_links",
@@ -1361,7 +1362,7 @@ export default {
             "markdown_export"
           ],
           docs: {
-            version: "2.13.0",
+            version: "2.14.0",
             llmsTxt: url.origin + "/llms.txt",
             llmsFullTxt: url.origin + "/llms-full.txt",
             skillMd: url.origin + "/skill.md"
@@ -1430,6 +1431,28 @@ export default {
         const result = await getGooglePlaceDetails(env, placeId, lang);
         if (!result.ok) return cors(json(result, result.status || 400));
         return cors(json(result));
+      }
+
+      // GET /api/v1/taiwan/travel - Live Taiwan Tourism Administration Open Data (Attractions, Activities, Trails, etc.)
+      if (url.pathname === "/api/v1/taiwan/travel" && request.method === "GET") {
+        const result = await taiwanTourismSearch({
+          type: url.searchParams.get("type") || "Attraction",
+          q: url.searchParams.get("q") || "",
+          sort: url.searchParams.get("sort") || "id",
+          dir: url.searchParams.get("dir") || "descending",
+          page: url.searchParams.get("page") || "1"
+        });
+        return cors(json(result, result.ok ? 200 : 502));
+      }
+      if (url.pathname === "/api/v1/taiwan/travel/detail" && request.method === "GET") {
+        const id = (url.searchParams.get("id") || "").trim();
+        const result = await taiwanTourismDetail(id);
+        return cors(json(result, result.ok ? 200 : (result.status || 400)));
+      }
+      if (url.pathname === "/api/v1/taiwan/photo" && request.method === "GET") {
+        const q = (url.searchParams.get("q") || "").trim();
+        const result = await taiwanMediaPhotos(q);
+        return cors(json(result, result.ok ? 200 : 400));
       }
 
       // GET /api/v1/wishes - List Wishlist Radar items
@@ -2443,6 +2466,27 @@ export default {
       if (!result.ok) return cors(json(result, result.status || 400));
       return cors(json(result));
     }
+    // Live Taiwan Tourism Administration Open Data (Attractions, Activities, Trails, Photos)
+    if (url.pathname === "/taiwan/travel" && request.method === "GET") {
+      const result = await taiwanTourismSearch({
+        type: url.searchParams.get("type") || "Attraction",
+        q: url.searchParams.get("q") || "",
+        sort: url.searchParams.get("sort") || "id",
+        dir: url.searchParams.get("dir") || "descending",
+        page: url.searchParams.get("page") || "1"
+      });
+      return cors(json(result, result.ok ? 200 : 502));
+    }
+    if (url.pathname === "/taiwan/travel/detail" && request.method === "GET") {
+      const id = (url.searchParams.get("id") || "").trim();
+      const result = await taiwanTourismDetail(id);
+      return cors(json(result, result.ok ? 200 : (result.status || 400)));
+    }
+    if (url.pathname === "/taiwan/photo" && request.method === "GET") {
+      const q = (url.searchParams.get("q") || "").trim();
+      const result = await taiwanMediaPhotos(q);
+      return cors(json(result, result.ok ? 200 : 400));
+    }
     // What can the Google connection actually see? Split by stage, so "no travel
     // info appeared" points at the exact culprit.
     if (url.pathname === "/google/test" && request.method === "GET") {
@@ -3438,6 +3482,153 @@ async function sendEmailViaResend(env, { to, subject, html, text }) {
     throw new Error(`Resend API error (${res.status}): ${errText}`);
   }
   return await res.json();
+}
+
+// Live Taiwan Tourism Administration Open Data (media.taiwan.net.tw) — On-demand lightweight proxy with edge cache
+function decodeTwHtml(s) {
+  return String(s || "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+}
+const TW_DATA_CODES = new Set(["Attraction", "Activity", "Trail", "Bicycle", "Restaurant", "Hotel", "TourismServiceSite"]);
+async function taiwanTourismSearch({ type = "Attraction", q = "", sort = "id", dir = "descending", page = "1" } = {}) {
+  const dc = TW_DATA_CODES.has(type) ? type : "Attraction";
+  const srt = (sort === "time" || sort === "name" || sort === "id") ? sort : "id";
+  const drc = (dir === "ascending" || dir === "descending") ? dir : "descending";
+  const pg = Math.max(1, Math.min(50, parseInt(page, 10) || 1));
+  const kw = String(q || "").trim().slice(0, 80);
+  const targetUrl = "https://media.taiwan.net.tw/zh-tw/portal/travel?DataCode=" + encodeURIComponent(dc)
+    + (kw ? "&Keyword=" + encodeURIComponent(kw) : "")
+    + "&sort=" + srt + "&dir=" + drc + "&page=" + pg;
+  try {
+    const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+    const cacheReq = new Request("https://taiwan-open-cache.internal/list?" + new URLSearchParams({ dc, kw, srt, drc, pg: String(pg) }).toString());
+    if (cache) {
+      const hit = await cache.match(cacheReq);
+      if (hit) return await hit.json();
+    }
+    const r = await fetch(targetUrl, { headers: { "User-Agent": "888travel/2.14.0" } });
+    if (!r.ok) return { ok: false, error: "Taiwan Tourism Portal HTTP " + r.status };
+    const html = await r.text();
+    const items = [];
+    const rx = /<a href="(\/zh-tw\/portal\/travel\/details\/([a-z0-9_]+))"[^>]*aria-label="查看 ([^"]+) 詳細資料[^"]*">([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = rx.exec(html)) && items.length < 24) {
+      const href = m[1], id = m[2], ariaName = decodeTwHtml(m[3]), inner = m[4];
+      const lis = [];
+      const liRx = /<li[^>]*>([\s\S]*?)<\/li>/gi;
+      let lm;
+      while ((lm = liRx.exec(inner))) {
+        lis.push(decodeTwHtml(lm[1].replace(/<[^>]+>/g, "")));
+      }
+      const org = lis.length >= 3 ? lis[lis.length - 1] : "";
+      items.push({
+        id,
+        name: ariaName || lis[1] || id,
+        org,
+        type: dc,
+        detailUrl: "https://media.taiwan.net.tw" + href,
+        jsonUrl: "https://media.taiwan.net.tw/zh-tw/portal/travel/json/" + id.toLowerCase()
+      });
+    }
+    const payload = { ok: true, source: "交通部觀光署 Open Data", license: "政府資料開放授權條款 v1.0", type: dc, query: kw, page: pg, count: items.length, items };
+    if (cache && items.length) {
+      await cache.put(cacheReq, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=1800" } })).catch(() => {});
+    }
+    return payload;
+  } catch (e) {
+    return { ok: false, error: "Failed to query Taiwan Tourism Open Data: " + (e.message || String(e)) };
+  }
+}
+async function taiwanTourismDetail(id) {
+  const cleanId = String(id || "").trim().toLowerCase();
+  if (!/^[a-z0-9_]{4,80}$/.test(cleanId)) return { ok: false, status: 400, error: "Invalid Taiwan Tourism item id" };
+  try {
+    const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+    const cacheReq = new Request("https://taiwan-open-cache.internal/detail/" + cleanId);
+    if (cache) {
+      const hit = await cache.match(cacheReq);
+      if (hit) return await hit.json();
+    }
+    const r = await fetch("https://media.taiwan.net.tw/zh-tw/portal/travel/json/" + encodeURIComponent(cleanId), { headers: { "User-Agent": "888travel/2.14.0" } });
+    if (!r.ok) return { ok: false, status: r.status, error: "Detail HTTP " + r.status };
+    const d = await r.json();
+    const pa = d.PostalAddress || {};
+    const address = [pa.City, pa.Town, pa.StreetAddress].filter(Boolean).join("");
+    const tel = (Array.isArray(d.Telephones) && d.Telephones[0] && d.Telephones[0].Tel) ? d.Telephones[0].Tel : "";
+    const images = (Array.isArray(d.Images) ? d.Images : []).map((im) => ({ name: im.Name || "", url: im.URL || "" })).filter((x) => /^https?:\/\//i.test(x.url));
+    const name = d.AttractionName || d.ActivityName || d.TrailName || d.BicycleName || d.RestaurantName || d.HotelName || d.ServiceSiteName || d.Name || cleanId;
+    const segType = cleanId.startsWith("trail_") || cleanId.startsWith("bicycle_") ? "hike" : (cleanId.startsWith("restaurant_") ? "restaurant" : (cleanId.startsWith("hotel_") ? "hotel" : "other"));
+    const payload = {
+      ok: true,
+      id: cleanId,
+      segType,
+      name,
+      description: String(d.Description || "").trim(),
+      address,
+      lat: typeof d.PositionLat === "number" ? d.PositionLat : null,
+      lon: typeof d.PositionLon === "number" ? d.PositionLon : null,
+      phone: tel,
+      hours: String(d.ServiceTimeInfo || d.ActivityTimeInfo || "").trim(),
+      fee: String(d.TicketInfo || d.FeeInfo || "").trim(),
+      parking: String(d.ParkingInfo || "").trim(),
+      traffic: String(d.TrafficInfo || "").trim(),
+      website: String(d.WebsiteUrl || "").trim(),
+      images,
+      detailUrl: "https://media.taiwan.net.tw/zh-tw/portal/travel/details/" + cleanId,
+      source: "交通部觀光署 Open Data"
+    };
+    if (cache) {
+      await cache.put(cacheReq, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })).catch(() => {});
+    }
+    return payload;
+  } catch (e) {
+    return { ok: false, status: 502, error: "Detail fetch failed: " + (e.message || String(e)) };
+  }
+}
+async function taiwanMediaPhotos(q) {
+  const kw = String(q || "").trim().slice(0, 80);
+  if (!kw) return { ok: false, error: "Missing query parameter ?q=" };
+  try {
+    const cache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+    const cacheReq = new Request("https://taiwan-open-cache.internal/photo?" + new URLSearchParams({ kw }).toString());
+    if (cache) {
+      const hit = await cache.match(cacheReq);
+      if (hit) return await hit.json();
+    }
+    const photos = [];
+    const seen = new Set();
+    const pushPhoto = (url, title) => {
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      photos.push({ url, title: title || kw, source: "交通部觀光署開放圖庫" });
+    };
+    const [mediaRes, spotSearch] = await Promise.all([
+      fetch("https://media.taiwan.net.tw/zh-tw/portal/media?DocType=8&Keyword=" + encodeURIComponent(kw), { headers: { "User-Agent": "888travel/2.14.0" } }).then((r) => r.ok ? r.text() : "").catch(() => ""),
+      taiwanTourismSearch({ type: "Attraction", q: kw })
+    ]);
+    const covRx = /\/zh-tw\/portal\/media\/coverimage\/(\d+)/g;
+    let cm;
+    while ((cm = covRx.exec(mediaRes)) && photos.length < 6) {
+      pushPhoto("https://media.taiwan.net.tw/zh-tw/portal/media/coverimage/" + cm[1], kw);
+    }
+    if (spotSearch && spotSearch.ok && Array.isArray(spotSearch.items)) {
+      const topIds = spotSearch.items.slice(0, 4).map((x) => x.id);
+      const dets = await Promise.all(topIds.map((id) => taiwanTourismDetail(id)));
+      dets.forEach((d) => {
+        if (d && d.ok && Array.isArray(d.images)) {
+          d.images.forEach((im) => {
+            if (photos.length < 10) pushPhoto(im.url, im.name || d.name);
+          });
+        }
+      });
+    }
+    const payload = { ok: true, query: kw, count: photos.length, photos };
+    if (cache && photos.length) {
+      await cache.put(cacheReq, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } })).catch(() => {});
+    }
+    return payload;
+  } catch (e) {
+    return { ok: false, error: e.message || String(e), photos: [] };
+  }
 }
 
 // Google Places API Configuration
@@ -7475,12 +7666,12 @@ function cors(res) {
 
 const LLMS_TXT = `# 888漫步旅遊 · 888travel
 
-> Single-tenant, privacy-first personal travel hub with multi-language itinerary planning, live calendar subscriptions, Google Places verification, contingency fallback management, and a dedicated RESTful Agent API.
+> Single-tenant, privacy-first personal travel hub with multi-language itinerary planning, live calendar subscriptions, Google Places verification, Taiwan Tourism Open Data integration, contingency fallback management, and a dedicated RESTful Agent API.
 
 ## ⚠️ MANDATORY: Always Check Latest API & Skill Version Before Calling
 **Every LLM Agent MUST verify the live API/Skill version on every session or before issuing write/sync calls:**
 1. Call \`GET /api/v1/status\` (or check response header \`X-888travel-Version\`).
-2. Compare \`version\` (currently \`2.13.0\`) and \`capabilities\` against your cached prompt/skill instructions.
+2. Compare \`version\` (currently \`2.14.0\`) and \`capabilities\` against your cached prompt/skill instructions.
 3. If \`version\` or \`capabilities\` differs, **immediately re-fetch** [/skill.md](https://travel.david888.com/skill.md) and [/llms-full.txt](https://travel.david888.com/llms-full.txt) before calling other endpoints.
 
 ## Overview
@@ -7505,7 +7696,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
    - \`hike\` 🥾: Hiking trails, mountaineering routes, GPX tracks, and trail videos (\`videoUrl\`).
    - \`other\` 📍: Attractions, museums, tickets/passes, activities, and meetings.
 4. **Smart Contingency & Fallback Plans**: Attach alternative backup plans to any item. Support 1-click in-app promotion and programmatic 1-click swap (\`POST /api/v1/trips/:id/segments/:sid/swap-fallback\`).
-5. **Google Places Discovery**: Search verified real-world places, opening hours, Google ratings, review counts, and Maps links (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`).
+5. **Google Places & Taiwan Tourism Open Data Discovery**: Search verified global venues (\`POST /api/v1/places/search\`, \`POST /api/v1/places/details\`), plus on-demand live Taiwan Tourism Administration Open Data attractions, trails, latest activities, and open-licensed photos (\`GET /api/v1/taiwan/travel\`, \`GET /api/v1/taiwan/travel/detail\`, \`GET /api/v1/taiwan/photo\`).
 6. **Wishlist Radar & Airfare Tracking**: Maintain future destinations, target budgets, and travel months (\`GET\`, \`POST\`, \`DELETE /api/v1/wishes\`).
 7. **On-Demand Sync Trigger**: Programmatically trigger Google Calendar & Gmail synchronization passes (\`POST /api/v1/sync\`).
 8. **Cloud Snapshots & Export**: Inspect automatic KV backup snapshots and download full data exports (\`GET /api/v1/backups\`, \`GET /api/v1/export\`).
@@ -7548,6 +7739,9 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - \`POST /api/v1/ingest\`: Multimodal & document ingestion for flight screenshots, PDFs, Markdown, DOCX, URLs, GPX, and restaurant menus.
 - \`POST /api/v1/places/search\`: Search Google Places for verified venues, ratings, reviews, open status.
 - \`POST /api/v1/places/details\`: Fetch details for a specific Google Place ID.
+- \`GET /api/v1/taiwan/travel\`: Query live Taiwan Tourism Open Data (\`?type=Attraction|Activity|Trail|Bicycle|Restaurant|Hotel&q=&sort=id&dir=descending\`).
+- \`GET /api/v1/taiwan/travel/detail\`: Fetch structured JSON details + open-licensed images for a Taiwan spot (\`?id=attraction_...\`).
+- \`GET /api/v1/taiwan/photo\`: Search Taiwan Tourism open-licensed landscape photos (\`?q=\`).
 - \`GET /api/v1/wishes\`: List all wishlist travel radar items.
 - \`POST /api/v1/wishes\`: Add or update a wishlist radar item.
 - \`DELETE /api/v1/wishes/:id\`: Delete a wishlist radar item.
@@ -7565,7 +7759,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 const LLMS_FULL_TXT = `# 888漫步旅遊 · 888travel - Full LLM & API Reference
 
 > Machine-readable specification and guide for AI Agents, autonomous planners, and automation systems integrating with 888travel.
-> **⚠️ MANDATORY AGENT RULE**: Before every invocation/workflow, call \`GET /api/v1/status\` and verify \`version\` (\`2.13.0\`) + \`capabilities\`. Re-fetch \`/skill.md\` or \`/llms-full.txt\` whenever \`version\` changes.
+> **⚠️ MANDATORY AGENT RULE**: Before every invocation/workflow, call \`GET /api/v1/status\` and verify \`version\` (\`2.14.0\`) + \`capabilities\`. Re-fetch \`/skill.md\` or \`/llms-full.txt\` whenever \`version\` changes.
 
 ---
 
@@ -8310,6 +8504,10 @@ Export a trip itinerary (including GPX stats, restaurant pre-orders, field logs,
 ### 26. \`manage_field_logs\`
 Record post-visit reflections, tips, or avoid warnings (optionally linked to \`sid\` and attaching voice/video \`media\` uploaded via \`POST /api/v1/files\`).
 - **Methods**: \`POST /api/v1/trips/:id/logs\`, \`DELETE /api/v1/trips/:id/logs/:lid\`
+
+### 27. \`taiwan_open_data\`
+On-demand search of Taiwan Tourism Administration Open Data (\`media.taiwan.net.tw\`) for the latest attractions, trails, activities, and open-licensed Taiwan landscape photos (zero local data bloat).
+- **Methods**: \`GET /api/v1/taiwan/travel?type=Attraction|Activity|Trail|Bicycle|Restaurant|Hotel&q=&sort=id&dir=descending\`, \`GET /api/v1/taiwan/travel/detail?id=attraction_...\`, \`GET /api/v1/taiwan/photo?q=\`
 
 ---
 

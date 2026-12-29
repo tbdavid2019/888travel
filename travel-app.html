@@ -1885,7 +1885,7 @@
   var PLANE='<svg width="ICON" height="ICON" viewBox="0 0 24 24" fill="none" style="STYLE"><path d="M2 11.5 21.5 3l-8.2 18.5-2.2-7.6-9.1-2.4Z" fill="currentColor"/></svg>';
   function plane(size,style){return PLANE.replace(/ICON/g,size).replace("STYLE",style||"");}
 
-  /* destination photos (new): keyed by IATA / code, generic fallback */
+  /* destination photos: curated open-source fallbacks + multi-source zh/en Wikipedia, Wikimedia Commons & Taiwan Open Data */
   var DEST_PHOTOS={
     FNC:"https://commons.wikimedia.org/wiki/Special:FilePath/Panorama_of_Funchal.jpg?width=1200",
     LIS:"https://images.unsplash.com/photo-1585208798174-6cedd86e019a?w=1000&q=80",
@@ -1897,32 +1897,111 @@
   function destPhoto(code,w){code=(code||"").trim().toUpperCase();var u=DEST_PHOTOS[code]||"https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1000&q=80";
     if(w)u=u.replace(/width=\d+/,"width="+w).replace(/[?&]w=\d+/,function(m){return m[0]+"w="+w;});return u;}
 
-  // Real photo of the destination, by city/place name. Tries Wikipedia's sized
-  // page image, then the REST summary image. Only SUCCESSFUL results are cached,
-  // so a transient miss retries next time.
   var photoCache={};
-  async function wikiImage(name){
+  var TW_SPOT_ALIASES={
+    "溪頭":"溪頭自然教育園區","日月潭":"日月潭","伊達邵":"伊達邵","阿里山":"阿里山國家森林遊樂區",
+    "太魯閣":"太魯閣國家公園","墾丁":"墾丁國家公園","清境":"清境農場","合歡山":"合歡山","九份":"九份"
+  };
+  function isBadWikiThumb(url){
+    if(!url) return true;
+    return /\.(svg|tif|tiff)(\?|$)/i.test(url) || /(flag_of|locator|coat_of_arms|emblem|sentinel-2|nrt_tv|logo|symbol|blank_map|location_map)/i.test(url);
+  }
+  function photoSearchCandidates(name){
+    name=String(name||"").trim();
+    var out=[], push=function(s){s=String(s||"").trim();if(s&&out.indexOf(s)<0)out.push(s);};
+    var up=name.toUpperCase();
+    if(IATA[up]){ push(IATA[up]); }
+    push(name);
+    var parts=name.split(/[·・\/,|→\-\s]+/).map(function(s){return s.trim();}).filter(Boolean);
+    for(var i=parts.length-1;i>=0;i--){
+      var p=parts[i];
+      var stripped=p.replace(/^(台灣|臺灣)?(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|嘉義|南投|彰化|雲林|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)[市縣]?/,"").trim();
+      if(stripped&&TW_SPOT_ALIASES[stripped]) push(TW_SPOT_ALIASES[stripped]);
+      if(stripped.length>=2) push(stripped);
+      if(TW_SPOT_ALIASES[p]) push(TW_SPOT_ALIASES[p]);
+      push(p);
+    }
+    return out.slice(0,6);
+  }
+  async function wikiExact(lang,title){
     try{
-      var u="https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&titles="+encodeURIComponent(name);
+      var u="https://"+lang+".wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&titles="+encodeURIComponent(title);
       var r=await fetch(u);
-      if(r.ok){var d=await r.json();var pg=(d.query&&d.query.pages)||{};var f=pg[Object.keys(pg)[0]];var s=f&&f.thumbnail&&f.thumbnail.source;if(s)return s;}
+      if(r.ok){var d=await r.json();var pg=(d.query&&d.query.pages)||{};var f=pg[Object.keys(pg)[0]];var s=f&&f.thumbnail&&f.thumbnail.source;if(s&&!isBadWikiThumb(s))return s;}
     }catch(e){}
+    return "";
+  }
+  async function wikiSearchThumb(lang,q){
     try{
-      var r2=await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(name));
-      if(r2.ok){var d2=await r2.json();var s2=(d2.originalimage&&d2.originalimage.source)||(d2.thumbnail&&d2.thumbnail.source);if(s2)return s2;}
+      var u="https://"+lang+".wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch="+encodeURIComponent(q)+"&gsrlimit=4&prop=pageimages&piprop=thumbnail&pithumbsize=1000";
+      var r=await fetch(u);
+      if(r.ok){
+        var d=await r.json();
+        var pages=Object.values((d.query&&d.query.pages)||{}).sort(function(a,b){return (a.index||0)-(b.index||0);});
+        for(var i=0;i<pages.length;i++){
+          var s=pages[i].thumbnail&&pages[i].thumbnail.source;
+          if(s&&!isBadWikiThumb(s))return s;
+        }
+      }
     }catch(e){}
-    return"";
+    return "";
+  }
+  async function commonsSearchThumbs(q,limit){
+    try{
+      var u="https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch="+encodeURIComponent(q+" filetype:bitmap")+"&gsrlimit="+(limit||6)+"&prop=imageinfo&iiprop=url|mime&iiurlwidth=1000";
+      var r=await fetch(u);
+      if(!r.ok) return [];
+      var d=await r.json();
+      var pages=Object.values((d.query&&d.query.pages)||{}).sort(function(a,b){return (a.index||0)-(b.index||0);});
+      return pages.map(function(p){
+        var info=p.imageinfo&&p.imageinfo[0];
+        var src=info&&(info.thumburl||info.url);
+        return (src&&!isBadWikiThumb(src))?{url:src,title:(p.title||"").replace(/^File:/,"").replace(/\.\w+$/,""),source:"Wikimedia Commons"}:null;
+      }).filter(Boolean);
+    }catch(e){return [];}
+  }
+  async function wikiImage(name){
+    var cands=photoSearchCandidates(name);
+    for(var i=0;i<cands.length;i++){
+      var c=cands[i];
+      var langs=/[\u4e00-\u9fff]/.test(c)?["zh","en"]:["en","zh"];
+      for(var li=0;li<langs.length;li++){
+        var s=await wikiExact(langs[li],c);
+        if(s)return s;
+      }
+    }
+    for(var j=0;j<Math.min(3,cands.length);j++){
+      var cq=cands[j];
+      var lg2=/[\u4e00-\u9fff]/.test(cq)?["zh","en"]:["en","zh"];
+      for(var l2=0;l2<lg2.length;l2++){
+        var s2=await wikiSearchThumb(lg2[l2],cq);
+        if(s2)return s2;
+      }
+    }
+    return "";
   }
   async function cityPhoto(name){
     name=(name||"").trim();if(!name)return"";
     var k=name.toLowerCase();
     if(photoCache[k])return photoCache[k];
-    try{var ls=localStorage.getItem("photo2:"+k);if(ls)return(photoCache[k]=ls);}catch(e){}
+    try{var ls=localStorage.getItem("photo3:"+k);if(ls)return(photoCache[k]=ls);}catch(e){}
     var url=await wikiImage(name);
-    if(!url){                              // no photo for the exact place -> fall back to its country (e.g. Jurere Internacional -> Brazil)
+    if(!url&&/[\u4e00-\u9fff]/.test(name)&&settings.workerUrl){
+      try{
+        var cands=photoSearchCandidates(name);
+        var q=cands[1]||cands[0]||name;
+        var tr=await fetch((settings.workerUrl||"")+"/taiwan/photo?q="+encodeURIComponent(q),{headers:authHeaders()});
+        if(tr.ok){var td=await tr.json();if(td&&td.photos&&td.photos[0]&&td.photos[0].url)url=td.photos[0].url;}
+      }catch(e){}
+    }
+    if(!url){
+      var cm=await commonsSearchThumbs(photoSearchCandidates(name)[0]||name,3);
+      if(cm.length)url=cm[0].url;
+    }
+    if(!url){
       try{var g=await geoCity(name);if(g&&g.country)url=await wikiImage(g.country);}catch(e){}
     }
-    if(url){photoCache[k]=url;try{localStorage.setItem("photo2:"+k,url);}catch(e){}}
+    if(url){photoCache[k]=url;try{localStorage.setItem("photo3:"+k,url);}catch(e){}}
     return url;
   }
   // After a render, upgrade every <img data-city> from the generic placeholder to the real city photo.
@@ -3463,6 +3542,7 @@
         '<button type="button" data-addlog="'+t.id+'">'+lucideIcon('mic',15)+' <span>'+(isZH()?"隨行紀錄 / 避坑":"Field Log / Avoid")+'</span></button>'+
         '<button type="button" data-upfile="'+t.id+'">'+lucideIcon('paperclip',15)+' <span>'+(isZH()?"上傳票券 / 影片":"Upload Ticket / Media")+'</span></button>'+
         '<button type="button" data-addlink="'+t.id+'">'+lucideIcon('link',15)+' <span>'+(isZH()?"新增攻略連結":"Add Link")+'</span></button>'+
+        '<button type="button" data-photo="'+t.id+'">'+lucideIcon('image',15)+' <span>'+(isZH()?"更換封面相片":"Change photo")+'</span></button>'+
         '<button type="button" data-clone="'+t.id+'">'+lucideIcon('copy',15)+' <span>'+(isZH()?"複製版本":"Clone version")+'</span></button>'+
         (undecided?'':'<button type="button" data-ics="'+t.id+'">'+lucideIcon('calendar',15)+' <span>'+(isZH()?"加入行事曆":"Add to calendar")+'</span></button>')+
         '<button type="button" data-exportmd="'+t.id+'">'+lucideIcon('file-text',15)+' <span>'+(isZH()?"匯出 MD / PDF":"Export MD / PDF")+'</span></button>'+
@@ -5797,16 +5877,65 @@
 
   function changePhoto(id){
     var t=trips.find(function(x){return x.id===id;});if(!t)return;
+    var cands=photoSearchCandidates(t.to);
+    var defQ=(cands.find(function(c){return /[\u4e00-\u9fff]/.test(c)&&c!==t.to;})||cands[0]||t.to||"").trim();
     openModal('<h3>'+(isZH()?"更換封面相片":"Change photo")+'</h3>'+
       '<img class="photo-prev" id="pv" src="'+esc(t.photo||destPhoto(t.to,600))+'" alt="">'+
-      field(isZH()?"圖片網址 (URL)":"Image link (URL)","p_url","text",t.photo||"","https://…",isZH()?"貼上任何圖片連結":"paste any image address")+
-      '<div class="hint">'+(isZH()?"在網路上找到喜愛的照片，右鍵「複製圖片位址」並貼於此處。留空則自動載入城市預設相片。":"Find an image online, right-click it → “Copy image address”, and paste it here. Leave blank to use the automatic photo.")+'</div>'+
-      '<div class="modal-actions"><button class="btn" id="p_reset">'+(isZH()?"使用預設相片":"Use automatic")+'</button><button class="btn" id="p_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="p_save">'+(isZH()?"儲存":"Save")+'</button></div>');
+      field(isZH()?"圖片網址 (URL)":"Image link (URL)","p_url","text",t.photo||"","https://…",isZH()?"留空自動載入":"blank = auto")+
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0 8px">'+
+        '<input id="p_oss_q" type="text" value="'+esc(defQ)+'" placeholder="'+(isZH()?"搜尋開源風景照（如：溪頭、日月潭、京都）":"Search open photos (e.g. Kyoto, Sun Moon Lake)")+'" style="flex:1;font-size:15px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:var(--soft)">'+
+        '<button type="button" class="mini primary" id="p_oss_btn">'+(isZH()?"🔍 找開源美圖":"🔍 Search")+'</button>'+
+      '</div>'+
+      '<div id="p_oss_grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px"></div>'+
+      '<div class="modal-actions"><button class="btn" id="p_reset">'+(isZH()?"使用自動偵測":"Auto detect")+'</button><button class="btn" id="p_cancel">'+(isZH()?"取消":"Cancel")+'</button><button class="btn solid" id="p_save">'+(isZH()?"儲存":"Save")+'</button></div>');
     var inp=document.getElementById("p_url"),pv=document.getElementById("pv");
+    var qInp=document.getElementById("p_oss_q"),qBtn=document.getElementById("p_oss_btn"),grid=document.getElementById("p_oss_grid");
+    if(!t.photo&&t.to) cityPhoto(t.to).then(function(u){if(u&&!inp.value)pv.src=u;});
     inp.oninput=function(){pv.src=inp.value.trim()||destPhoto(t.to,600);};
+    async function runOssSearch(){
+      var q=(qInp.value||"").trim(); if(!q) return;
+      qBtn.disabled=true;
+      grid.innerHTML='<div style="grid-column:1/-1;font-size:14px;color:var(--muted);padding:6px 0">'+(isZH()?"搜尋維基與觀光署開放圖庫中…":"Searching open libraries…")+'</div>';
+      try{
+        var list=[], seen={};
+        var addItem=function(u,title,src){
+          if(!u||seen[u])return; seen[u]=1; list.push({url:u,title:title||q,source:src||"Open"});
+        };
+        var jobs=[wikiImage(q), commonsSearchThumbs(q,6)];
+        if(settings.workerUrl&&/[\u4e00-\u9fff]/.test(q)){
+          jobs.push(fetch((settings.workerUrl||"")+"/taiwan/photo?q="+encodeURIComponent(q),{headers:authHeaders()}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}));
+        }
+        var res=await Promise.all(jobs);
+        if(res[2]&&res[2].photos) res[2].photos.forEach(function(p){addItem(p.url,p.title,p.source);});
+        if(res[0]) addItem(res[0],q,"Wikipedia");
+        if(Array.isArray(res[1])) res[1].forEach(function(p){addItem(p.url,p.title,p.source);});
+        if(!list.length){
+          grid.innerHTML='<div style="grid-column:1/-1;font-size:14px;color:var(--muted)">'+(isZH()?"找不到符合的開源圖片，請換個關鍵字。":"No open images found.")+'</div>';
+          return;
+        }
+        grid.innerHTML=list.slice(0,9).map(function(it){
+          return '<button type="button" data-pickimg="'+esc(it.url)+'" title="'+esc(it.title+" · "+it.source)+'" style="padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft);cursor:pointer;aspect-ratio:4/3;position:relative">'+
+            '<img src="'+esc(it.url)+'" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block">'+
+            '<span style="position:absolute;left:4px;bottom:4px;background:rgba(22,19,12,.76);color:#fff;font-size:11px;padding:1px 6px;border-radius:6px;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(it.source)+'</span>'+
+          '</button>';
+        }).join("");
+        grid.querySelectorAll("[data-pickimg]").forEach(function(b){
+          b.onclick=function(){
+            var u=b.getAttribute("data-pickimg");
+            inp.value=u; pv.src=u;
+            grid.querySelectorAll("[data-pickimg]").forEach(function(x){x.style.borderColor=(x===b?"var(--coral)":"var(--line)");});
+          };
+        });
+      }catch(e){
+        grid.innerHTML='<div style="grid-column:1/-1;font-size:14px;color:var(--coral)">'+(isZH()?"圖片搜尋暫時無法連線":"Search unavailable")+'</div>';
+      }finally{ qBtn.disabled=false; }
+    }
+    qBtn.onclick=runOssSearch;
+    qInp.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();runOssSearch();}});
+    if(defQ) runOssSearch();
     document.getElementById("p_cancel").onclick=closeModal;
-    document.getElementById("p_reset").onclick=function(){inp.value="";pv.src=destPhoto(t.to,600);};
-    document.getElementById("p_save").onclick=async function(){t.photo=inp.value.trim();t.updatedAt=Date.now();await persistTrip(t);closeModal();render();toast(t.photo?(isZH()?"相片已更新":"Photo updated"):(isZH()?"已套用預設相片":"Using automatic photo"));};
+    document.getElementById("p_reset").onclick=function(){inp.value="";cityPhoto(t.to).then(function(u){pv.src=u||destPhoto(t.to,600);});};
+    document.getElementById("p_save").onclick=async function(){t.photo=inp.value.trim();t.updatedAt=Date.now();await persistTrip(t);closeModal();render();toast(t.photo?(isZH()?"相片已更新":"Photo updated"):(isZH()?"已套用自動風景相片":"Using auto photo"));};
   }
   function findAttachmentMeta(tr, fid){
     var all = (tr && tr.attachments ? tr.attachments : []).slice();
@@ -6114,8 +6243,9 @@
 
   function openMagicIngestModal(tripId, defaultTab, targetSid){
     var tr = trips.find(function(x){ return x.id === tripId; }); if(!tr) return;
-    var activeTab = defaultTab || "file"; // "file" | "url" | "text" | "menu"
+    var activeTab = defaultTab || "file"; // "file" | "url" | "text" | "menu" | "tw"
     var lastResult = null;
+    var twDefQ = (photoSearchCandidates(tr.to).find(function(c){ return /[\u4e00-\u9fff]/.test(c); }) || "");
     openModal('<h3>'+(isZH()?"匯入行程資料":"Import Data")+'</h3>'+
       '<div class="ingest-tabs" id="ing_tabs">'+
         '<button type="button" class="ingest-tab'+(activeTab==="file"?' active':'')+'" data-itab="file">📄 '+(isZH()?"檔案 / 截圖":"File / Image")+'</button>'+
@@ -6123,6 +6253,7 @@
         '<button type="button" class="ingest-tab'+(activeTab==="url"?' active':'')+'" data-itab="url">🔗 '+(isZH()?"連結":"Link")+'</button>'+
         '<button type="button" class="ingest-tab'+(activeTab==="menu"?' active':'')+'" data-itab="menu">🍽️ '+(isZH()?"菜單":"Menu")+'</button>'+
         '<button type="button" class="ingest-tab'+(activeTab==="text"?' active':'')+'" data-itab="text">📝 '+(isZH()?"文字":"Text")+'</button>'+
+        '<button type="button" class="ingest-tab'+(activeTab==="tw"?' active':'')+'" data-itab="tw">🇹🇼 '+(isZH()?"觀光署最新":"TW Open Data")+'</button>'+
       '</div>'+
       '<div id="ing_pane_file" style="'+(activeTab==="file"||activeTab==="menu"?'':'display:none')+'">'+
         '<div class="field"><label>'+(isZH()?"選擇檔案（PDF / 圖片 / .md / .docx / .gpx）":"File (PDF / Image / .md / .docx / .gpx)")+'</label><input id="ing_file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.md,.txt,.docx,.gpx"></div>'+
@@ -6137,6 +6268,21 @@
       '<div id="ing_pane_text" style="'+(activeTab==="text"||activeTab==="menu"?'':'display:none')+'">'+
         '<div class="field"><label>'+(isZH()?"貼上文字 / Markdown / 菜單":"Paste Text / Markdown / Menu")+'</label><textarea id="ing_text" rows="4" placeholder="'+(isZH()?"訂房確認內容、攻略或菜單…":"Confirmation, notes, or menu…")+'"></textarea></div>'+
       '</div>'+
+      '<div id="ing_pane_tw" style="'+(activeTab==="tw"?'':'display:none')+'">'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
+          '<select id="tw_type" style="padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:14.5px">'+
+            '<option value="Attraction">'+(isZH()?"🏞️ 最新景點":"🏞️ Attractions")+'</option>'+
+            '<option value="Activity">'+(isZH()?"🎉 最新活動":"🎉 Events")+'</option>'+
+            '<option value="Trail">'+(isZH()?"🥾 步道資料":"🥾 Trails")+'</option>'+
+            '<option value="Bicycle">'+(isZH()?"🚲 自行車道":"🚲 Bikeways")+'</option>'+
+            '<option value="Restaurant">'+(isZH()?"🍽️ 觀光餐飲":"🍽️ Dining")+'</option>'+
+            '<option value="Hotel">'+(isZH()?"🏨 合法旅宿":"🏨 Stays")+'</option>'+
+          '</select>'+
+          '<input id="tw_q" type="text" value="" placeholder="'+(isZH()?("關鍵字（如："+(twDefQ||"溪頭、日月潭、阿里山")+"，留空＝最新）"):"Keyword (blank = latest)")+'" style="flex:1;min-width:150px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:15px">'+
+          '<button type="button" class="mini primary" id="tw_go">'+(isZH()?"🔍 查詢":"🔍 Search")+'</button>'+
+        '</div>'+
+        '<div id="tw_res_box" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>'+
+      '</div>'+
       '<div class="err" id="ing_err"></div>'+
       '<div id="ing_preview" style="margin-top:8px"></div>'+
       '<div class="modal-actions">'+
@@ -6145,11 +6291,96 @@
         '<button class="btn solid" id="ing_apply" style="display:none;background:var(--green);border-color:var(--green)">'+(isZH()?"✓ 套用":"✓ Apply")+'</button>'+
       '</div>');
 
+    var runBtn = document.getElementById("ing_run");
+    var applyBtn = document.getElementById("ing_apply");
+    var errEl = document.getElementById("ing_err");
+    var prevEl = document.getElementById("ing_preview");
+    var twLoaded = false;
+
+    async function loadTwTravel(){
+      var box = document.getElementById("tw_res_box");
+      if(!box) return;
+      if(!settings.workerUrl){ box.innerHTML = '<div style="font-size:14px;color:var(--coral)">'+(isZH()?"查詢觀光署開放資料需連線至 Worker":"Connect Worker to search")+'</div>'; return; }
+      var dc = document.getElementById("tw_type").value || "Attraction";
+      var q = (document.getElementById("tw_q").value || "").trim();
+      box.innerHTML = '<div style="font-size:14px;color:var(--muted);padding:10px 0">'+(isZH()?"即時讀取交通部觀光署最新開放資料中…":"Loading latest Taiwan Tourism Open Data…")+'</div>';
+      try{
+        var r = await fetch((settings.workerUrl || "") + "/taiwan/travel?type=" + encodeURIComponent(dc) + "&q=" + encodeURIComponent(q) + "&sort=id&dir=descending", { headers: authHeaders() });
+        var d = await r.json();
+        if(!r.ok || !d.ok) throw new Error(d.error || "Fetch failed");
+        var items = d.items || [];
+        if(!items.length){ box.innerHTML = '<div style="font-size:14px;color:var(--muted);padding:8px 0">'+(isZH()?"查無符合資料，請更換關鍵字或分類。":"No items found.")+'</div>'; return; }
+        box.innerHTML = items.map(function(it){
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)">'+
+            '<div style="min-width:0;flex:1">'+
+              '<div style="font-weight:700;font-size:15px;color:var(--ink)">'+esc(it.name)+'</div>'+
+              '<div style="font-size:14px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">'+
+                (it.org?'<span>'+esc(it.org)+'</span>':'')+
+                '<a href="'+esc(it.detailUrl)+'" target="_blank" rel="noopener" style="color:var(--cobalt);text-decoration:none">'+(isZH()?"官網詳情 ↗":"Portal ↗")+'</a>'+
+              '</div>'+
+            '</div>'+
+            '<button type="button" class="mini primary" data-twadd="'+esc(it.id)+'">'+(isZH()?"+ 加入行程":"+ Add")+'</button>'+
+          '</div>';
+        }).join("");
+        box.querySelectorAll("[data-twadd]").forEach(function(btn){
+          btn.onclick = async function(){
+            var id = btn.getAttribute("data-twadd");
+            btn.disabled = true; btn.textContent = isZH() ? "讀取中…" : "Loading…";
+            try{
+              var dr = await fetch((settings.workerUrl || "") + "/taiwan/travel/detail?id=" + encodeURIComponent(id), { headers: authHeaders() });
+              var dd = await dr.json();
+              if(!dr.ok || !dd.ok) throw new Error(dd.error || "Detail failed");
+              var noteParts = [];
+              if(dd.hours) noteParts.push("🕒 " + dd.hours);
+              if(dd.phone) noteParts.push("📞 " + dd.phone);
+              if(dd.fee) noteParts.push("🎫 " + dd.fee);
+              if(dd.description) noteParts.push(dd.description.slice(0, 180) + (dd.description.length > 180 ? "…" : ""));
+              var mapsUrl = (dd.lat && dd.lon) ? ("https://www.google.com/maps/search/?api=1&query=" + dd.lat + "," + dd.lon) : "";
+              tr.segments = tr.segments || [];
+              tr.segments.push({
+                sid: uid(),
+                source: "manual",
+                type: dd.segType || "other",
+                name: dd.name,
+                address: dd.address || "",
+                mapsUrl: mapsUrl,
+                start: isUndecided(tr) ? "" : (tr.start || ""),
+                day: isUndecided(tr) ? 1 : undefined,
+                note: noteParts.join(" · "),
+                conf: "man:" + uid()
+              });
+              tr.segments.sort(segCmp);
+              if(!tr.photo && dd.images && dd.images[0] && dd.images[0].url){
+                tr.photo = dd.images[0].url;
+              }
+              openSet[tr.id] = true;
+              await persistTrip(tr, "update");
+              closeModal(); render();
+              toast(isZH() ? ("✓ 已加入「" + dd.name + "」") : ("✓ Added " + dd.name));
+            }catch(err){
+              btn.disabled = false; btn.textContent = isZH() ? "+ 加入行程" : "+ Add";
+              toast(err && err.message ? err.message : "Failed");
+            }
+          };
+        });
+      }catch(e){
+        box.innerHTML = '<div style="font-size:14px;color:var(--coral)">'+esc(e.message || "Error")+'</div>';
+      }
+    }
+
     function refreshPanes(){
       document.getElementById("ing_pane_file").style.display = (activeTab === "file" || activeTab === "menu") ? "" : "none";
       document.getElementById("ing_pane_url").style.display = (activeTab === "url" || activeTab === "menu") ? "" : "none";
       document.getElementById("ing_pane_text").style.display = (activeTab === "text" || activeTab === "menu") ? "" : "none";
+      document.getElementById("ing_pane_tw").style.display = (activeTab === "tw") ? "" : "none";
+      if(runBtn) runBtn.style.display = (activeTab === "tw") ? "none" : "";
+      if(applyBtn && activeTab === "tw") applyBtn.style.display = "none";
+      if(activeTab === "tw" && !twLoaded){ twLoaded = true; loadTwTravel(); }
     }
+    var twGo = document.getElementById("tw_go"), twType = document.getElementById("tw_type"), twQ = document.getElementById("tw_q");
+    if(twGo) twGo.onclick = loadTwTravel;
+    if(twType) twType.onchange = loadTwTravel;
+    if(twQ) twQ.addEventListener("keydown", function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); loadTwTravel(); } });
     document.querySelectorAll("#ing_tabs .ingest-tab").forEach(function(b){
       b.onclick = function(){
         if(b.dataset.itab === "gpx"){ openQuickGpxModal(tr.id); return; }
@@ -6159,11 +6390,7 @@
       };
     });
     document.getElementById("ing_cancel").onclick = closeModal;
-
-    var runBtn = document.getElementById("ing_run");
-    var applyBtn = document.getElementById("ing_apply");
-    var errEl = document.getElementById("ing_err");
-    var prevEl = document.getElementById("ing_preview");
+    refreshPanes();
 
     runBtn.onclick = async function(){
       errEl.textContent = "";
