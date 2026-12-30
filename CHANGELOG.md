@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.4] - 2026-12-30
+
+### Improved (Signature Hero Backdrop, Countdown & Route Lockup on Share Page & Focus Mode)
+- **為「唯讀分享頁（`/t/:token`）」與「單趟行程聚焦檢視（Focus Mode）」全面升級深色招牌視覺 Hero**：
+  - 將主頁最經典的黑曜石（`#16130C`）右側漸層融合地圖/景點背景圖（`.hero-bg` / `.focus-hero-bg`）、醒目出發倒數數字（`N 天後啟程前往…` / `D1 旅途進行中` / `N 天草案`）與動畫虛線航點連線（`出發地 - - - ✈ - - - 目的地`）整合至聚焦模式與分享頁頂部。
+  - 下方即時雙時區鐘錶、Open-Meteo 氣象預報與匯率換算卡片採用毛玻璃霧面層次，兼顧高對比易讀性與手機板（`390×844`）無溢出響應式版面，並支援 Wikipedia / Wikimedia Commons 自動補圖與 `photo3:` 快取。
+
 ## [2026.12.30.3] - 2026-12-30
 
 ### Improved & Fixed (Zero-Flash Deep Links & Stacked Alternative Card Deck UI)

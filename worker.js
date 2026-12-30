@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.3";
+const API_VERSION = "2026.12.30.4";
 
 export default {
   async fetch(request, env, ctx) {
@@ -8148,6 +8148,37 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
   const dateLabel = undecided
     ? ("時間未定 · " + totalDays + " 天" + (t.versionTag ? " (" + hesc(t.versionTag) + ")" : ""))
     : (fmtDateShort(t.start) + " – " + fmtDateShort(t.end) + " (" + totalDays + " 天)");
+  const heroTz = t.timezone || "Asia/Taipei";
+  let heroTodayIso = "";
+  try { heroTodayIso = new Intl.DateTimeFormat("en-CA", { timeZone: heroTz }).format(new Date()); }
+  catch (e) { heroTodayIso = new Date().toISOString().slice(0, 10); }
+  const heroToTxt = t.to || "目的地";
+  const heroPlaneSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M2 11.5 21.5 3l-8.2 18.5-2.2-7.6-9.1-2.4Z" fill="currentColor"/></svg>';
+  const sStartDiff = (!undecided && isDate(t.start) && heroTodayIso) ? Math.round((new Date(t.start + "T00:00:00Z") - new Date(heroTodayIso + "T00:00:00Z")) / 86400000) : null;
+  const sEndDiff = (!undecided && isDate(t.end) && heroTodayIso) ? Math.round((new Date(t.end + "T00:00:00Z") - new Date(heroTodayIso + "T00:00:00Z")) / 86400000) : null;
+  let heroLeadHtml = "";
+  if (undecided) {
+    heroLeadHtml = '<div class="hero-lead"><span class="hero-num">' + totalDays + '</span><span class="hero-kicker">天草案 · ' + hesc(heroToTxt) + '</span></div>';
+  } else if (sStartDiff !== null && sStartDiff > 0) {
+    heroLeadHtml = '<div class="hero-lead"><span class="hero-num">' + sStartDiff + '</span><span class="hero-kicker">天後啟程前往 ' + hesc(heroToTxt) + '</span></div>';
+  } else if (sStartDiff !== null && sStartDiff <= 0 && (sEndDiff === null || sEndDiff >= 0)) {
+    const curD = Math.abs(sStartDiff) + 1;
+    heroLeadHtml = '<div class="hero-lead"><span class="hero-num">D' + curD + '</span><span class="hero-kicker">旅途第 ' + curD + ' 天 · ' + hesc(heroToTxt) + '</span></div>';
+  } else {
+    heroLeadHtml = '<div class="hero-lead"><span class="hero-num">' + totalDays + '</span><span class="hero-kicker">天旅程回憶 · ' + hesc(heroToTxt) + '</span></div>';
+  }
+  const heroRouteVizHtml = (t.from || t.to)
+    ? ('<div class="hero-route-viz">'
+      + (t.from ? '<span>' + hesc(t.from) + '</span><span class="hero-rv-line"></span>' : '')
+      + '<span class="hero-rv-plane">' + heroPlaneSvg + '</span>'
+      + '<span class="hero-rv-line"></span><span>' + hesc(heroToTxt) + '</span></div>')
+    : "";
+  const safeCustomPhoto = (t.photo && /^https?:\/\//i.test(String(t.photo).trim())) ? String(t.photo).trim() : "";
+  const heroBgHtml = '<div class="hero-bg">'
+    + '<img id="shareHeroImg" src="' + hesc(safeCustomPhoto || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1000&q=80") + '"'
+    + (safeCustomPhoto ? '' : (' data-city="' + hesc(t.to || "") + '"'))
+    + ' alt="' + hesc(heroToTxt) + '" referrerpolicy="no-referrer" onerror="this.style.opacity=\'0\'">'
+    + '</div>';
   const clientPayload = JSON.stringify({
     to: t.to || "",
     from: t.from || "",
@@ -8242,20 +8273,32 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + ":root{--bg:#ECE7DC;--card:#FFFFFF;--soft:#F7F4EC;--ink:#16130C;--muted:#5E5648;--line:rgba(22,19,12,.12);--coral:#FF5A35;--teal:#0D9488;--green:#1B8A57;--amber:#D97706;--mono:'JetBrains Mono',ui-monospace,monospace;--body:'Noto Sans TC',-apple-system,BlinkMacSystemFont,'PingFang TC','Microsoft JhengHei',sans-serif}"
     + "*{box-sizing:border-box}body{font-family:var(--body);background:var(--bg);color:var(--ink);margin:0;padding:24px 16px 48px;font-size:16px;line-height:1.6}"
     + "main{max-width:960px;margin:0 auto}"
-    + ".hero{background:var(--ink);color:#F4EFE4;border-radius:24px;padding:24px 26px;box-shadow:0 24px 48px -28px rgba(22,19,12,.5)}"
-    + ".hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}"
-    + ".route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(244,239,228,.12);border:1px solid rgba(244,239,228,.2);padding:4px 12px;border-radius:999px}"
-    + ".rt-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.2);color:#FFB3A1;border:1px solid rgba(255,90,53,.4);display:inline-flex;align-items:center;gap:6px}"
-    + ".rt-phase.live{background:rgba(27,138,87,.25);color:#86EFAC;border-color:rgba(134,239,172,.45)}"
-    + ".rt-phase.done{background:rgba(244,239,228,.12);color:rgba(244,239,228,.75);border-color:rgba(244,239,228,.2)}"
-    + "h1{font-size:clamp(24px,4vw,34px);line-height:1.25;margin:0 0 6px;font-weight:700}"
-    + ".hero-sub{color:rgba(244,239,228,.78);font-size:15px;margin:0 0 16px}"
+    + ".hero{position:relative;overflow:hidden;background:var(--ink);color:#F4EFE4;border-radius:26px;padding:26px 28px;box-shadow:0 24px 48px -28px rgba(22,19,12,.55)}"
+    + ".hero-bg{position:absolute;top:0;right:0;bottom:0;width:54%;pointer-events:none;z-index:0;overflow:hidden}"
+    + ".hero-bg img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.88;filter:saturate(.92) contrast(1.04);transition:opacity .35s ease}"
+    + ".hero-bg::after{content:\"\";position:absolute;inset:0;background:linear-gradient(90deg,var(--ink) 0%,rgba(22,19,12,.72) 26%,rgba(22,19,12,.18) 68%,rgba(22,19,12,.06) 100%),linear-gradient(180deg,rgba(22,19,12,.08) 0%,rgba(22,19,12,.68) 72%,var(--ink) 100%)}"
+    + ".hero-fg{position:relative;z-index:2}"
+    + ".hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}"
+    + ".route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(22,19,12,.55);border:1px solid rgba(244,239,228,.22);padding:4px 12px;border-radius:999px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}"
+    + ".rt-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.28);color:#FFD0C4;border:1px solid rgba(255,90,53,.45);display:inline-flex;align-items:center;gap:6px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}"
+    + ".rt-phase.live{background:rgba(27,138,87,.35);color:#A7F3D0;border-color:rgba(134,239,172,.5)}"
+    + ".rt-phase.done{background:rgba(22,19,12,.55);color:rgba(244,239,228,.8);border-color:rgba(244,239,228,.24)}"
+    + ".hero-main{max-width:660px;margin-bottom:18px}"
+    + ".hero-lead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 10px}"
+    + ".hero-num{font-family:var(--body);font-weight:800;font-size:clamp(38px,5.6vw,56px);line-height:.92;letter-spacing:-.03em;color:#FFF;font-variant-numeric:tabular-nums;text-shadow:0 2px 16px rgba(22,19,12,.6)}"
+    + ".hero-kicker{font-weight:700;font-size:clamp(18px,2.4vw,24px);line-height:1.25;color:rgba(244,239,228,.92);text-shadow:0 2px 12px rgba(22,19,12,.6)}"
+    + ".hero-route-viz{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin:0 0 10px;font-weight:800;font-size:clamp(16px,2.3vw,22px);color:#FFF}"
+    + ".hero-route-viz>span:first-child,.hero-route-viz>span:last-child{min-width:0;overflow-wrap:anywhere}"
+    + ".hero-rv-line{flex:1 1 16px;min-width:14px;max-width:110px;height:0;border-top:2px dashed rgba(244,239,228,.34)}"
+    + ".hero-rv-plane{color:var(--coral);display:inline-flex;align-items:center;flex:none}"
+    + "h1{font-size:clamp(22px,3.2vw,30px);line-height:1.28;margin:0 0 4px;font-weight:700;color:#FFF;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(22,19,12,.5)}"
+    + ".hero-sub{color:rgba(244,239,228,.8);font-size:15px;margin:0}"
     + ".telemetry{display:grid;grid-template-columns:1fr 1fr;gap:12px}"
-    + ".tele-card{background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:12px 15px;display:flex;flex-direction:column;gap:4px}"
+    + ".tele-card{background:rgba(22,19,12,.58);border:1px solid rgba(244,239,228,.16);border-radius:16px;padding:12px 15px;display:flex;flex-direction:column;gap:4px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}"
     + ".tele-k{font-size:14px;color:rgba(244,239,228,.68);display:flex;align-items:center;justify-content:space-between;gap:8px}"
     + ".tele-v{font-size:16px;font-weight:700;color:#FFF;font-variant-numeric:tabular-nums}"
     + ".tele-sub{font-size:14px;color:rgba(244,239,228,.82);display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:2px}"
-    + ".fx-card{margin-top:12px;background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:10px 15px;display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}"
+    + ".fx-card{margin-top:12px;background:rgba(22,19,12,.58);border:1px solid rgba(244,239,228,.16);border-radius:16px;padding:10px 15px;display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}"
     + ".fx-card.show{display:flex}"
     + ".fx-conv{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}"
     + ".fx-inp{width:96px;padding:5px 9px;border-radius:8px;border:1px solid rgba(244,239,228,.25);background:rgba(0,0,0,.25);color:#fff;font-family:var(--mono);font-size:14px;text-align:right}"
@@ -8385,6 +8428,9 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + "body.tl-vert .mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}"
     + "body.tl-vert .mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
     + "@media(max-width:759px){"
+    + ".hero{padding:20px 18px;border-radius:22px}"
+    + ".hero-bg{width:100%;height:220px;bottom:auto;opacity:.62}"
+    + ".hero-bg::after{background:linear-gradient(90deg,rgba(22,19,12,.92) 0%,rgba(22,19,12,.52) 55%,rgba(22,19,12,.18) 100%),linear-gradient(180deg,rgba(22,19,12,.15) 0%,rgba(22,19,12,.72) 72%,var(--ink) 100%)}"
     + ".telemetry{grid-template-columns:1fr}.mode-seg{display:none}"
     + ".tl-milestone{justify-content:flex-start}"
     + ".tl-item{grid-template-columns:40px 1fr}"
@@ -8400,17 +8446,24 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + "</head><body>"
     + '<main>'
     + '<section class="hero">'
-    + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + (t.to || "目的地")) + '</span>'
+    + heroBgHtml
+    + '<div class="hero-fg">'
+    + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + heroToTxt) + '</span>'
     + (shareCostSum.hasCosts ? ('<span class="route-chip">💳 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + c.total + (c.remaining > 0 ? ' (待付 ' + c.remaining + ')' : ' (已付清)')).join(' · ')) + '</span>') : '')
     + (hideSens ? '<span class="route-chip">🔒 隱私分享</span>' : '')
-    + '</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" id="offlineSaveBtn" style="border:1px solid rgba(244,239,228,.28);background:rgba(244,239,228,.12);color:#F4EFE4;font-family:var(--body);font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer">📥 離線打包</button><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div></div>'
+    + '</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" id="offlineSaveBtn" style="border:1px solid rgba(244,239,228,.28);background:rgba(22,19,12,.55);color:#F4EFE4;font-family:var(--body);font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)">📥 離線打包</button><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div></div>'
+    + '<div class="hero-main">'
+    + heroLeadHtml
+    + heroRouteVizHtml
     + '<h1>' + hesc(t.label || t.to || "Trip") + '</h1>'
     + '<p class="hero-sub">' + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + '</p>'
+    + '</div>'
     + '<div class="telemetry">'
     + '<div class="tele-card"><div class="tele-k"><span>🕒 目的地真實時間</span><span id="tzLabel">' + hesc(t.timezone || "Asia/Taipei") + '</span></div><div class="tele-v" id="liveClock">--:--:--</div><div class="tele-sub" id="dualClockSub"></div><div class="tele-sub" id="liveNext">讀取行程時間軸…</div></div>'
     + '<div class="tele-card"><div class="tele-k"><span>🌤️ 即時氣象與預報</span><span id="wxLocLabel">' + hesc(t.to || "") + '</span></div><div class="tele-v" id="liveWxNow">偵測天氣中…</div><div class="tele-sub" id="liveWxDays"></div></div>'
     + '</div>'
     + '<div class="fx-card" id="fxCard"><div style="font-size:14.5px;color:#F4EFE4">💱 <strong id="fxRateTxt">讀取匯率…</strong></div><div class="fx-conv"><input type="number" id="fxForInp" class="fx-inp" value="1000" min="0" step="any"><span id="fxCurLbl" style="font-size:14px">JPY</span><span>⇄</span><input type="number" id="fxTwdInp" class="fx-inp" value="" min="0" step="any"><span style="font-size:14px">TWD</span></div></div>'
+    + '</div>'
     + '</section>'
     + routeBarHtml
     + '<div class="tl-bar">' + dayTabsHtml
@@ -8710,6 +8763,30 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '  }catch(e){offBtn.textContent="離線打包失敗";}'
     + '  offBtn.disabled=false;'
     + '};}'
+    + 'async function hydrateSharePhoto(){'
+    + '  var img=document.getElementById("shareHeroImg");if(!img)return;'
+    + '  var city=(img.getAttribute("data-city")||"").trim();if(!city)return;'
+    + '  var k=city.toLowerCase();'
+    + '  try{var cached=localStorage.getItem("photo3:"+k);if(cached){img.src=cached;img.style.opacity="";return;}}catch(e){}'
+    + '  var bad=function(u){return !u||/\\.(svg|tif|tiff)(\\?|$)/i.test(u)||/(flag_of|locator|coat_of_arms|emblem|sentinel-2|logo|symbol|blank_map|location_map)/i.test(u);};'
+    + '  var aliases={"溪頭":"溪頭自然教育園區","日月潭":"日月潭","伊達邵":"伊達邵","阿里山":"阿里山國家森林遊樂區","太魯閣":"太魯閣國家公園","墾丁":"墾丁國家公園","清境":"清境農場","合歡山":"合歡山","九份":"九份"};'
+    + '  var cands=[],pushC=function(s){s=String(s||"").trim();if(s&&cands.indexOf(s)<0)cands.push(s);};'
+    + '  pushC(city);'
+    + '  var parts=city.split(/[·・\\/,|→\\s-]+/).map(function(s){return s.trim();}).filter(Boolean);'
+    + '  for(var i=parts.length-1;i>=0;i--){'
+    + '    var p=parts[i],st=p.replace(/^(台灣|臺灣)?(台北|臺北|新北|桃園|台中|臺中|台南|臺南|高雄|基隆|新竹|嘉義|南投|彰化|雲林|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|連江)[市縣]?/,"").trim();'
+    + '    if(st&&aliases[st])pushC(aliases[st]);if(st.length>=2)pushC(st);if(aliases[p])pushC(aliases[p]);pushC(p);'
+    + '  }'
+    + '  cands=cands.slice(0,6);'
+    + '  var wExact=async function(lg,t){try{var r=await fetch("https://"+lg+".wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&titles="+encodeURIComponent(t));if(r.ok){var d=await r.json(),pg=(d.query&&d.query.pages)||{},f=pg[Object.keys(pg)[0]],s=f&&f.thumbnail&&f.thumbnail.source;if(s&&!bad(s))return s;}}catch(e){}return "";};'
+    + '  var wSearch=async function(lg,q){try{var r=await fetch("https://"+lg+".wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch="+encodeURIComponent(q)+"&gsrlimit=4&prop=pageimages&piprop=thumbnail&pithumbsize=1000");if(r.ok){var d=await r.json(),ps=Object.values((d.query&&d.query.pages)||{}).sort(function(a,b){return (a.index||0)-(b.index||0);});for(var j=0;j<ps.length;j++){var s=ps[j].thumbnail&&ps[j].thumbnail.source;if(s&&!bad(s))return s;}}}catch(e){}return "";};'
+    + '  var url="";'
+    + '  for(var ci=0;ci<cands.length&&!url;ci++){var c=cands[ci],lgs=/[\\u4e00-\\u9fff]/.test(c)?["zh","en"]:["en","zh"];for(var li=0;li<lgs.length&&!url;li++){url=await wExact(lgs[li],c);}}'
+    + '  for(var cj=0;cj<Math.min(3,cands.length)&&!url;cj++){var cq=cands[cj],lgs2=/[\\u4e00-\\u9fff]/.test(cq)?["zh","en"]:["en","zh"];for(var l2=0;l2<lgs2.length&&!url;l2++){url=await wSearch(lgs2[l2],cq);}}'
+    + '  if(!url){try{var cr=await fetch("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch="+encodeURIComponent((cands[0]||city)+" filetype:bitmap")+"&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=1000");if(cr.ok){var cd=await cr.json(),cp=Object.values((cd.query&&cd.query.pages)||{}).sort(function(a,b){return (a.index||0)-(b.index||0);});for(var k2=0;k2<cp.length;k2++){var info=cp[k2].imageinfo&&cp[k2].imageinfo[0],cu=info&&(info.thumburl||info.url);if(cu&&!bad(cu)){url=cu;break;}}}}catch(e){}}'
+    + '  if(url){img.src=url;img.style.opacity="";try{localStorage.setItem("photo3:"+k,url);}catch(e){}}'
+    + '}'
+    + 'hydrateSharePhoto();'
     + '})();'
     + '</script></body></html>';
 }

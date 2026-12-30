@@ -1089,19 +1089,31 @@
   .focus-trip-sel{font-family:var(--body);font-size:14.5px;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;max-width:300px;outline:none;cursor:pointer}
   .focus-trip-sel:focus{border-color:var(--cobalt)}
 
-  .focus-hero{background:var(--ink);color:#F4EFE4;border-radius:26px;padding:26px 28px;box-shadow:0 24px 50px -28px rgba(22,19,12,.55);animation:riseIn .3s ease both}
-  .focus-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .focus-hero{position:relative;overflow:hidden;background:var(--ink);color:#F4EFE4;border-radius:26px;padding:26px 28px;box-shadow:0 24px 50px -28px rgba(22,19,12,.55);animation:riseIn .3s ease both}
+  .focus-hero-bg{position:absolute;top:0;right:0;bottom:0;width:54%;pointer-events:none;z-index:0;overflow:hidden}
+  .focus-hero-bg img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.88;filter:saturate(.92) contrast(1.04);transition:opacity .35s ease}
+  .focus-hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ink) 0%,rgba(22,19,12,.72) 26%,rgba(22,19,12,.18) 68%,rgba(22,19,12,.06) 100%),linear-gradient(180deg,rgba(22,19,12,.08) 0%,rgba(22,19,12,.68) 72%,var(--ink) 100%)}
+  .focus-hero-fg{position:relative;z-index:2}
+  .focus-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
   .focus-top-pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .focus-route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(244,239,228,.12);border:1px solid rgba(244,239,228,.2);padding:4px 12px;border-radius:999px}
-  .focus-ver-chip{font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(124,77,255,.28);color:#DDD6FE;border:1px solid rgba(167,139,250,.35)}
-  .focus-gpx-chip{font-family:var(--mono);font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(13,148,136,.25);color:#99F6E4;border:1px solid rgba(45,212,191,.35)}
-  .focus-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.22);color:#FFB3A1;border:1px solid rgba(255,90,53,.4);display:inline-flex;align-items:center;gap:6px}
-  .focus-phase.live{background:rgba(27,138,87,.25);color:#86EFAC;border-color:rgba(134,239,172,.45)}
-  .focus-phase.done{background:rgba(244,239,228,.12);color:rgba(244,239,228,.75);border-color:rgba(244,239,228,.2)}
-  .focus-hero-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-  .focus-hero h1{font-family:var(--display);font-size:clamp(24px,3.8vw,34px);line-height:1.25;margin:0 0 6px;font-weight:800;color:#FFF;overflow-wrap:anywhere}
-  .focus-hero-sub{color:rgba(244,239,228,.78);font-size:15px;margin:0}
+  .focus-route-chip{font-family:var(--mono);font-size:14px;font-weight:700;color:#F4EFE4;background:rgba(22,19,12,.55);border:1px solid rgba(244,239,228,.22);padding:4px 12px;border-radius:999px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .focus-ver-chip{font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(124,77,255,.35);color:#EDE9FE;border:1px solid rgba(167,139,250,.4)}
+  .focus-gpx-chip{font-family:var(--mono);font-size:14px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(13,148,136,.35);color:#CCFBF1;border:1px solid rgba(45,212,191,.4)}
+  .focus-phase{font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;background:rgba(255,90,53,.28);color:#FFD0C4;border:1px solid rgba(255,90,53,.45);display:inline-flex;align-items:center;gap:6px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .focus-phase.live{background:rgba(27,138,87,.35);color:#A7F3D0;border-color:rgba(134,239,172,.5)}
+  .focus-phase.done{background:rgba(22,19,12,.55);color:rgba(244,239,228,.8);border-color:rgba(244,239,228,.24)}
+  .focus-hero-main{max-width:660px;margin-bottom:18px}
+  .focus-hero-lead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+  .focus-hero-num{font-family:var(--display);font-weight:800;font-size:clamp(38px,5.6vw,56px);line-height:.92;letter-spacing:-.03em;color:#FFF;font-variant-numeric:tabular-nums;text-shadow:0 2px 16px rgba(22,19,12,.6)}
+  .focus-hero-kicker{font-family:var(--display);font-weight:700;font-size:clamp(18px,2.4vw,24px);line-height:1.25;color:rgba(244,239,228,.92);text-shadow:0 2px 12px rgba(22,19,12,.6)}
+  .focus-route-viz{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin:0 0 10px;font-family:var(--display);font-weight:800;font-size:clamp(16px,2.3vw,22px);color:#FFF}
+  .focus-route-viz>span:first-child,.focus-route-viz>span:last-child{min-width:0;overflow-wrap:anywhere}
+  .focus-rv-line{flex:1 1 16px;min-width:14px;max-width:110px;height:0;border-top:2px dashed rgba(244,239,228,.34)}
+  .focus-rv-plane{color:var(--coral);display:inline-flex;align-items:center;flex:none}
+  .focus-hero h1{font-family:var(--display);font-size:clamp(22px,3.2vw,30px);line-height:1.28;margin:0 0 4px;font-weight:800;color:#FFF;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(22,19,12,.5)}
+  .focus-hero-sub{color:rgba(244,239,228,.8);font-size:15px;margin:0}
   .focus-tele{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .focus-hero .focus-tele-card,.focus-hero .focus-fx-card{background:rgba(22,19,12,.58);border:1px solid rgba(244,239,228,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
   .focus-tele-card{background:rgba(244,239,228,.08);border:1px solid rgba(244,239,228,.14);border-radius:16px;padding:13px 16px;display:flex;flex-direction:column;gap:4px}
   .focus-tele-k{font-size:14px;color:rgba(244,239,228,.7);display:flex;align-items:center;justify-content:space-between;gap:8px}
   .focus-tele-v{font-size:17px;font-weight:700;color:#FFF;font-variant-numeric:tabular-nums}
@@ -1250,6 +1262,8 @@
 
   @media(max-width:760px){
     .focus-hero{padding:20px 18px;border-radius:22px}
+    .focus-hero-bg{width:100%;height:220px;bottom:auto;opacity:.62}
+    .focus-hero-bg::after{background:linear-gradient(90deg,rgba(22,19,12,.92) 0%,rgba(22,19,12,.52) 55%,rgba(22,19,12,.18) 100%),linear-gradient(180deg,rgba(22,19,12,.15) 0%,rgba(22,19,12,.72) 72%,var(--ink) 100%)}
     .focus-fx-inp{width:76px}
     .focus-trip-sel{max-width:100%;width:100%}
     .focus-tele{grid-template-columns:1fr}
@@ -4248,6 +4262,7 @@
   }
   async function hydrateFocusTrip(t){
     if(!t) return;
+    hydratePhotos();
     updateFocusTelemetry(t);
     var sel = document.getElementById("focusTripSelect");
     if(sel){
@@ -4926,6 +4941,30 @@
         + '</div>')
       : "";
 
+    var fTripStartDiff = (!undecided && isDateISO(t.start)) ? Math.round((new Date(t.start + "T00:00:00") - new Date(tdIso + "T00:00:00")) / 86400000) : null;
+    var fTripEndDiff = (!undecided && isDateISO(t.end)) ? Math.round((new Date(t.end + "T00:00:00") - new Date(tdIso + "T00:00:00")) / 86400000) : null;
+    var fTripLen = undecided ? (Number(t.days) || Math.max(1, dayGroups.length) || 2) : ((isDateISO(t.start) && isDateISO(t.end)) ? Math.max(1, Math.round((new Date(t.end + "T00:00:00") - new Date(t.start + "T00:00:00")) / 86400000) + 1) : 1);
+    var fToTxt = t.to || (isZH() ? "目的地" : "Destination");
+    var fHeroLead = "";
+    if(undecided){
+      fHeroLead = '<div class="focus-hero-lead"><span class="focus-hero-num">' + fTripLen + '</span><span class="focus-hero-kicker">' + (isZH() ? ("天草案 · " + esc(fToTxt)) : ("days draft · " + esc(fToTxt))) + '</span></div>';
+    } else if(fTripStartDiff !== null && fTripStartDiff > 0){
+      fHeroLead = '<div class="focus-hero-lead"><span class="focus-hero-num">' + fTripStartDiff + '</span><span class="focus-hero-kicker">' + (isZH() ? ("天後啟程前往 " + esc(fToTxt)) : ((fTripStartDiff === 1 ? "day" : "days") + " to " + esc(fToTxt))) + '</span></div>';
+    } else if(fTripStartDiff !== null && fTripStartDiff <= 0 && (fTripEndDiff === null || fTripEndDiff >= 0)){
+      var fCurDay = Math.abs(fTripStartDiff) + 1;
+      fHeroLead = '<div class="focus-hero-lead"><span class="focus-hero-num">D' + fCurDay + '</span><span class="focus-hero-kicker">' + (isZH() ? ("旅途第 " + fCurDay + " 天 · " + esc(fToTxt)) : ("Day " + fCurDay + " · Live in " + esc(fToTxt))) + '</span></div>';
+    } else {
+      fHeroLead = '<div class="focus-hero-lead"><span class="focus-hero-num">' + fTripLen + '</span><span class="focus-hero-kicker">' + (isZH() ? ("天旅程回憶 · " + esc(fToTxt)) : ("days · " + esc(fToTxt))) + '</span></div>';
+    }
+    var fRouteViz = (t.from || t.to)
+      ? '<div class="focus-route-viz">'
+        + (t.from ? '<span>' + esc(codeify(t.from)) + '</span><span class="focus-rv-line"></span>' : '')
+        + '<span class="focus-rv-plane">' + plane(18) + '</span>'
+        + '<span class="focus-rv-line"></span><span>' + esc(fToTxt) + '</span></div>'
+      : "";
+    var fHeroPic = (t.photo && /^https?:\/\//i.test(t.photo)) ? t.photo : destPhoto(t.to, 1200);
+    var fHeroBg = '<div class="focus-hero-bg"><img src="' + esc(fHeroPic) + '"' + (t.photo ? '' : ' data-city="' + esc(t.to || "") + '"') + ' alt="' + esc(fToTxt) + '" referrerpolicy="no-referrer" onerror="this.style.opacity=\'0\'"></div>';
+
     return '<div class="focus-nav">'
       + '<div class="focus-nav-l">'
       + '<button type="button" class="focus-back" data-focusback="1">' + (isZH() ? "← 所有旅程" : "← All trips") + '</button>'
@@ -4940,20 +4979,25 @@
       + moreMenu
       + '</div></div>'
       + '<section class="focus-hero">'
+      + fHeroBg
+      + '<div class="focus-hero-fg">'
       + '<div class="focus-hero-top"><div class="focus-top-pills">'
-      + '<span class="focus-route-chip">' + esc((t.from ? codeify(t.from) + " → " : "") + (t.to || (isZH() ? "目的地" : "Destination"))) + '</span>'
+      + '<span class="focus-route-chip">' + esc((t.from ? codeify(t.from) + " → " : "") + fToTxt) + '</span>'
       + (t.versionTag ? '<span class="focus-ver-chip">' + esc(t.versionTag) + '</span>' : '')
       + gpxBadge + costBadgeF
       + '</div><span class="focus-phase" id="focusRtPhase">' + (isZH() ? "⏳ 讀取狀態…" : "⏳ Loading…") + '</span></div>'
-      + '<div class="focus-hero-main"><div>'
+      + '<div class="focus-hero-main">'
+      + fHeroLead
+      + fRouteViz
       + '<h1>' + esc(t.label || codeify(t.to) || (isZH() ? "未命名旅程" : "Untitled Trip")) + '</h1>'
       + '<p class="focus-hero-sub">' + esc(dateLabel) + (tz ? " · " + esc(tz) : "") + (syncState === "offline" ? (isZH() ? " · 📴 離線快取" : " · 📴 Offline") : "") + '</p>'
-      + '</div></div>'
+      + '</div>'
       + '<div class="focus-tele">'
       + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🕒 ' + (isZH() ? "目的地真實時間" : "Local Time") + '</span><span>' + esc(tz) + '</span></div><div class="focus-tele-v" id="focusLiveClock">--:--:--</div><div class="focus-tele-sub" id="focusDualClockSub"></div><div class="focus-tele-sub" id="focusLiveNext">' + (isZH() ? "讀取行程時間軸…" : "Calculating…") + '</div></div>'
       + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🌤️ ' + (isZH() ? "即時氣象與預報" : "Weather & Forecast") + '</span><span>' + esc(t.to || "") + '</span></div><div class="focus-tele-v" id="focusLiveWxNow">' + (isZH() ? "偵測天氣中…" : "Loading weather…") + '</div><div class="focus-tele-sub" id="focusLiveWxDays"></div></div>'
       + '</div>'
       + '<div class="focus-fx-card" id="focusFxCard"><div style="font-size:14.5px;color:#F4EFE4">💱 <strong id="focusFxRateTxt"></strong></div><div class="focus-fx-conv"><input type="number" id="focusFxForInp" class="focus-fx-inp" value="1000" min="0" step="any"><span id="focusFxCurLbl" style="font-size:14px">JPY</span><span>⇄</span><input type="number" id="focusFxTwdInp" class="focus-fx-inp" value="" min="0" step="any"><span style="font-size:14px">TWD</span></div></div>'
+      + '</div>'
       + '</section>'
       + liveBarHtml
       + validateBoxHtml
