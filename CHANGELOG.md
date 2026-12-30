@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.20.0] - 2026-12-30
+
+### Improved (Share Page Open Graph / Twitter Card / PWA Icons / Performance)
+- **唯讀分享頁（`/t/:token`）完整社群預覽與標準 `<head>` 標籤（`worker.js`）**：
+  - 補齊動態 `meta description`、`canonical`、完整 Open Graph（`og:type`、`og:url`、`og:site_name`、`og:title`、`og:description`、`og:locale`、`og:image` `1200x630` `/og.png`）、Twitter Card（`twitter:card: summary_large_image`、`twitter:site`、`twitter:title`、`twitter:description`、`twitter:image`）、Schema.org `WebPage` JSON-LD 結構化資料、`theme-color`（`#ECE7DC`）、`manifest.webmanifest`、SVG / 16px / 32px Favicon 與 iOS `apple-touch-icon`（`180x180` `/icon-180.png`），並修正標準 `<head>` / `<body>` 閉合標籤。
+  - 維持 `<meta name="robots" content="noindex, nofollow">` 以確保私人分享連結不被搜尋引擎索引，且社群摘要自動排除訂房代號、金額與私密備註等敏感資訊。
+- **GPX 高度剖面 SVG 精簡優化**：
+  - 對長距離登山 GPX 軌跡的高度剖面圖進行點位抽樣（上限 60 點），減少 `/t/:token` 分享頁 HTML 體積並維持一致的剖面視覺效果。
+
 ## [2.19.4] - 2026-12-30
 
 ### Fixed (Google Maps Navigation Links & API URL Normalization)

@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.19.4";
+const API_VERSION = "2.20.0";
 
 export default {
   async fetch(request, env, ctx) {
@@ -922,7 +922,8 @@ export default {
       if (shareOpts.expiresAt && new Date(shareOpts.expiresAt).getTime() < Date.now()) {
         return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>連結已過期</title><body style="font-family:sans-serif;padding:48px 20px;text-align:center;background:#ECE7DC;color:#16130C"><h2>此行程分享連結已過期</h2><p>請向行程建立者重新索取最新分享連結。</p></body>', { status: 410, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
       }
-      return new Response(shareTripHtml(t, shareOpts), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+      const sharePageUrl = url.origin + "/t/" + encodeURIComponent(tok);
+      return new Response(shareTripHtml(t, shareOpts, sharePageUrl), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
     }
     const shareFileMatch = url.pathname.match(/^\/t\/([a-zA-Z0-9]+)\/files\/([a-zA-Z0-9_-]+)\/?$/);
     if (shareFileMatch && request.method === "GET") {
@@ -7680,7 +7681,7 @@ async function maybeSnapshot(env) {
 }
 function hesc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 // The companion page: everything a travel buddy needs, nothing they can break.
-function shareTripHtml(t, shareOpts = {}) {
+function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
   const segs = (t.segments || []).slice().sort(segCmp);
   const undecided = isUndecidedTrip(t);
   const hideSens = Boolean(shareOpts.hideSensitive || (t.shareOpts && t.shareOpts.hideSensitive));
@@ -7692,8 +7693,15 @@ function shareTripHtml(t, shareOpts = {}) {
     return h ? (h + "h " + (r < 10 ? "0" : "") + r + "m") : (r + "m");
   };
   const gpxSparkline = (g) => {
-    const pts = (g && Array.isArray(g.tracks)) ? g.tracks.flat().filter((p) => Array.isArray(p) && p[2] !== null && p[2] !== undefined) : [];
-    if (pts.length < 2) return "";
+    const rawPts = (g && Array.isArray(g.tracks)) ? g.tracks.flat().filter((p) => Array.isArray(p) && p[2] !== null && p[2] !== undefined) : [];
+    if (rawPts.length < 2) return "";
+    const maxPts = 60;
+    let pts = rawPts;
+    if (rawPts.length > maxPts) {
+      const step = (rawPts.length - 1) / (maxPts - 1);
+      pts = [];
+      for (let i = 0; i < maxPts; i++) pts.push(rawPts[Math.min(rawPts.length - 1, Math.round(i * step))]);
+    }
     const distMax = Math.max(0.01, g.distanceKm || pts[pts.length - 1][3] || 1);
     const eles = pts.map((p) => Number(p[2]));
     const minE = Math.min(...eles), maxE = Math.max(...eles);
@@ -8047,8 +8055,78 @@ function shareTripHtml(t, shareOpts = {}) {
     activeRoute: initRoute
   }).replace(/</g, "\\u003c");
 
-  return '<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-    + "<title>" + hesc(t.label || t.to || "Trip") + " · 888travel</title>"
+  let canonOrigin = "https://travel.david888.com";
+  let canonUrl = t.shareToken ? (canonOrigin + "/t/" + encodeURIComponent(t.shareToken)) : canonOrigin;
+  if (sharePageUrl) {
+    try {
+      const pu = new URL(sharePageUrl);
+      canonOrigin = pu.origin;
+      canonUrl = pu.toString();
+    } catch (e) {}
+  }
+  const tripTitleRaw = String(t.label || t.to || "旅程分享").trim();
+  const pageTitle = tripTitleRaw + " · 888travel";
+  const routeText = (t.from ? (t.from + " → ") : "") + (t.to || "");
+  const dateText = undecided
+    ? ("時間未定 · " + totalDays + " 天")
+    : (t.start && t.end ? (t.start + " – " + t.end + "（" + totalDays + " 天）") : (totalDays + " 天行程"));
+  const spotNames = segs.slice(0, 3).map((s) => String(s && s.name || "").trim()).filter(Boolean);
+  const rawDesc = [
+    routeText ? ("路線 " + routeText) : "",
+    dateText,
+    segs.length ? ("共 " + segs.length + " 項行程" + (spotNames.length ? "：" + spotNames.join("、") : "")) : "",
+    "888漫步旅遊唯讀即時時間軸，支援天氣偵測、雙時區與 Google 地圖導航。"
+  ].filter(Boolean).join("｜");
+  const shareDesc = rawDesc.length > 158 ? (rawDesc.slice(0, 157).trim() + "…") : rawDesc;
+  const ogImgUrl = canonOrigin + "/og.png";
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": pageTitle,
+    "description": shareDesc,
+    "url": canonUrl,
+    "inLanguage": "zh-Hant-TW",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "888漫步旅遊 · 888travel",
+      "url": canonOrigin
+    }
+  }).replace(/</g, "\\u003c");
+
+  return '<!doctype html><html lang="zh-Hant-TW"><head>'
+    + '<meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    + '<title>' + hesc(pageTitle) + '</title>'
+    + '<meta name="description" content="' + hesc(shareDesc) + '">'
+    + '<meta name="robots" content="noindex, nofollow">'
+    + '<meta name="theme-color" content="#ECE7DC">'
+    + '<link rel="canonical" href="' + hesc(canonUrl) + '">'
+    + '<link rel="manifest" href="/manifest.webmanifest">'
+    + '<link rel="icon" type="image/svg+xml" href="/favicon.svg">'
+    + '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">'
+    + '<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">'
+    + '<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">'
+    + '<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">'
+    + '<meta property="og:type" content="website">'
+    + '<meta property="og:site_name" content="888漫步旅遊 · 888travel">'
+    + '<meta property="og:locale" content="zh_TW">'
+    + '<meta property="og:locale:alternate" content="en_US">'
+    + '<meta property="og:url" content="' + hesc(canonUrl) + '">'
+    + '<meta property="og:title" content="' + hesc(pageTitle) + '">'
+    + '<meta property="og:description" content="' + hesc(shareDesc) + '">'
+    + '<meta property="og:image" content="' + hesc(ogImgUrl) + '">'
+    + '<meta property="og:image:secure_url" content="' + hesc(ogImgUrl) + '">'
+    + '<meta property="og:image:type" content="image/png">'
+    + '<meta property="og:image:width" content="1200">'
+    + '<meta property="og:image:height" content="630">'
+    + '<meta property="og:image:alt" content="' + hesc(tripTitleRaw) + '">'
+    + '<meta name="twitter:card" content="summary_large_image">'
+    + '<meta name="twitter:site" content="@888travel">'
+    + '<meta name="twitter:title" content="' + hesc(pageTitle) + '">'
+    + '<meta name="twitter:description" content="' + hesc(shareDesc) + '">'
+    + '<meta name="twitter:image" content="' + hesc(ogImgUrl) + '">'
+    + '<meta name="twitter:image:alt" content="' + hesc(tripTitleRaw) + '">'
+    + '<script type="application/ld+json">' + jsonLd + '</script>'
     + '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
     + '<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">'
     + "<style>"
@@ -8186,6 +8264,7 @@ function shareTripHtml(t, shareOpts = {}) {
     + ".mob-when,.mob-rt{display:inline-flex}.mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
     + "}"
     + "</style>"
+    + "</head><body>"
     + '<main>'
     + '<section class="hero">'
     + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + (t.to || "目的地")) + '</span>'
@@ -8453,7 +8532,7 @@ function shareTripHtml(t, shareOpts = {}) {
     + '  offBtn.disabled=false;'
     + '};}'
     + '})();'
-    + '</script></html>';
+    + '</script></body></html>';
 }
 // Minimal, standards-happy ICS: one all-day event per trip + uncompleted deadlines.
 function icsEscape(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
