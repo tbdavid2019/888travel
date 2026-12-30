@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.7] - 2026-12-30
+
+### Changed & Polished (Complete API Bookkeeping Purge, Branded Landing Page & README Overhaul)
+- **後端 API 與 Agent Discovery 徹底移除記帳與預算上限邏輯**：
+  - 全面移除 `worker.js` 中的 `trip.budget`（總預算上限）、`budgetRemaining`（預算剩 X）、`paidAmount`、`status`（`unpaid`/`deposit`/`paid`/`refunded`）、`unpaidCount` 與虛假 `cost_` 付款截止通知；`GET /api/v1/trips`、`/trips/:id` 與 `computeTripCostSummary()` 僅回傳純淨的規劃估計加總（`total`、`perPersonTotal`、`cashOnlyByCurrency`、`days`）。
+  - `/api/v1/status` capability 調整為 `planning_cost_estimates`，並同步於 `/llms.txt`、`/llms-full.txt` 與 `/skill.md` 明文禁止外部 Agent 設定或計算「預算剩 X / 已付 / 未付」。
+- **品牌首頁（`website/index.html`）與 README 全面翻新**：
+  - 移除所有舊版原作者截圖與外部圖床，全面替換為 7 張最新實機高解析截圖（首頁樞紐、單趟聚焦 Hero、唯讀分享交錯軸、19 國幣別與現金設定、10 套情境清單、年度行事曆、足跡世界地圖）。
+  - 新增雙語 8 格 Bento Showcase 與「**12 個專為真實旅人打磨的貼心細項**」完整介紹（多路線疊卡、`dayRoutes`、Open-Meteo 雨備切換、GPX `EP` / `EP/H`、現金預留與小費文化、`/validate` 體檢、菜單店員模式、PWA 離線包等）。
+
 ## [2026.12.30.6] - 2026-12-30
 
 ### Improved (Pure Travel-Planning Budget UX, Currency Picker + Live TWD Conversion, Country Tipping Etiquette)

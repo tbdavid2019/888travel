@@ -3160,48 +3160,31 @@
     return (isZH() ? zh : en)[t] || (isZH() ? "提醒" : "Reminder");
   }
   function computeSegListCostClient(segArr, travelers, tripBudget, tripCur){
-    var byCur = {}, cashByCur = {}, unpaidCount = 0, cashOnlyCount = 0;
+    var byCur = {}, cashByCur = {}, cashOnlyCount = 0;
     var trPax = Math.max(0, parseInt(travelers, 10) || 0);
     var bCur = String(tripCur || "TWD").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TWD";
-    var bgt = (tripBudget !== undefined && tripBudget !== null && tripBudget !== "" && String(tripBudget).replace(/,/g, "").trim() !== "" && isFinite(Number(tripBudget)) && Number(tripBudget) >= 0) ? Math.round(Number(tripBudget) * 100) / 100 : null;
     (segArr || []).forEach(function(s){
       if(!s || !s.cost) return;
       var c = s.cost;
-      var amt = Math.max(0, Number(c.amount) || 0), paid = Math.max(0, Number(c.paidAmount) || 0);
+      var amt = Math.max(0, Number(c.amount) || 0);
       var pm = String(c.paymentMethod || "").trim().toLowerCase();
       var cur = String(c.currency || "TWD").toUpperCase() || "TWD";
-      var st = c.status || (amt > 0 && paid >= amt ? "paid" : (paid > 0 ? "deposit" : "unpaid"));
-      if(st === "refunded"){
-        if(amt > 0){
-          if(!byCur[cur]) byCur[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
-          byCur[cur].refunded = Math.round((byCur[cur].refunded + amt) * 100) / 100;
-          byCur[cur].count++;
-        }
-        return;
-      }
-      var pVal = Math.min(amt || paid, st === "paid" ? Math.max(amt, paid) : paid);
-      var rem = Math.max(0, Math.round((amt - pVal) * 100) / 100);
-      var cashDue = (st === "paid") ? 0 : (amt > 0 ? rem : 0);
-      var needsCash = (pm === "cash_only") && (st !== "paid") && (amt === 0 || cashDue > 0);
+      var needsCash = (pm === "cash_only");
       if(needsCash){
         cashOnlyCount++;
-        if(cashDue > 0) cashByCur[cur] = Math.round(((cashByCur[cur] || 0) + cashDue) * 100) / 100;
+        if(amt > 0) cashByCur[cur] = Math.round(((cashByCur[cur] || 0) + amt) * 100) / 100;
       }
-      if(!amt && !paid) return;
-      if(!byCur[cur]) byCur[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
+      if(!amt) return;
+      if(!byCur[cur]) byCur[cur] = { currency: cur, total: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
       var b = byCur[cur]; b.count++;
       b.total = Math.round((b.total + amt) * 100) / 100;
-      b.paid = Math.round((b.paid + pVal) * 100) / 100;
-      b.remaining = Math.round((b.remaining + rem) * 100) / 100;
-      if(needsCash){ b.cashOnlyCount++; if(cashDue > 0) b.cashOnlyTotal = Math.round((b.cashOnlyTotal + cashDue) * 100) / 100; }
-      if(rem > 0 && st !== "paid") unpaidCount++;
+      if(needsCash){ b.cashOnlyCount++; b.cashOnlyTotal = Math.round((b.cashOnlyTotal + amt) * 100) / 100; }
     });
     Object.keys(byCur).forEach(function(cur){
       var b = byCur[cur];
       if(trPax > 1) b.perPersonTotal = Math.round((b.total / trPax) * 100) / 100;
-      if(bgt !== null && cur === bCur){ b.budget = bgt; b.budgetRemaining = Math.round((bgt - b.total) * 100) / 100; }
     });
-    return { byCurrency: byCur, cashOnlyByCurrency: cashByCur, cashOnlyCount: cashOnlyCount, unpaidCount: unpaidCount, hasCosts: Object.keys(byCur).length > 0, travelers: trPax, budget: bgt, budgetCurrency: bCur };
+    return { byCurrency: byCur, cashOnlyByCurrency: cashByCur, cashOnlyCount: cashOnlyCount, hasCosts: Object.keys(byCur).length > 0, travelers: trPax, currency: bCur };
   }
   function computeTripCostClient(tr){
     if(!tr) return computeSegListCostClient([]);
@@ -3258,7 +3241,7 @@
       daysSummary[dk] = computeSegListCostClient(picked, tr.travelers, null, tr.currency);
       activeSegs = activeSegs.concat(picked);
     });
-    var sum = computeSegListCostClient(activeSegs, tr.travelers, tr.budget, tr.currency);
+    var sum = computeSegListCostClient(activeSegs, tr.travelers, null, tr.currency);
     sum.days = daysSummary;
     return sum;
   }
@@ -3365,10 +3348,6 @@
         (s.deadlines || []).forEach(function(d){
           if(d && d.at) pushIt({ did: d.did, source: "segment", tripId: t.id, tripLabel: tName, sid: s.sid, segName: s.name || "", type: d.type || "custom", at: d.at, note: d.note || "", done: Boolean(d.done) });
         });
-        if(s.cost && s.cost.dueDate && s.cost.status !== "paid" && s.cost.status !== "refunded"){
-          var rem = Math.max(0, Math.round(((Number(s.cost.amount) || 0) - (Number(s.cost.paidAmount) || 0)) * 100) / 100);
-          if(rem > 0) pushIt({ did: "cost_" + t.id + "_" + s.sid, source: "cost", tripId: t.id, tripLabel: tName, sid: s.sid, segName: s.name || "", type: "payment", at: s.cost.dueDate, note: (s.cost.currency || "TWD") + " " + rem, done: false, readonly: true });
-        }
       });
       var endOrStart = t.end || t.start || "";
       if(!isUndecided(t) && isDateISO(endOrStart) && endOrStart >= td){
@@ -3664,7 +3643,7 @@
         s.attachments = s.attachments.filter(function(a){ return a && a.kind !== "ticket" && a.kind !== "pass"; });
         if(!s.attachments.length) delete s.attachments;
       }
-      if(s.cost){ delete s.cost.dueDate; s.cost.paidAmount = 0; if(s.cost.status !== "refunded") s.cost.status = "unpaid"; }
+      if(s.cost){ delete s.cost.dueDate; delete s.cost.paidAmount; delete s.cost.status; }
       return s;
     });
     if(Array.isArray(copy.packing)) copy.packing = copy.packing.map(function(p){ p.checked = false; return p; });
@@ -3768,7 +3747,7 @@
 
     var fbBrand = document.querySelector(".foot-brand");
     if(fbBrand) {
-      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2.14.0</span>';
+      fbBrand.innerHTML = lucideIcon('compass', 18) + ' <span id="footBrandText">' + (isZH() ? "888漫步旅遊 · 888travel" : "888travel") + '</span> <span class="foot-ver">v2026.12.30.7</span>';
     }
     var footLinks = document.querySelector(".foot-links");
     if(footLinks) {
@@ -4056,7 +4035,7 @@
     var lnkCnt = (s.links && s.links.length) ? s.links.length : 0;
     var menuItems = (s.menu && Array.isArray(s.menu.items)) ? s.menu.items : [];
     var preItems = menuItems.filter(function(it){ return (it.qty || 0) > 0; });
-    if(attCnt || lnkCnt || menuItems.length || s.videoUrl || (s.cost && (s.cost.amount || s.cost.paidAmount || s.cost.paymentMethod === "cash_only")) || s.liveStatus){
+    if(attCnt || lnkCnt || menuItems.length || s.videoUrl || (s.cost && (s.cost.amount || s.cost.paymentMethod === "cash_only")) || s.liveStatus){
       metaPills = '<div class="seg-meta-pills">';
       if(s.liveStatus === "done") metaPills += '<span class="seg-mpill" style="background:rgba(27,138,87,.12);color:#14532D">✅ '+(isZH()?'已完成':'Done')+'</span>';
       else if(s.liveStatus === "skipped") metaPills += '<span class="seg-mpill">⏭️ '+(isZH()?'已略過':'Skipped')+'</span>';
@@ -4564,9 +4543,7 @@
           var obj = {
             cost: {
               amount: Number(cd.getAttribute("data-fcost-amt") || 0) || 0,
-              paidAmount: Number(cd.getAttribute("data-fcost-paid") || 0) || 0,
               currency: cd.getAttribute("data-fcost-cur") || "TWD",
-              status: cd.getAttribute("data-fcost-status") || "unpaid",
               paymentMethod: cd.getAttribute("data-fcost-method") || ""
             }
           };
@@ -4579,7 +4556,7 @@
       var dEl = sec.querySelector("[data-fdaycost]");
       if(dEl) dEl.textContent = dTxt ? ("· " + dTxt) : "";
     });
-    var fullS = computeSegListCostClient(allCostSegs, t.travelers, t.budget, t.currency);
+    var fullS = computeSegListCostClient(allCostSegs, t.travelers, null, t.currency);
     var cEl = document.getElementById("focusCostChip");
     if(cEl){
       if(fullS.hasCosts){ cEl.textContent = "💰 " + fmtCostSummaryLine(fullS); cEl.style.display = ""; }
@@ -5098,11 +5075,9 @@
         }).join("");
 
         var costHtmlF = renderSegCostPillsHtml(s);
-        var fCostAttrs = (s.cost && (s.cost.amount || s.cost.paidAmount || s.cost.paymentMethod === "cash_only"))
+        var fCostAttrs = (s.cost && (s.cost.amount || s.cost.paymentMethod === "cash_only"))
           ? (' data-fcost-amt="' + (Math.max(0, Number(s.cost.amount) || 0)) + '"'
             + ' data-fcost-cur="' + esc(String(s.cost.currency || "TWD").toUpperCase()) + '"'
-            + ' data-fcost-paid="' + (Math.max(0, Number(s.cost.paidAmount) || 0)) + '"'
-            + ' data-fcost-status="' + esc(s.cost.status || "") + '"'
             + ' data-fcost-method="' + esc(s.cost.paymentMethod || "") + '"')
           : "";
         var segDls = (Array.isArray(s.deadlines) ? s.deadlines : []).filter(function(d){ return d && !d.done; });
@@ -8727,7 +8702,7 @@
     if(t.timezone) lines.push("- **Timezone**: `" + t.timezone + "`");
     if(t.travelers > 0) lines.push("- **Travelers**: " + t.travelers);
     var costS = computeTripCostClient(t);
-    if(costS.hasCosts || costS.budget != null) lines.push("- **Budget & Payments**: " + fmtCostSummaryLine(costS));
+    if(costS.hasCosts) lines.push("- **Estimated Cost**: " + fmtCostSummaryLine(costS));
     if(costS.cashOnlyCount) lines.push("- **Cash Only (💵 僅收現金)**: " + fmtCashSummaryLine(costS));
     var dCostKeys = Object.keys(costS.days || {}).sort();
     if(dCostKeys.length){
@@ -8758,10 +8733,10 @@
           });
         }
         if(s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) lines.push("- **Confirmation**: `" + s.conf + "`");
-        if(s.cost && (s.cost.amount || s.cost.paidAmount || s.cost.paymentMethod === "cash_only")){
+        if(s.cost && (s.cost.amount || s.cost.paymentMethod === "cash_only")){
           var pmTag = s.cost.paymentMethod === "cash_only" ? " [💵 Cash Only]" : (s.cost.paymentMethod ? (" [" + s.cost.paymentMethod + "]") : "");
           var ppTag = (s.cost.perPerson != null && s.cost.pax > 1) ? (" (" + s.cost.perPerson + "×" + s.cost.pax + ")") : "";
-          lines.push("- **Cost**: " + (s.cost.currency || "TWD") + " " + (s.cost.amount || 0) + ppTag + " (Paid " + (s.cost.paidAmount || 0) + ", Status: " + (s.cost.status || "unpaid") + ")" + pmTag);
+          lines.push("- **Estimated Cost**: " + (s.cost.currency || "TWD") + " " + (s.cost.amount || 0) + ppTag + pmTag + (s.cost.note ? (" — " + s.cost.note) : ""));
         }
         if(s.note) lines.push("- **Notes**: " + s.note);
         if(s.gpx && s.gpx.distanceKm) lines.push("- **GPX**: " + gpxSummaryLine(s.gpx));

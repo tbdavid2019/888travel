@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.6";
+const API_VERSION = "2026.12.30.7";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1036,7 +1036,6 @@ export default {
             homeTimezone: t.homeTimezone || "",
             currency: t.currency || "",
             ...(t.travelers > 0 ? { travelers: t.travelers } : {}),
-            ...(t.budget != null && t.budget >= 0 ? { budget: t.budget } : {}),
             costSummary: computeTripCostSummary(t),
             photo: t.photo || "",
             links: t.links || [],
@@ -1076,7 +1075,6 @@ export default {
         const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || 0, maxSegDay || 0);
         const cleanDr = sanitizeDayRoutes(body.dayRoutes);
         const cleanPax = normTripTravelers(body.travelers ?? body.pax);
-        const cleanBudget = normTripBudget(body.budget);
 
         store.trips[id] = {
           id,
@@ -1095,7 +1093,6 @@ export default {
           homeTimezone: body.homeTimezone ? String(body.homeTimezone).trim() : "",
           currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
           ...(cleanPax > 0 ? { travelers: cleanPax } : {}),
-          ...(cleanBudget !== null ? { budget: cleanBudget } : {}),
           photo: body.photo ? String(body.photo).trim() : "",
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
@@ -1339,7 +1336,9 @@ export default {
         // GET /api/v1/trips/:id
         if (request.method === "GET") {
           if (!t) return cors(json({ error: "Trip not found" }, 404));
-          return cors(json({ ok: true, trip: t, costSummary: computeTripCostSummary(t) }));
+          const { budget: _omitB, ...cleanTrip } = t;
+          cleanTrip.segments = (t.segments || []).map(repairSegmentMapsCopy);
+          return cors(json({ ok: true, trip: cleanTrip, costSummary: computeTripCostSummary(t) }));
         }
 
         // PUT /api/v1/trips/:id
@@ -1358,11 +1357,7 @@ export default {
             if (np > 0) t.travelers = np;
             else delete t.travelers;
           }
-          if (body.budget !== undefined) {
-            const nb = normTripBudget(body.budget);
-            if (nb !== null) t.budget = nb;
-            else delete t.budget;
-          }
+          if (t.budget !== undefined) delete t.budget;
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
           if (body.activeRoute !== undefined) t.activeRoute = normRouteKey(body.activeRoute);
@@ -1461,7 +1456,7 @@ export default {
         }
       }
 
-      // GET /api/v1/deadlines - Global & per-trip deadline radar (incl. unpaid cost dueDate & document expiry)
+      // GET /api/v1/deadlines - Global & per-trip deadline radar (incl. document expiry)
       if (url.pathname === "/api/v1/deadlines" && request.method === "GET") {
         const store = await loadStore(env, currentUid);
         const days = Math.max(1, Math.min(365, parseInt(url.searchParams.get("days") || "30", 10) || 30));
@@ -1693,7 +1688,7 @@ export default {
             "restaurant_menu_preorder",
             "markdown_export",
             "deadlines_radar",
-            "cost_tracking",
+            "planning_cost_estimates",
             "per_person_budget_rollups",
             "cash_only_reminder",
             "local_currency_fx_conversion",
@@ -3096,7 +3091,6 @@ export default {
         const nextPax = body.travelers !== undefined || body.pax !== undefined
           ? normTripTravelers(body.travelers !== undefined ? body.travelers : body.pax)
           : normTripTravelers(existing.travelers);
-        const nextBudget = body.budget !== undefined ? normTripBudget(body.budget) : normTripBudget(existing.budget);
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
@@ -3114,7 +3108,7 @@ export default {
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
         if (nextPax > 0) store.trips[id].travelers = nextPax; else delete store.trips[id].travelers;
-        if (nextBudget !== null) store.trips[id].budget = nextBudget; else delete store.trips[id].budget;
+        delete store.trips[id].budget;
         if (!nextDeadlines.length) delete store.trips[id].deadlines;
         if (!nextPacking.length) delete store.trips[id].packing;
         if (Object.keys(nextDr).length) store.trips[id].dayRoutes = nextDr;
@@ -3177,7 +3171,6 @@ export default {
         const initDl = sanitizeDeadlinesList(body.deadlines);
         const initPk = sanitizePackingList(body.packing);
         const initPax = normTripTravelers(body.travelers ?? body.pax);
-        const initBudget = normTripBudget(body.budget);
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
@@ -3188,7 +3181,6 @@ export default {
           homeTimezone: body.homeTimezone || "",
           currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
           ...(initPax > 0 ? { travelers: initPax } : {}),
-          ...(initBudget !== null ? { budget: initBudget } : {}),
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
           logs: sanitizeLogsList(body.logs),
@@ -5229,6 +5221,11 @@ function repairSegmentMapsCopy(s) {
     if (fixedFb) out.fallback.mapsUrl = fixedFb;
     else delete out.fallback.mapsUrl;
   }
+  if (out.cost && typeof out.cost === "object") {
+    const cleanCost = sanitizeCostPayload(out.cost);
+    if (cleanCost) out.cost = cleanCost;
+    else delete out.cost;
+  }
   return out;
 }
 
@@ -5353,13 +5350,6 @@ function normTripTravelers(v) {
   const n = parseInt(v, 10);
   return (Number.isFinite(n) && n >= 1) ? Math.min(99, n) : 0;
 }
-function normTripBudget(v) {
-  if (v === undefined || v === null || v === "") return null;
-  const cleaned = String(v).replace(/,/g, "").trim();
-  if (!cleaned) return null;
-  const n = Number(cleaned);
-  return (Number.isFinite(n) && n >= 0) ? Math.round(n * 100) / 100 : null;
-}
 function normPaymentMethod(v, cashOnlyFlag) {
   if (cashOnlyFlag === true) return "cash_only";
   const s = String(v || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -5373,9 +5363,7 @@ function normPaymentMethod(v, cashOnlyFlag) {
 function sanitizeCostPayload(raw) {
   if (!raw || typeof raw !== "object") return null;
   const amountNum = Number(raw.amount);
-  const paidNum = Number(raw.paidAmount);
   const hasAmt = raw.amount !== undefined && raw.amount !== null && raw.amount !== "" && Number.isFinite(amountNum) && amountNum >= 0;
-  const hasPaid = raw.paidAmount !== undefined && raw.paidAmount !== null && raw.paidAmount !== "" && Number.isFinite(paidNum) && paidNum >= 0;
   const paxRaw = parseInt(raw.pax ?? raw.people ?? raw.travelers, 10);
   const hasPax = Number.isFinite(paxRaw) && paxRaw >= 1;
   const pax = hasPax ? Math.min(99, paxRaw) : 0;
@@ -5384,38 +5372,26 @@ function sanitizeCostPayload(raw) {
   const hasPerPerson = ppInput !== undefined && ppInput !== null && ppInput !== "" && Number.isFinite(ppNum) && ppNum >= 0;
   const perPerson = hasPerPerson ? Math.round(ppNum * 100) / 100 : null;
   const paymentMethod = normPaymentMethod(raw.paymentMethod, raw.cashOnly);
-  if (!hasAmt && !hasPaid && !hasPerPerson && paymentMethod === "any") return null;
+  if (!hasAmt && !hasPerPerson && paymentMethod === "any") return null;
   const usePerPersonTotal = hasPerPerson && perPerson > 0 && (!hasAmt || amountNum === 0);
   const amount = usePerPersonTotal ? Math.round(perPerson * (pax || 1) * 100) / 100 : (hasAmt ? Math.round(amountNum * 100) / 100 : (hasPerPerson ? Math.round(perPerson * (pax || 1) * 100) / 100 : 0));
-  let paidAmount = hasPaid ? Math.round(paidNum * 100) / 100 : 0;
-  let status = String(raw.status || "").trim().toLowerCase();
-  if (!["unpaid", "deposit", "paid", "refunded"].includes(status)) {
-    if (amount > 0 && paidAmount >= amount) status = "paid";
-    else if (paidAmount > 0) status = "deposit";
-    else status = "unpaid";
-  }
-  if (status === "paid" && !hasPaid && amount > 0) paidAmount = amount;
   const currency = String(raw.currency || "TWD").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TWD";
-  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.dueDate || "").trim()) ? String(raw.dueDate).trim() : "";
   const note = String(raw.note || "").trim().slice(0, 160);
-  const out = { amount, paidAmount, currency, status };
+  const out = { amount, currency };
   if (paymentMethod !== "any") out.paymentMethod = paymentMethod;
   if (pax >= 1) out.pax = pax;
   if (perPerson !== null) out.perPerson = perPerson;
-  if (dueDate) out.dueDate = dueDate;
   if (note) out.note = note;
   return out;
 }
 
 function computeTripCostSummary(t, opts = {}) {
   const travelers = normTripTravelers(t && (t.travelers ?? t.pax));
-  const tripBudget = normTripBudget(t && t.budget);
   const tripCurrency = (t && t.currency ? String(t.currency).trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) : "") || "TWD";
   const byCurrency = {};
   const cashOnlyByCurrency = {};
   const days = {};
   const cashOnlySegments = [];
-  let unpaidCount = 0;
   let cashOnlyCount = 0;
   const undecided = Boolean(t && isUndecidedTrip(t));
   const drMap = sanitizeDayRoutes(t && t.dayRoutes, t);
@@ -5487,25 +5463,17 @@ function computeTripCostSummary(t, opts = {}) {
 
   const accBucket = (targetMap, c) => {
     const cur = c.currency || "TWD";
-    if (!targetMap[cur]) targetMap[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
+    if (!targetMap[cur]) targetMap[cur] = { currency: cur, total: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
     const b = targetMap[cur];
     b.count += 1;
-    if (c.status === "refunded") {
-      b.refunded = Math.round((b.refunded + c.amount) * 100) / 100;
-      return { rem: 0, cashDue: 0, needsCash: false };
-    }
     b.total = Math.round((b.total + c.amount) * 100) / 100;
-    const paid = Math.min(c.amount || c.paidAmount, c.status === "paid" ? Math.max(c.amount, c.paidAmount) : c.paidAmount);
-    b.paid = Math.round((b.paid + paid) * 100) / 100;
-    const rem = Math.max(0, Math.round((c.amount - paid) * 100) / 100);
-    b.remaining = Math.round((b.remaining + rem) * 100) / 100;
-    const cashDue = (c.status === "paid") ? 0 : (c.amount > 0 ? rem : 0);
-    const needsCash = c.paymentMethod === "cash_only" && c.status !== "paid" && (c.amount === 0 || cashDue > 0);
+    const cashDue = c.amount > 0 ? c.amount : 0;
+    const needsCash = c.paymentMethod === "cash_only";
     if (needsCash) {
       b.cashOnlyCount += 1;
       if (cashDue > 0) b.cashOnlyTotal = Math.round((b.cashOnlyTotal + cashDue) * 100) / 100;
     }
-    return { rem, cashDue, needsCash };
+    return { cashDue, needsCash };
   };
 
   for (const [dk, arr] of dayMap.entries()) {
@@ -5523,13 +5491,12 @@ function computeTripCostSummary(t, opts = {}) {
       if (!s || !s.cost) continue;
       const c = sanitizeCostPayload(s.cost);
       if (!c) continue;
-      const hasMonetary = c.amount > 0 || c.paidAmount > 0;
+      const hasMonetary = c.amount > 0;
       let cashDue = 0;
-      let needsCash = c.paymentMethod === "cash_only" && c.status !== "refunded" && c.status !== "paid" && c.amount === 0;
+      let needsCash = c.paymentMethod === "cash_only" && c.amount === 0;
       if (hasMonetary) {
         const res = accBucket(byCurrency, c);
         accBucket(dayCur, c);
-        if (res.rem > 0 && c.status !== "paid") unpaidCount += 1;
         cashDue = res.cashDue;
         needsCash = res.needsCash;
       }
@@ -5556,10 +5523,6 @@ function computeTripCostSummary(t, opts = {}) {
 
   for (const b of Object.values(byCurrency)) {
     if (travelers > 1) b.perPersonTotal = Math.round((b.total / travelers) * 100) / 100;
-    if (tripBudget !== null && b.currency === tripCurrency) {
-      b.budget = tripBudget;
-      b.budgetRemaining = Math.round((tripBudget - b.total) * 100) / 100;
-    }
   }
 
   return {
@@ -5568,11 +5531,10 @@ function computeTripCostSummary(t, opts = {}) {
     cashOnlyCount,
     cashOnlySegments,
     days,
-    unpaidCount,
     hasCosts: Object.keys(byCurrency).length > 0,
     hasCashOnly: cashOnlyCount > 0,
     ...(travelers > 0 ? { travelers } : {}),
-    ...(tripBudget !== null ? { budget: tripBudget, budgetCurrency: tripCurrency } : {})
+    currency: tripCurrency
   };
 }
 
@@ -5721,27 +5683,6 @@ function collectAllDeadlines(store, opts = {}) {
           note: dl.note || "",
           done: Boolean(dl.done)
         });
-      }
-      if (s.cost) {
-        const c = sanitizeCostPayload(s.cost);
-        if (c && c.dueDate && c.status !== "paid" && c.status !== "refunded") {
-          const rem = Math.max(0, Math.round((c.amount - c.paidAmount) * 100) / 100);
-          if (rem > 0) {
-            pushItem({
-              did: "cost_" + t.id + "_" + s.sid,
-              source: "cost",
-              tripId: t.id,
-              tripLabel: tName,
-              sid: s.sid,
-              segName: s.name || "",
-              type: "payment",
-              at: c.dueDate,
-              note: `待付 ${c.currency} ${rem}` + (c.note ? ` · ${c.note}` : ""),
-              done: false,
-              readonly: true
-            });
-          }
-        }
       }
     }
     // Document validity warnings bound to upcoming trips
@@ -6186,8 +6127,8 @@ function cloneTripAsTemplate(src, customLabel, versionTag) {
     }
     if (s.cost) {
       delete s.cost.dueDate;
-      s.cost.paidAmount = 0;
-      if (s.cost.status !== "refunded") s.cost.status = "unpaid";
+      delete s.cost.paidAmount;
+      delete s.cost.status;
     }
     return s;
   });
@@ -6917,10 +6858,9 @@ function tripToMarkdown(t) {
       if (s.cost) {
         const sc = sanitizeCostPayload(s.cost);
         if (sc) {
-          const dispPaid = sc.status === "paid" ? Math.max(sc.amount, sc.paidAmount) : sc.paidAmount;
           const pmTag = sc.paymentMethod === "cash_only" ? " [💵 Cash Only / 僅收現金]" : (sc.paymentMethod ? ` [${sc.paymentMethod}]` : "");
           const ppTag = (sc.perPerson != null && sc.pax > 1) ? ` (${sc.perPerson} × ${sc.pax}人)` : "";
-          lines.push(`- **Cost**: ${sc.currency} ${sc.amount}${ppTag} (Paid ${dispPaid}, Status: ${sc.status}${sc.dueDate ? `, Due ${sc.dueDate}` : ""})${pmTag}`);
+          lines.push(`- **Estimated Cost**: ${sc.currency} ${sc.amount}${ppTag}${pmTag}${sc.note ? ` — ${sc.note}` : ""}`);
         }
       }
       if (Array.isArray(s.deadlines) && s.deadlines.length) {
@@ -8139,8 +8079,6 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     }
     const costAttrs = ' data-cost-amt="' + ((!hideSens && sc) ? sc.amount : 0) + '"'
       + ' data-cost-cur="' + ((!hideSens && sc) ? hesc(sc.currency) : "") + '"'
-      + ' data-cost-paid="' + ((!hideSens && sc) ? sc.paidAmount : 0) + '"'
-      + ' data-cost-status="' + (sc ? hesc(sc.status) : "") + '"'
       + ' data-cost-method="' + (sc && sc.paymentMethod ? hesc(sc.paymentMethod) : "") + '"';
     const wxSlot = s.start ? ('<span class="wx-slot" data-wx-at="' + hesc(s.start) + '" data-seg-type="' + hesc(typeKey) + '"></span>') : '';
     const dualWhenSlot = s.start && s.start.length > 10 ? '<div class="opp-dual" data-dual-at="' + hesc(s.start) + '"></div>' : '';
@@ -8433,7 +8371,6 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     homeTimezone: t.homeTimezone || "Asia/Taipei",
     currency: t.currency || "",
     travelers: normTripTravelers(t.travelers ?? t.pax),
-    budget: hideSens ? null : normTripBudget(t.budget),
     hideSens: hideSens,
     gpxCoord: gpxCoord,
     routes: tripRoutes,
@@ -8844,28 +8781,18 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '    cards.forEach(function(cd){'
     + '      var amt=Number(cd.getAttribute("data-cost-amt")||0)||0;'
     + '      var cur=(cd.getAttribute("data-cost-cur")||"TWD")||"TWD";'
-    + '      var paid=Number(cd.getAttribute("data-cost-paid")||0)||0;'
-    + '      var st=cd.getAttribute("data-cost-status")||"";'
     + '      var pm=cd.getAttribute("data-cost-method")||"";'
-    + '      if(st==="refunded")return;'
-    + '      var pv=Math.min(amt||paid,st==="paid"?Math.max(amt,paid):paid);'
-    + '      var rem=Math.max(0,Math.round((amt-pv)*100)/100);'
-    + '      var cashDue=(st==="paid")?0:(amt>0?rem:0);'
-    + '      var needsCash=(pm==="cash_only")&&(st!=="paid")&&(amt===0||cashDue>0);'
+    + '      var needsCash=(pm==="cash_only");'
     + '      if(needsCash){'
     + '        dCashCnt++;if(dk!=="tbd")cashTotalCnt++;'
-    + '        if(!TRIP.hideSens&&cashDue>0){dCash[cur]=Math.round(((dCash[cur]||0)+cashDue)*100)/100;if(dk!=="tbd")cashByCur[cur]=Math.round(((cashByCur[cur]||0)+cashDue)*100)/100;}'
+    + '        if(!TRIP.hideSens&&amt>0){dCash[cur]=Math.round(((dCash[cur]||0)+amt)*100)/100;if(dk!=="tbd")cashByCur[cur]=Math.round(((cashByCur[cur]||0)+amt)*100)/100;}'
     + '      }'
-    + '      if(!TRIP.hideSens&&(amt>0||paid>0)){'
-    + '        if(!dCur[cur])dCur[cur]={t:0,p:0,r:0};'
+    + '      if(!TRIP.hideSens&&amt>0){'
+    + '        if(!dCur[cur])dCur[cur]={t:0};'
     + '        dCur[cur].t=Math.round((dCur[cur].t+amt)*100)/100;'
-    + '        dCur[cur].p=Math.round((dCur[cur].p+pv)*100)/100;'
-    + '        dCur[cur].r=Math.round((dCur[cur].r+rem)*100)/100;'
     + '        if(dk!=="tbd"){'
-    + '          if(!tripByCur[cur])tripByCur[cur]={t:0,p:0,r:0};'
+    + '          if(!tripByCur[cur])tripByCur[cur]={t:0};'
     + '          tripByCur[cur].t=Math.round((tripByCur[cur].t+amt)*100)/100;'
-    + '          tripByCur[cur].p=Math.round((tripByCur[cur].p+pv)*100)/100;'
-    + '          tripByCur[cur].r=Math.round((tripByCur[cur].r+rem)*100)/100;'
     + '        }'
     + '      }'
     + '    });'
@@ -10152,7 +10079,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - [/llms-full.txt](https://travel.david888.com/llms-full.txt): Comprehensive API documentation, full JSON schemas, and usage examples.
 
 ## Key Capabilities & Rules
-1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`), including \`timezone\`, \`homeTimezone\` (dual-clock comparison), \`currency\`, \`travelers\`, and \`budget\`.
+1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`), including \`timezone\`, \`homeTimezone\` (dual-clock comparison), \`currency\`, and \`travelers\` (party headcount; NO budget ceiling or bookkeeping).
 2. **Granular Segment Planning**: Append, edit, or remove itinerary segments individually or in high-performance batches (\`POST\`, \`PUT\`, \`DELETE /api/v1/trips/:id/segments\`).
 3. **8 Standard Categories**:
    - \`flight\` ✈️: Airline flights, layovers, and airport terminals.
@@ -10180,7 +10107,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 14. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
 15. **Reference Links, Trail Videos, Pre-Orders & Field Logs**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), attach YouTube/video trail links (\`videoUrl\`), record post-visit lessons/avoid notes with voice/video media (\`POST\`/\`DELETE /api/v1/trips/:id/logs\`), pre-select restaurant dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export Markdown (\`GET /api/v1/trips/:id/export\`).
 16. **Deadlines Radar & Document Expiry**: Track lottery dates, free-cancel cutoffs, payment dues, check-in openings, and entry permits via \`deadlines[]\` on Trip & Segment plus personal passport/driver license/insurance expiry via \`/api/v1/documents\` (alerts <6-month passport validity on international trips and feeds \`/cal.ics\`).
-17. **Travelers, Local Currency FX, Cash-Only Reminder & Daily/Trip Rollups**: Set \`trip.travelers\` & local \`trip.currency\`, plus \`segment.cost\` (\`amount\`, \`perPerson\`, \`pax\`, \`currency\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`) for route-aware per-day subtotals (\`costSummary.days\`), per-person splits, whole-trip rollups with automatic TWD conversion, and \`💵 Cash Only\` local-cash reminders (even when \`amount\` is 0).
+17. **Travelers, Local Currency FX, Cash-Only Reminder & Daily/Trip Rollups (NO Bookkeeping / NO Budget Cap)**: Set \`trip.travelers\` & local \`trip.currency\`, plus \`segment.cost\` (\`amount\`, \`perPerson\`, \`pax\`, \`currency\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`) for route-aware per-day subtotals (\`costSummary.days\`), per-person splits, whole-trip rollups with automatic TWD conversion, and \`💵 Cash Only\` local-cash reminders (even when \`amount\` is 0). **STRICTLY NEVER set or report \`trip.budget\`, \`budgetRemaining\`, \`paidAmount\`, \`unpaid\`, or "預算剩 X"**.
 18. **Feasibility Validation & Template Cloning**: Run \`POST /api/v1/trips/:id/validate\` to detect time overlaps (excluding multi-day hotel spans), hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, and optional Google Places opening-hours conflicts; clone any completed trip into a clean undecided draft via \`POST /api/v1/trips/:id/clone-template\`.
 19. **Read-Only Companion Share Privacy, TTL & Offline Bundles**: Configure \`hideSensitive\` (hides cost/confirmation codes/ticket files while preserving \`💵 Cash Only\` reminders) and \`expiresDays\`/\`expiresAt\` (HTTP 410 after expiry) or revoke via \`POST /api/v1/trips/:id/share\`; both Web App and \`/t/:token\` support 1-click offline package caching (\`sw.js\`).
 20. **Smart Role-Aware Packing Checklist (Proactively Ask First!)**: Manage per-trip packing lists (\`trip.packing[]\`) via \`GET\`/\`PUT /api/v1/trips/:id/packing\`. Built-in categories cover \`intl\`, \`women\` (feminine care, ≦100ml skincare/makeup), \`drive\` (car rental license/IDP, physical card, car mount/charger), \`ski\` (goggles, waterproof gloves, pads, thermal layers, hand warmers), \`hike\`, \`beach\`, \`family\`, \`baby\`, \`senior\` (extra chronic Rx meds, cane/knee support), and \`work\`. **ALWAYS proactively ask the user how many travelers, their roles/identities/genders/ages (e.g., women, kids, infants, seniors), and special activities (car rental, skiing, hiking, beach)** before populating \`packing[]\` and setting \`trip.travelers\`.
@@ -10203,13 +10130,13 @@ Before assuming a capability is missing from 888travel, note that the PWA (\`/ap
 
 ### Endpoints Index
 - \`GET /api/v1/status\`: **Call before every workflow** — instance health, \`version\`, \`capabilities\`, \`upcomingDeadlinesCount\`, \`docs\` URLs, and integrations.
-- \`GET /api/v1/deadlines\`, \`POST /api/v1/deadlines\`: Query upcoming/overdue deadlines across all trips, unpaid cost due dates, and traveler documents (\`?days=30\`); append deadline items.
+- \`GET /api/v1/deadlines\`, \`POST /api/v1/deadlines\`: Query upcoming/overdue deadlines across all trips and traveler document expiry warnings (\`?days=30\`); append deadline items.
 - \`PATCH /api/v1/deadlines/:did\`, \`DELETE /api/v1/deadlines/:did\`: Toggle deadline completion (\`done\`), edit, or remove a deadline.
 - \`GET /api/v1/documents\`, \`PUT /api/v1/documents\`: Manage traveler passports, driver licenses, IDPs, and insurance expiry dates.
-- \`GET /api/v1/trips\`: List all trips with summary metrics, \`travelers\`, \`budget\`, \`costSummary\` (daily + trip + cash-only rollups), \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, links, attachments, logs, and segments.
-- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, \`budget\`, notes, and optional initial segments.
-- \`GET /api/v1/trips/:id\`: Retrieve single trip details and \`costSummary\` by ID.
-- \`PUT /api/v1/trips/:id\`: Update trip destination, dates (e.g. extend \`end\` on flight delay), \`activeRoute\`, \`dayRoutes\` (per-day route map, merges keys; \`null\` clears), \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, \`budget\`, photo, links, attachments, logs, or notes.
+- \`GET /api/v1/trips\`: List all trips with summary metrics, \`travelers\`, \`costSummary\` (daily + trip + cash-only planning rollups; zero budget ceiling/bookkeeping), \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, links, attachments, logs, and segments.
+- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, notes, and optional initial segments.
+- \`GET /api/v1/trips/:id\`: Retrieve single trip details and planning \`costSummary\` by ID.
+- \`PUT /api/v1/trips/:id\`: Update trip destination, dates (e.g. extend \`end\` on flight delay), \`activeRoute\`, \`dayRoutes\` (per-day route map, merges keys; \`null\` clears), \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, photo, links, attachments, logs, or notes.
 - \`POST /api/v1/trips/:id/set-dates\`: Lock departure date on an undated draft trip and map relative \`day\` segments + \`dayRoutes\` to calendar dates (keeps \`unscheduled\` items in pocket).
 - \`POST /api/v1/trips/:id/validate\`: Check itinerary feasibility (overlaps, hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, optional \`checkPlaces: true\`).
 - \`GET /api/v1/trips/:id/packing\`, \`PUT /api/v1/trips/:id/packing\`: Read or update trip packing checklist items.
@@ -10315,9 +10242,8 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "notes": "Flight booked via BR198", // string (free-text trip notes)
   "timezone": "Asia/Tokyo",           // string (IANA timezone, e.g. "Asia/Tokyo")
   "homeTimezone": "Asia/Taipei",      // string (optional home TZ for dual-clock display)
-  "currency": "JPY",                  // string (optional ISO currency code for FX rates & budget)
-  "travelers": 4,                     // number (optional party headcount >= 1; drives per-person budget splits)
-  "budget": 180000,                   // number (optional total budget ceiling in trip.currency)
+  "currency": "JPY",                  // string (optional ISO currency code for FX rates & planning estimates)
+  "travelers": 4,                     // number (optional party headcount >= 1; drives per-person cost splits)
   "photo": "https://example.com/p.jpg", // string (optional custom banner photo URL)
   "links": [],                        // TripLink[] (optional reference bookmarks & friend recommendations)
   "attachments": [],                  // AttachmentRef[] (optional tickets/passes/docs stored in KV Vault)
@@ -10369,16 +10295,13 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
       "note": "Air-conditioned, option A" // string (optional short note)
     }
   ],
-  "cost": {                           // object (optional segment budget, headcount, cash-only reminder & payment status)
-    "amount": 12000,                  // total amount; auto-computed as perPerson * pax if omitted when perPerson is set
-    "perPerson": 3000,                // optional per-person budget/ticket price
+  "cost": {                           // object (optional planning estimate, party split & cash-only reminder — strictly NO trip.budget, budgetRemaining, paidAmount, status, or unpaid bookkeeping)
+    "amount": 12000,                  // estimated total; auto-computed as perPerson * pax if omitted when perPerson is set
+    "perPerson": 3000,                // optional per-person price/estimate
     "pax": 4,                         // optional headcount >= 1
     "paymentMethod": "cash_only",     // optional "any" | "cash_only" | "card" | "mobile" | "transfer" (cash_only can be saved with amount=0)
-    "paidAmount": 4000,
     "currency": "JPY",
-    "status": "deposit",              // "unpaid" | "deposit" | "paid" | "refunded"
-    "dueDate": "2026-10-01",          // optional YYYY-MM-DD (unpaid balance auto-feeds /api/v1/deadlines)
-    "note": "Balance at check-in"
+    "note": "Cash preferred at counter"
   },
   "deadlines": [                      // DeadlineItem[] (optional segment deadlines: cancel/payment/lottery/checkin/apply)
     { "did": "dl_s1", "type": "cancel", "at": "2026-10-12", "note": "Free cancel cutoff", "done": false }
@@ -10487,7 +10410,7 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "restaurant_menu_preorder",
     "markdown_export",
     "deadlines_radar",
-    "cost_tracking",
+    "planning_cost_estimates",
     "per_person_budget_rollups",
     "cash_only_reminder",
     "local_currency_fx_conversion",
@@ -10879,7 +10802,7 @@ Searches open-licensed Taiwan tourism photos (\`media.taiwan.net.tw\`) for a Chi
 ### 4.12 Deadlines Radar, Cost Rollups & Traveler Documents
 
 #### \`GET /api/v1/deadlines\`
-Aggregates upcoming and overdue deadlines across all trips, segments, unpaid \`cost.dueDate\` balances, and traveler document expiry warnings (e.g., <6-month passport check on international trips, driver license coverage on car rentals).
+Aggregates upcoming and overdue deadlines across all trips, segments, and traveler document expiry warnings (e.g., <6-month passport check on international trips, driver license coverage on car rentals).
 - **Query Params**: \`days\` (default \`30\`), \`includeDone\` (\`1\` | \`0\`), \`tripId\` (optional filter).
 - **Response**: \`200 OK\` returning \`{ ok: true, days, count, overdueCount, deadlines: [{ did, source, tripId, sid, docId, type, at, note, done, overdue, daysLeft }] }\`.
 
@@ -10905,7 +10828,7 @@ Validates a trip's itinerary for operational conflicts:
 - **Response**: \`200 OK\` returning \`{ ok: true, valid, errorCount, warnCount, issues: [{ code, severity, day?, route?, sid?, name, message }], costSummary }\`.
 
 #### \`POST /api/v1/trips/:id/clone-template\`
-Creates a clean undecided template draft from an existing trip: converts dated items to relative \`day\`/\`endDay\`, strips \`ticket\`/\`pass\` attachments & field logs, clears booking confirmation codes (\`conf\`), deadlines, live tracking (\`liveStatus\`/\`actualAt\`), cost \`dueDate\`/\`paidAmount\`, and share/calendar links while keeping route alternatives (\`route\`), places, menus, GPX data, estimated budget amounts, and resetting \`packing[]\` items to \`checked: false\`.
+Creates a clean undecided template draft from an existing trip: converts dated items to relative \`day\`/\`endDay\`, strips \`ticket\`/\`pass\` attachments & field logs, clears booking confirmation codes (\`conf\`), deadlines, live tracking (\`liveStatus\`/\`actualAt\`), and share/calendar links while keeping route alternatives (\`route\`), places, menus, GPX data, estimated planning costs, and resetting \`packing[]\` items to \`checked: false\`.
 - **Optional Body**: \`{ label?, versionTag? }\`.
 
 ---
@@ -11025,7 +10948,7 @@ Fetch complete trip details including all segments and notes.
 - **Method**: \`GET /api/v1/trips/:id\`
 
 ### 4. \`create_trip\`
-Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, \`travelers\`, \`budget\`, \`currency\`, \`activeRoute\`, and per-day \`dayRoutes\`).
+Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, \`travelers\`, \`currency\`, \`activeRoute\`, and per-day \`dayRoutes\`).
 - **Method**: \`POST /api/v1/trips\`
 - **Payload**:
   \`\`\`json
@@ -11036,7 +10959,6 @@ Create a new multi-day trip container (supports fixed dates, \`dateUndecided: tr
     "end": "2026-10-20",
     "currency": "JPY",
     "travelers": 4,
-    "budget": 180000,
     "activeRoute": "sunny",
     "dayRoutes": { "2026-10-16": "rain" },
     "label": "Tokyo Autumn Voyage",
@@ -11051,7 +10973,7 @@ Lock a departure date on an undecided multi-day draft trip and automatically map
 - **Payload**: \`{ "start": "2026-11-10" }\` (optional \`"end"\`).
 
 ### 5. \`update_trip\`
-Modify trip dates (e.g. extend \`end\`), destination, \`travelers\`, \`budget\`, \`currency\`, \`activeRoute\`, per-day \`dayRoutes\` (merges keys; pass \`""\` per day or \`null\` to clear), notes, timezone, or photo.
+Modify trip dates (e.g. extend \`end\`), destination, \`travelers\`, \`currency\`, \`activeRoute\`, per-day \`dayRoutes\` (merges keys; pass \`""\` per day or \`null\` to clear), notes, timezone, or photo.
 - **Method**: \`PUT /api/v1/trips/:id\`
 
 ### 6. \`delete_trip\`
@@ -11208,7 +11130,7 @@ On-demand search of Taiwan Tourism Administration Open Data (\`media.taiwan.net.
 - **Methods**: \`GET /api/v1/taiwan/travel?type=Attraction|Activity|Trail|Bicycle|Restaurant|Hotel&q=&sort=id&dir=descending\`, \`GET /api/v1/taiwan/travel/detail?id=attraction_...\`, \`GET /api/v1/taiwan/photo?q=\`
 
 ### 28. \`manage_deadlines\`
-Query upcoming and overdue deadlines across all trips, unpaid cost due dates, and traveler document expiry warnings, or create/toggle/delete deadlines.
+Query upcoming and overdue deadlines across all trips and traveler document expiry warnings, or create/toggle/delete deadlines.
 - **Methods**: \`GET /api/v1/deadlines?days=30\`, \`POST /api/v1/deadlines\`, \`PATCH /api/v1/deadlines/:did\`, \`DELETE /api/v1/deadlines/:did\`
 
 ### 29. \`manage_documents\`
@@ -11223,10 +11145,10 @@ Check itinerary feasibility before travel (time overlaps excluding multi-day hot
 Read or update per-trip collapsible packing checklist items (\`packing[]\`).
 - **Methods**: \`GET /api/v1/trips/:id/packing\`, \`PUT /api/v1/trips/:id/packing\`
 - **Supported Categories**: \`intl\` (passport/eSIM/adapter), \`women\` (feminine care, ≦100ml skincare/makeup), \`drive\` (car rental license + IDP/JP translation, driver's physical credit card, phone mount/charger), \`ski\` (goggles, waterproof gloves, padded shorts/knee guards, merino ski socks, thermal base layers, warmers), \`hike\`, \`beach\` (reef-safe sunscreen, waterproof pouch, rash guard, seasickness meds), \`family\`, \`baby\` (diapers, formula thermos, thermometer/fever meds, compact stroller), \`senior\` (+3 extra days chronic Rx meds, folding cane/knee brace), \`work\` (GaN charger, batteries/SD cards, VPN/2FA).
-- **Mandatory Proactive Questioning**: Before writing a trip's packing list or final budget split, **proactively ask the user**: (1) total party size (\`travelers\`), (2) who is going (genders / women, children, infants, seniors, dietary/medical needs), and (3) planned transport or activities (car rental, skiing/snow, hiking, beach/water sports).
+- **Mandatory Proactive Questioning**: Before writing a trip's packing list or per-person budget estimates, **proactively ask the user**: (1) total party size (\`travelers\`), (2) who is going (genders / women, children, infants, seniors, dietary/medical needs), and (3) planned transport or activities (car rental, skiing/snow, hiking, beach/water sports).
 
 ### 32. \`clone_trip_template\`
-Save any trip as a reusable undecided multi-day template draft (preserves routes/GPX/menus, strips specific dates/bookings/costs, resets packing checkboxes).
+Save any trip as a reusable undecided multi-day template draft (preserves routes/GPX/menus, strips specific dates/confirmations/costs, resets packing checkboxes).
 - **Method**: \`POST /api/v1/trips/:id/clone-template\`
 
 ### 33. \`manage_share_link\`
@@ -11237,9 +11159,10 @@ Create, configure privacy/expiry (\`hideSensitive\`, \`expiresDays\`, \`expiresA
 
 ## Operational Guidelines for Agents
 - **ALWAYS check latest API/Skill before calling**: At the start of every task/invocation, call \`GET /api/v1/status\`. If \`version\` or \`capabilities\` has changed since your cached instructions, **immediately re-fetch** \`/llms.txt\`, \`/skill.md\`, and \`/llms-full.txt\` (\`docs.llmsTxt\` / \`docs.skillMd\` / \`docs.llmsFullTxt\`) before making other API calls.
+- **STRICTLY NO BOOKKEEPING / NO BUDGET CAP ("預算剩 X" / \`paidAmount\` / \`status: unpaid\`)**: 888travel intentionally removed payment bookkeeping and trip budget ceilings. NEVER set or report \`trip.budget\`, \`budgetRemaining\`, \`paidAmount\`, \`unpaid\`, or "預算剩 X". Only record planning-stage cost estimates (\`amount\` or \`perPerson\` × \`pax\`, destination \`currency\`, and \`paymentMethod: "cash_only"\` when local cash is required) so planners see clean Day/Trip subtotals, live \`≈ NT$\` equivalents, and local cash reserves.
 - **ALWAYS proactively ask who is traveling & generate tailored packing gear**: Do NOT assume everyone is a solo adult male backpacker. Ask the user **"有幾位旅伴？有哪些身分（例如女性友人、小孩、嬰幼兒、長輩）？會不會自駕租車、滑雪、登山或玩水？"** so you set \`trip.travelers\`, per-person \`cost\`, and push tailored \`PUT /api/v1/trips/:id/packing\` items (covering \`women\`, \`drive\`, \`ski\`, \`beach\`, \`baby\`, \`senior\`, \`hike\`, \`intl\`, etc.).
 - When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\` (set \`timezone\`, \`homeTimezone\`, \`travelers\`, and destination \`currency\` for international travel).
-- Always query \`GET /api/v1/deadlines?days=30\` when asked what needs action soon, and record critical booking/permit dates in \`deadlines[]\` while keeping \`segment.cost\` focused on clean travel-planning estimates (\`amount\` or \`perPerson\`×\`pax\`, \`currency\`, \`paymentMethod: "cash_only"\`).
+- Always query \`GET /api/v1/deadlines?days=30\` when asked what needs action soon, and record critical booking/permit dates in \`deadlines[]\`.
 - After building or modifying a multi-stop itinerary, call \`POST /api/v1/trips/:id/validate\` to catch timing overlaps, sunset darkness risks on GPX hikes, or passport/license expiry issues.
 - For hiking or scenic trails, attach \`videoUrl\` (YouTube or trail video link) alongside \`.gpx\` data when available; for attractions/museums, attach tickets (\`kind: "ticket"\` or \`"pass"\`).
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
