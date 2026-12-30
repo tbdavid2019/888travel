@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.5";
+const API_VERSION = "2026.12.30.6";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1696,6 +1696,8 @@ export default {
             "cost_tracking",
             "per_person_budget_rollups",
             "cash_only_reminder",
+            "local_currency_fx_conversion",
+            "destination_tip_culture",
             "documents_expiry",
             "share_privacy_ttl",
             "readonly_share_timeline",
@@ -6849,22 +6851,18 @@ function tripToMarkdown(t) {
   if (t.currency) lines.push(`- **Currency**: \`${t.currency}\``);
   if (t.travelers > 0) lines.push(`- **Travelers**: ${t.travelers} 人`);
   const costSum = computeTripCostSummary(t);
-  if (costSum.budget != null) {
-    lines.push(`- **Trip Budget Cap**: ${costSum.budgetCurrency || t.currency || "TWD"} ${costSum.budget}`);
-  }
   if (costSum.hasCosts) {
     const cStr = Object.values(costSum.byCurrency).map((c) => {
-      let s = `${c.currency} ${c.total} (Paid ${c.paid}, Due ${c.remaining})`;
-      if (c.perPersonTotal != null) s += ` [~${c.currency} ${c.perPersonTotal}/person]`;
-      if (c.budgetRemaining != null) s += ` [Budget ${c.budgetRemaining >= 0 ? `left ${c.budgetRemaining}` : `over ${Math.abs(c.budgetRemaining)}`}]`;
-      return s;
+      let cs = `${c.currency} ${c.total}`;
+      if (c.perPersonTotal != null) cs += ` (~${c.currency} ${c.perPersonTotal}/person)`;
+      return cs;
     }).join(" · ");
-    lines.push(`- **Payments & Total**: ${cStr}`);
+    lines.push(`- **Estimated Cost**: ${cStr}`);
   }
   if (costSum.cashOnlyCount > 0) {
     const cashC = Object.entries(costSum.cashOnlyByCurrency || {}).map(([cur, amt]) => `${cur} ${amt}`).join(" · ");
     const cashNames = (costSum.cashOnlySegments || []).map((x) => x.name).filter(Boolean).join(", ");
-    lines.push(`- **Cash Only Reminder (💵 僅收現金)**: ${costSum.cashOnlyCount} stops${cashC ? ` · Prepare ${cashC}` : ""}${cashNames ? ` (${cashNames})` : ""}`);
+    lines.push(`- **Cash Only Reminder (💵 僅收現金)**: ${costSum.cashOnlyCount} stops${cashC ? ` · Cash ${cashC}` : ""}${cashNames ? ` (${cashNames})` : ""}`);
   }
   const dayCostKeys = Object.keys(costSum.days || {}).sort();
   if (dayCostKeys.length) {
@@ -8132,10 +8130,9 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     if (!hideSens) {
       const bits = [];
       if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) bits.push('🔑 ' + hesc(s.conf));
-      if (sc && (sc.amount > 0 || sc.paidAmount > 0)) {
-        const rem = Math.max(0, Math.round((sc.amount - sc.paidAmount) * 100) / 100);
+      if (sc && sc.amount > 0) {
         const ppTxt = (sc.perPerson != null && sc.pax > 1) ? (' (' + sc.perPerson + '×' + sc.pax + '人)') : '';
-        bits.push('💰 ' + hesc(sc.currency) + ' ' + sc.amount + ppTxt + (sc.status === "paid" ? " · 已付" : (sc.status === "refunded" ? " · 已退款" : (rem > 0 ? (" · 待付 " + rem) : ""))));
+        bits.push('💰 ' + hesc(sc.currency) + ' ' + Math.round(sc.amount).toLocaleString() + ppTxt);
       }
       if (sc && sc.note) bits.push('💬 ' + hesc(sc.note));
       if (bits.length) metaSensHtml = '<div class="a" style="margin-top:4px;font-family:var(--mono);font-size:13.5px">' + bits.join(' · ') + '</div>';
@@ -8704,16 +8701,16 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '<div class="hero-fg">'
     + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + heroToTxt) + '</span>'
     + (normTripTravelers(t.travelers ?? t.pax) > 1 ? ('<span class="route-chip">👥 ' + normTripTravelers(t.travelers ?? t.pax) + '人</span>') : '')
-    + (!hideSens ? '<span class="route-chip" id="shareCostChip"' + ((shareCostSum.hasCosts || shareCostSum.budget != null) ? '' : ' style="display:none"') + '>'
+    + (!hideSens ? '<span class="route-chip" id="shareCostChip"' + (shareCostSum.hasCosts ? '' : ' style="display:none"') + '>'
         + (shareCostSum.hasCosts
-            ? ('💰 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + c.total + (c.perPersonTotal != null ? ' (每人' + c.perPersonTotal + ')' : '') + (c.budgetRemaining != null ? (c.budgetRemaining >= 0 ? ' · 預算剩' + c.budgetRemaining : ' · 超預算' + Math.abs(c.budgetRemaining)) : '') + (c.remaining > 0 ? ' · 待付' + c.remaining : '')).join(' · ')))
-            : (shareCostSum.budget != null ? ('💰 預算上限 ' + hesc(shareCostSum.budgetCurrency || 'TWD') + ' ' + shareCostSum.budget) : ''))
+            ? ('💰 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + Math.round(c.total).toLocaleString() + (c.perPersonTotal != null ? ' · 每人 ' + Math.round(c.perPersonTotal).toLocaleString() : '')).join(' · ')))
+            : '')
         + '</span>' : '')
     + '<span class="route-chip cash" id="shareCashChip"' + (shareCostSum.cashOnlyCount > 0 ? '' : ' style="display:none"') + '>'
       + (shareCostSum.cashOnlyCount > 0
           ? (!hideSens && Object.keys(shareCostSum.cashOnlyByCurrency || {}).length
-              ? ('💵 需備現金 ' + hesc(Object.entries(shareCostSum.cashOnlyByCurrency).map(([cur, amt]) => cur + ' ' + amt).join(' · ')) + ' (' + shareCostSum.cashOnlyCount + '處)')
-              : ('💵 ' + shareCostSum.cashOnlyCount + ' 處僅收現金'))
+              ? ('💵 現金 ' + hesc(Object.entries(shareCostSum.cashOnlyByCurrency).map(([cur, amt]) => cur + ' ' + Math.round(amt).toLocaleString()).join(' · ')))
+              : ('💵 ' + shareCostSum.cashOnlyCount + '處僅收現金'))
           : '')
       + '</span>'
     + (hideSens ? '<span class="route-chip">🔒 隱私分享</span>' : '')
@@ -8723,6 +8720,24 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + heroRouteVizHtml
     + '<h1>' + hesc(t.label || t.to || "Trip") + '</h1>'
     + '<p class="hero-sub">' + dateLabel + (t.timezone ? " · " + hesc(t.timezone) : "") + '</p>'
+    + (function(){
+        const curU = String(t.currency || "").toUpperCase();
+        const toL = String(t.to || "").toLowerCase(), tzL = String(t.timezone || "").toLowerCase();
+        let tip = "";
+        if (curU === "JPY" || /tokyo|osaka|kyoto|okinawa|hokkaido|sapporo|fukuoka|東京|大阪|京都|沖繩|北海道|日本/.test(toL) || tzL === "asia/tokyo") tip = "🇯🇵 日本無小費文化：不需另給小費（部分居酒屋收お通し小菜費）";
+        else if (curU === "KRW" || /seoul|busan|jeju|首爾|釜山|濟州|韓國/.test(toL) || tzL === "asia/seoul") tip = "🇰🇷 韓國無小費文化：餐廳與計程車均免給小費";
+        else if (curU === "USD" || /new york|los angeles|san francisco|seattle|honolulu|guam|美國|紐約|洛杉磯|舊金山|夏威夷/.test(toL)) tip = "🇺🇸 美國小費文化：餐廳約 15–20%、房務/行李 US$2–5（建議備現鈔）";
+        else if (curU === "CAD" || /vancouver|toronto|溫哥華|多倫多|加拿大/.test(toL)) tip = "🇨🇦 加拿大小費文化：餐廳約 15–18%、房務 CA$2–5";
+        else if (curU === "GBP" || /london|英國|倫敦/.test(toL) || tzL === "europe/london") tip = "🇬🇧 英國：餐廳多含 12.5% 服務費；若未加收可給 10–12%";
+        else if (curU === "CHF" || /zurich|switzerland|瑞士/.test(toL) || tzL === "europe/zurich") tip = "🇨🇭 瑞士：帳單已含服務費，通常只需湊整免找零";
+        else if (curU === "EUR" || /paris|rome|milan|madrid|barcelona|lisbon|porto|munich|amsterdam|vienna|athens|prague|法國|巴黎|德國|義大利|西班牙|葡萄牙|荷蘭|奧地利|希臘/.test(toL)) tip = "🇪🇺 歐洲：無強制小費，滿意可湊整或給 5–10%（先看帳單是否含服務費）";
+        else if (curU === "THB" || /bangkok|chiang mai|phuket|曼谷|清邁|普吉|泰國/.test(toL) || tzL === "asia/bangkok") tip = "🇹🇭 泰國建議給小額紙鈔小費：按摩 / 房務 ฿20–100（勿給硬幣）";
+        else if (curU === "VND" || /hanoi|ho chi minh|da nang|河內|胡志明|峴港|富國島|越南/.test(toL)) tip = "🇻🇳 越南小額小費：按摩 / 導遊 / 房務可給 ₫20,000–50,000 紙鈔";
+        else if (curU === "HKD" || curU === "MOP" || /hong kong|macau|香港|澳門/.test(toL)) tip = "🇭🇰 港澳：餐廳多已加收 10% 服務費，無須額外給小費";
+        else if (curU === "SGD" || /singapore|新加坡/.test(toL)) tip = "🇸🇬 新加坡：餐廳已含 10% 服務費，免另給小費";
+        else if (curU === "AUD" || curU === "NZD" || /sydney|melbourne|澳洲|紐西蘭/.test(toL)) tip = "🇦🇺 紐澳：非強制小費，高級餐廳可視服務給 ~10%";
+        return tip ? ('<p class="hero-sub" style="margin-top:6px;color:#FCD34D;font-size:14px">💡 ' + hesc(tip) + '</p>') : '';
+      })()
     + '</div>'
     + '<div class="telemetry">'
     + '<div class="tele-card"><div class="tele-k"><span>🕒 目的地真實時間</span><span id="tzLabel">' + hesc(t.timezone || "Asia/Taipei") + '</span></div><div class="tele-v" id="liveClock">--:--:--</div><div class="tele-sub" id="dualClockSub"></div><div class="tele-sub" id="liveNext">讀取行程時間軸…</div></div>'
@@ -8811,6 +8826,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '  });'
     + '  recomputeShareBudget();'
     + '}'
+    + 'function _sTwdMap(m){var r=window._shareFxRates,ks=Object.keys(m||{}),sum=0;for(var i=0;i<ks.length;i++){var k=ks[i],v=typeof m[k]==="number"?m[k]:(m[k]&&m[k].t)||0;if(!v)continue;if(k==="TWD"){sum+=v;continue;}if(!r||!(r[k]>0))return null;sum+=v/r[k];}return sum>0?Math.round(sum):null;}'
     + 'function recomputeShareBudget(){'
     + '  var tripByCur={},cashByCur={},cashTotalCnt=0;'
     + '  document.querySelectorAll(".tl-day-sec").forEach(function(sec){'
@@ -8858,7 +8874,10 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '      var dKeys=Object.keys(dCur);'
     + '      if(!TRIP.hideSens&&dKeys.length){'
     + '        var hasCashAmt=dKeys.some(function(k){return (dCash[k]||0)>0;});'
-    + '        var dTxt=dKeys.map(function(k){return k+" "+Math.round(dCur[k].t).toLocaleString()+(dCash[k]?(" (💵現金"+Math.round(dCash[k]).toLocaleString()+")"):"");}).join(" · ");'
+    + '        var dForeign=dKeys.some(function(k){return k!=="TWD";});'
+    + '        var dTwd=dForeign?_sTwdMap(dCur):null;'
+    + '        var dTxt=dKeys.map(function(k){return k+" "+Math.round(dCur[k].t).toLocaleString()+(dCash[k]?(" (現金 "+Math.round(dCash[k]).toLocaleString()+")"):"");}).join(" · ");'
+    + '        if(dTwd!=null)dTxt+=" (≈ NT$"+dTwd.toLocaleString()+")";'
     + '        if(!hasCashAmt&&dCashCnt>0)dTxt+=" · 💵 "+dCashCnt+"處僅現金";'
     + '        dEl.textContent="· 💰 本日 "+dTxt;'
     + '      } else if(dCashCnt>0){dEl.textContent="· 💵 "+dCashCnt+"處僅現金";}'
@@ -8869,23 +8888,28 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '  if(cChip&&!TRIP.hideSens){'
     + '    var cKeys=Object.keys(tripByCur);'
     + '    if(cKeys.length){'
-    + '      var pax=Number(TRIP.travelers||0),bgt=TRIP.budget,bCur=(TRIP.currency||"TWD").toUpperCase();'
-    + '      cChip.textContent="💰 "+cKeys.map(function(k){'
-    + '        var v=tripByCur[k],s=k+" "+Math.round(v.t).toLocaleString();'
-    + '        if(pax>1)s+=" (每人"+Math.round(v.t/pax).toLocaleString()+")";'
-    + '        if(bgt!=null&&k===bCur){var df=Math.round(bgt-v.t);s+=(df>=0?(" · 預算剩"+df.toLocaleString()):(" · 超預算"+Math.abs(df).toLocaleString()));}'
-    + '        if(v.r>0)s+=" · 待付"+Math.round(v.r).toLocaleString();'
-    + '        return s;'
-    + '      }).join(" · ");'
+    + '      var pax=Number(TRIP.travelers||0),cForeign=cKeys.some(function(k){return k!=="TWD";}),cTwd=cForeign?_sTwdMap(tripByCur):null;'
+    + '      if(cKeys.length===1){'
+    + '        var ck0=cKeys[0],cv0=tripByCur[ck0],cs="💰 "+ck0+" "+Math.round(cv0.t).toLocaleString();'
+    + '        if(ck0!=="TWD"&&cTwd!=null)cs+=" (≈ NT$"+cTwd.toLocaleString()+")";'
+    + '        if(pax>1)cs+=" · 每人 "+(ck0!=="TWD"?(ck0+" "):"")+Math.round(cv0.t/pax).toLocaleString();'
+    + '        cChip.textContent=cs;'
+    + '      } else {'
+    + '        var cs="💰 "+cKeys.map(function(k){return k+" "+Math.round(tripByCur[k].t).toLocaleString();}).join(" + ");'
+    + '        if(cTwd!=null)cs+=" · 共約 NT$"+cTwd.toLocaleString();'
+    + '        if(pax>1&&cTwd!=null)cs+=" · 每人 NT$"+Math.round(cTwd/pax).toLocaleString();'
+    + '        cChip.textContent=cs;'
+    + '      }'
     + '      cChip.style.display="";'
-    + '    } else if(TRIP.budget!=null){cChip.textContent="💰 預算上限 "+(TRIP.currency||"TWD")+" "+Math.round(TRIP.budget).toLocaleString();cChip.style.display="";}'
-    + '    else{cChip.style.display="none";}'
+    + '    } else {cChip.style.display="none";}'
     + '  }'
     + '  var cashChip=document.getElementById("shareCashChip");'
     + '  if(cashChip){'
     + '    if(cashTotalCnt>0){'
-    + '      var ck=Object.keys(cashByCur);'
-    + '      cashChip.textContent=(!TRIP.hideSens&&ck.length)?("💵 需備現金 "+ck.map(function(k){return k+" "+Math.round(cashByCur[k]).toLocaleString();}).join(" · ")+" ("+cashTotalCnt+"處)"):("💵 "+cashTotalCnt+" 處僅收現金");'
+    + '      var ck=Object.keys(cashByCur),kForeign=ck.some(function(k){return k!=="TWD";}),kTwd=kForeign?_sTwdMap(cashByCur):null;'
+    + '      var cLine=ck.map(function(k){return k+" "+Math.round(cashByCur[k]).toLocaleString();}).join(" + ");'
+    + '      if(kTwd!=null)cLine+=(ck.length===1?(" (≈ NT$"+kTwd.toLocaleString()+")"):(" · 約 NT$"+kTwd.toLocaleString()));'
+    + '      cashChip.textContent=(!TRIP.hideSens&&ck.length)?("💵 現金 "+cLine):("💵 "+cashTotalCnt+"處僅收現金");'
     + '      cashChip.style.display="";'
     + '    } else {cashChip.style.display="none";}'
     + '  }'
@@ -9011,10 +9035,13 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + 'updateClock();setInterval(updateClock,1000);'
     + 'var CC_CUR={JP:"JPY",KR:"KRW",US:"USD",CA:"CAD",GB:"GBP",TH:"THB",VN:"VND",ID:"IDR",MY:"MYR",SG:"SGD",HK:"HKD",MO:"MOP",CN:"CNY",AU:"AUD",NZ:"NZD",CH:"CHF",NO:"NOK",SE:"SEK",DK:"DKK",FR:"EUR",DE:"EUR",IT:"EUR",ES:"EUR",PT:"EUR",NL:"EUR",BE:"EUR",AT:"EUR",GR:"EUR",FI:"EUR",IE:"EUR",TW:"TWD"};'
     + 'async function loadFx(cur){'
-    + '  cur=String(cur||"").toUpperCase();if(!cur||cur==="TWD")return;'
+    + '  cur=String(cur||"").toUpperCase();'
     + '  try{'
     + '    var r=await fetch("https://open.er-api.com/v6/latest/TWD");if(!r.ok)return;'
-    + '    var d=await r.json();if(!d||!d.rates||!d.rates[cur])return;'
+    + '    var d=await r.json();if(!d||!d.rates)return;'
+    + '    window._shareFxRates=d.rates;'
+    + '    if(typeof recomputeShareBudget==="function")recomputeShareBudget();'
+    + '    if(!cur||cur==="TWD"||!d.rates[cur])return;'
     + '    var twdToCur=d.rates[cur],curToTwd=1/twdToCur;'
     + '    var card=document.getElementById("fxCard"),txt=document.getElementById("fxRateTxt"),fInp=document.getElementById("fxForInp"),tInp=document.getElementById("fxTwdInp"),lbl=document.getElementById("fxCurLbl");'
     + '    if(!card||!fInp||!tInp)return;'
@@ -9027,7 +9054,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '    card.classList.add("show");'
     + '  }catch(e){}'
     + '}'
-    + 'if(TRIP.currency)loadFx(TRIP.currency);'
+    + '(function(){var fc=TRIP.currency&&String(TRIP.currency).toUpperCase()!=="TWD"?TRIP.currency:"";if(!fc){document.querySelectorAll("[data-cost-cur]").forEach(function(el){var c=el.getAttribute("data-cost-cur");if(c&&c!=="TWD"&&!fc)fc=c;});}if(fc)loadFx(fc);})();'
     + 'function wIcon(c){c=+c;if(c===0)return"☀️";if(c<=3)return"⛅";if(c<=48)return"🌫️";if(c<=67)return"🌧️";if(c<=77)return"❄️";if(c<=82)return"🌦️";if(c<=86)return"🌨️";return"⛈️";}'
     + 'function wDesc(c){c=+c;if(c===0)return"晴朗";if(c<=2)return"多雲時晴";if(c===3)return"陰天多雲";if(c<=48)return"起霧";if(c<=55)return"毛毛雨";if(c<=67)return"下雨";if(c<=77)return"降雪";if(c<=82)return"陣雨";return"雷雨";}'
     + 'async function geoSearch(q,lang){try{var r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language="+(lang||"zh")+"&name="+encodeURIComponent(q));if(!r.ok)return null;var d=await r.json();return (d.results&&d.results[0])||null;}catch(e){return null;}}'
@@ -10153,17 +10180,17 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 14. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
 15. **Reference Links, Trail Videos, Pre-Orders & Field Logs**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), attach YouTube/video trail links (\`videoUrl\`), record post-visit lessons/avoid notes with voice/video media (\`POST\`/\`DELETE /api/v1/trips/:id/logs\`), pre-select restaurant dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export Markdown (\`GET /api/v1/trips/:id/export\`).
 16. **Deadlines Radar & Document Expiry**: Track lottery dates, free-cancel cutoffs, payment dues, check-in openings, and entry permits via \`deadlines[]\` on Trip & Segment plus personal passport/driver license/insurance expiry via \`/api/v1/documents\` (alerts <6-month passport validity on international trips and feeds \`/cal.ics\`).
-17. **Travelers, Budget Caps, Cash-Only Reminder & Daily/Trip Rollups**: Set \`trip.travelers\` & \`trip.budget\`, plus \`segment.cost\` (\`amount\`, \`perPerson\`, \`pax\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`, \`paidAmount\`, \`currency\`, \`status\`, \`dueDate\`) for route-aware per-day subtotals (\`costSummary.days\`), per-person totals, whole-trip rollups, and \`💵 Cash Only\` cash-reserve reminders (even when \`amount\` is 0); unpaid \`dueDate\` auto-surfaces in \`GET /api/v1/deadlines\`.
+17. **Travelers, Local Currency FX, Cash-Only Reminder & Daily/Trip Rollups**: Set \`trip.travelers\` & local \`trip.currency\`, plus \`segment.cost\` (\`amount\`, \`perPerson\`, \`pax\`, \`currency\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`) for route-aware per-day subtotals (\`costSummary.days\`), per-person splits, whole-trip rollups with automatic TWD conversion, and \`💵 Cash Only\` local-cash reminders (even when \`amount\` is 0).
 18. **Feasibility Validation & Template Cloning**: Run \`POST /api/v1/trips/:id/validate\` to detect time overlaps (excluding multi-day hotel spans), hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, and optional Google Places opening-hours conflicts; clone any completed trip into a clean undecided draft via \`POST /api/v1/trips/:id/clone-template\`.
 19. **Read-Only Companion Share Privacy, TTL & Offline Bundles**: Configure \`hideSensitive\` (hides cost/confirmation codes/ticket files while preserving \`💵 Cash Only\` reminders) and \`expiresDays\`/\`expiresAt\` (HTTP 410 after expiry) or revoke via \`POST /api/v1/trips/:id/share\`; both Web App and \`/t/:token\` support 1-click offline package caching (\`sw.js\`).
-20. **Collapsible Packing Checklist**: Manage per-trip packing lists (\`trip.packing[]\`) via \`GET\`/\`PUT /api/v1/trips/:id/packing\` with Hiking, International, and Family presets.
+20. **Smart Role-Aware Packing Checklist (Proactively Ask First!)**: Manage per-trip packing lists (\`trip.packing[]\`) via \`GET\`/\`PUT /api/v1/trips/:id/packing\`. Built-in categories cover \`intl\`, \`women\` (feminine care, ≦100ml skincare/makeup), \`drive\` (car rental license/IDP, physical card, car mount/charger), \`ski\` (goggles, waterproof gloves, pads, thermal layers, hand warmers), \`hike\`, \`beach\`, \`family\`, \`baby\`, \`senior\` (extra chronic Rx meds, cane/knee support), and \`work\`. **ALWAYS proactively ask the user how many travelers, their roles/identities/genders/ages (e.g., women, kids, infants, seniors), and special activities (car rental, skiing, hiking, beach)** before populating \`packing[]\` and setting \`trip.travelers\`.
 21. **Google Maps Navigation & Route URL Normalization**: Always supply \`query=<name_or_address>\` alongside \`query_place_id\` on \`/maps/search/?api=1\`; server & UI automatically repair omitted \`query=\` on read/write/share and convert \`"Origin → Destination"\` legs into \`/maps/dir/?api=1&origin=...&destination=...\` links.
 
 ## Web App & Share Page Built-in Features (Frontend + \`/t/:token\`)
 Before assuming a capability is missing from 888travel, note that the PWA (\`/app\`) and Read-Only Share Page (\`/t/:token\`) ALREADY include:
 - **Weather & Rain Auto-Switch**: Live Open-Meteo hourly weather forecasts per day with automatic heavy-rain detection and 1-click switch to the day's rain route (\`dayRoutes\`).
 - **Focus Mode & Today Live Mode**: Dedicated \`/app/trip/:id\` Focus view for single-trip focus (even with 20+ trips), \`/app/today\` live departure mode with \`done\`/\`skipped\` status, non-destructive \`+15m/+30m\` delay shift, and instant ticket/QR preview.
-- **Dual-Timezone Live Clock & TWD/FX Calculator**: Side-by-side home vs destination real-time clocks and live exchange rate converter.
+- **Dual-Timezone Live Clock, Auto TWD Conversion & Tip Etiquette**: Side-by-side home vs destination real-time clocks, live exchange rate converter, automatic foreign-to-TWD conversion on trip/day/cash totals, and destination-specific tipping culture reminders.
 - **GPX Analytics & Waiter Mode**: Interactive elevation profile, DIN 33466 hiking estimate, Effort Point (\`EP\` / \`EP/H\`), plus a high-contrast Waiter Mode display for pre-ordered restaurant dishes.
 - **Read-Only Interactive Timeline & Offline Cache**: \`/t/:token\` renders a chronological Alternating Timeline with live weather, real-time clocks, privacy masking (\`hideSensitive\`), and a \`📥 離線打包\` offline cache button for signal-free mountain areas.
 
@@ -10463,6 +10490,8 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "cost_tracking",
     "per_person_budget_rollups",
     "cash_only_reminder",
+    "local_currency_fx_conversion",
+    "destination_tip_culture",
     "documents_expiry",
     "share_privacy_ttl",
     "readonly_share_timeline",
@@ -10885,6 +10914,8 @@ Creates a clean undecided template draft from an existing trip: converts dated i
 
 #### \`GET /api/v1/trips/:id/packing\` & \`PUT /api/v1/trips/:id/packing\`
 Read or replace \`trip.packing[]\` (\`{ packing: [{ id?, name, category?, checked }] }\`).
+- **Role & Activity Categories**: \`intl\` (passport/eSIM/adapter), \`women\` (feminine care, <=100ml skincare/makeup, lip/hair care), \`drive\` (car rental license + IDP/JP translation, driver's physical credit card, phone mount/charger), \`ski\` (goggles, waterproof gloves, padded shorts/knee guards, wool ski socks, thermal base layers, warmers), \`hike\`, \`beach\` (reef-safe sunscreen, waterproof pouch, rash guard, seasickness meds), \`family\`, \`baby\` (diapers, formula thermos, fever meds, compact stroller), \`senior\` (+3 days chronic Rx meds, folding cane/knee brace), \`work\` (GaN charger, batteries, VPN/2FA).
+- **Agent Rule**: **ALWAYS proactively ask** how many travelers, who is traveling (genders, kids, infants, seniors), and planned activities/transport (car rental, skiing, hiking, beach) before setting \`travelers\` and generating tailored \`packing[]\` items.
 
 #### \`POST /api/v1/trips/:id/share\`
 Creates, updates, or revokes a read-only companion timeline link (\`/t/:token\`).
@@ -11052,8 +11083,7 @@ Add itinerary items to a trip (supports \`route\`, \`unscheduled\`, \`spots\`, \
         "perPerson": 1600,
         "pax": 4,
         "currency": "JPY",
-        "paymentMethod": "cash_only",
-        "status": "unpaid"
+        "paymentMethod": "cash_only"
       },
       "fallback": {
         "name": "Kyushu Jangara Ginza",
@@ -11192,6 +11222,8 @@ Check itinerary feasibility before travel (time overlaps excluding multi-day hot
 ### 31. \`manage_packing\`
 Read or update per-trip collapsible packing checklist items (\`packing[]\`).
 - **Methods**: \`GET /api/v1/trips/:id/packing\`, \`PUT /api/v1/trips/:id/packing\`
+- **Supported Categories**: \`intl\` (passport/eSIM/adapter), \`women\` (feminine care, ≦100ml skincare/makeup), \`drive\` (car rental license + IDP/JP translation, driver's physical credit card, phone mount/charger), \`ski\` (goggles, waterproof gloves, padded shorts/knee guards, merino ski socks, thermal base layers, warmers), \`hike\`, \`beach\` (reef-safe sunscreen, waterproof pouch, rash guard, seasickness meds), \`family\`, \`baby\` (diapers, formula thermos, thermometer/fever meds, compact stroller), \`senior\` (+3 extra days chronic Rx meds, folding cane/knee brace), \`work\` (GaN charger, batteries/SD cards, VPN/2FA).
+- **Mandatory Proactive Questioning**: Before writing a trip's packing list or final budget split, **proactively ask the user**: (1) total party size (\`travelers\`), (2) who is going (genders / women, children, infants, seniors, dietary/medical needs), and (3) planned transport or activities (car rental, skiing/snow, hiking, beach/water sports).
 
 ### 32. \`clone_trip_template\`
 Save any trip as a reusable undecided multi-day template draft (preserves routes/GPX/menus, strips specific dates/bookings/costs, resets packing checkboxes).
@@ -11205,8 +11237,9 @@ Create, configure privacy/expiry (\`hideSensitive\`, \`expiresDays\`, \`expiresA
 
 ## Operational Guidelines for Agents
 - **ALWAYS check latest API/Skill before calling**: At the start of every task/invocation, call \`GET /api/v1/status\`. If \`version\` or \`capabilities\` has changed since your cached instructions, **immediately re-fetch** \`/llms.txt\`, \`/skill.md\`, and \`/llms-full.txt\` (\`docs.llmsTxt\` / \`docs.skillMd\` / \`docs.llmsFullTxt\`) before making other API calls.
-- When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\` (set \`timezone\`, \`homeTimezone\`, and \`currency\` for international travel).
-- Always query \`GET /api/v1/deadlines?days=30\` when asked what needs action soon, and record payment balances in \`segment.cost\` (\`amount\`, \`paidAmount\`, \`currency\`, \`status\`, \`dueDate\`) + critical dates in \`deadlines[]\`.
+- **ALWAYS proactively ask who is traveling & generate tailored packing gear**: Do NOT assume everyone is a solo adult male backpacker. Ask the user **"有幾位旅伴？有哪些身分（例如女性友人、小孩、嬰幼兒、長輩）？會不會自駕租車、滑雪、登山或玩水？"** so you set \`trip.travelers\`, per-person \`cost\`, and push tailored \`PUT /api/v1/trips/:id/packing\` items (covering \`women\`, \`drive\`, \`ski\`, \`beach\`, \`baby\`, \`senior\`, \`hike\`, \`intl\`, etc.).
+- When planning an entire itinerary, first call \`GET /api/v1/trips\` to find if a trip already exists for the dates, or create one using \`POST /api/v1/trips\` (set \`timezone\`, \`homeTimezone\`, \`travelers\`, and destination \`currency\` for international travel).
+- Always query \`GET /api/v1/deadlines?days=30\` when asked what needs action soon, and record critical booking/permit dates in \`deadlines[]\` while keeping \`segment.cost\` focused on clean travel-planning estimates (\`amount\` or \`perPerson\`×\`pax\`, \`currency\`, \`paymentMethod: "cash_only"\`).
 - After building or modifying a multi-stop itinerary, call \`POST /api/v1/trips/:id/validate\` to catch timing overlaps, sunset darkness risks on GPX hikes, or passport/license expiry issues.
 - For hiking or scenic trails, attach \`videoUrl\` (YouTube or trail video link) alongside \`.gpx\` data when available; for attractions/museums, attach tickets (\`kind: "ticket"\` or \`"pass"\`).
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.

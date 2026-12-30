@@ -2369,6 +2369,123 @@
     try{var r=await fetch("https://open.er-api.com/v6/latest/TWD");if(r.ok){var d=await r.json();if(d&&d.rates){fxTwdCache=d.rates;try{localStorage.setItem("fx_twd",JSON.stringify({t:Date.now(),r:d.rates}));}catch(e){}return d.rates;}}}catch(e){}
     return null;
   }
+  var CUR_CHOICES=[
+    ["TWD","TWD 台幣 (NT$)"],["JPY","JPY 日圓 (¥)"],["KRW","KRW 韓元 (₩)"],["USD","USD 美金 ($)"],
+    ["EUR","EUR 歐元 (€)"],["THB","THB 泰銖 (฿)"],["HKD","HKD 港幣 (HK$)"],["SGD","SGD 新加坡幣 (S$)"],
+    ["CNY","CNY 人民幣 (¥)"],["GBP","GBP 英鎊 (£)"],["VND","VND 越南盾 (₫)"],["AUD","AUD 澳幣 (A$)"],
+    ["CAD","CAD 加幣 (C$)"],["CHF","CHF 瑞士法郎"],["MOP","MOP 澳門幣"],["MYR","MYR 馬幣"],
+    ["IDR","IDR 印尼盾"],["PHP","PHP 菲律賓披索"],["NZD","NZD 紐幣"]
+  ];
+  function inferDestCurrency(tr){
+    if(tr&&tr.currency){var c=String(tr.currency).toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);if(c)return c;}
+    var s=String((tr&&tr.to)||"").toLowerCase(),tz=String((tr&&tr.timezone)||"").toLowerCase();
+    if(/(台灣|臺灣|台北|臺北|新北|桃園|新竹|苗栗|台中|臺中|彰化|南投|雲林|嘉義|台南|臺南|高雄|屏東|宜蘭|花蓮|台東|臺東|澎湖|金門|馬祖|日月潭|阿里山|清境|溪頭|太魯閣|墾丁|九份|蘭嶼|綠島|小琉球|合歡山|玉山|雪山|北大武|眠月線|taiwan|taipei|kaohsiung|taichung|tainan|hualien|taitung|nantou|chiayi|pingtung|yilan|alishan|yushan|hehuanshan|yangmingshan)/.test(s)||tz==="asia/taipei")return"TWD";
+    if(/tokyo|osaka|kyoto|fukuoka|sapporo|hokkaido|okinawa|naha|nagoya|kobe|hiroshima|karuizawa|kamakura|\b(nrt|hnd|kix|oka|cts|fuk)\b|東京|大阪|京都|福岡|北海道|沖繩|那霸|札幌|名古屋|輕井澤|箱根|日本/.test(s)||tz==="asia/tokyo")return"JPY";
+    if(/seoul|busan|jeju|incheon|\b(icn|gmp|pus|cju)\b|首爾|釜山|濟州|韓國/.test(s)||tz==="asia/seoul")return"KRW";
+    if(/bangkok|chiang mai|phuket|\b(bkk|dmk|cnx|hkt)\b|曼谷|清邁|普吉|泰國/.test(s)||tz==="asia/bangkok")return"THB";
+    if(/hong kong|\bhkg\b|香港/.test(s)||tz==="asia/hong_kong")return"HKD";
+    if(/macau|\bmfm\b|澳門/.test(s)||tz==="asia/macau")return"MOP";
+    if(/singapore|\bsin\b|新加坡/.test(s)||tz==="asia/singapore")return"SGD";
+    if(/london|\b(lhr|lgw)\b|英國|倫敦/.test(s)||tz==="europe/london")return"GBP";
+    if(/paris|rome|milan|madrid|barcelona|lisbon|porto|munich|frankfurt|amsterdam|vienna|athens|prague|zurich|switzerland|法國|巴黎|德國|義大利|羅馬|米蘭|西班牙|葡萄牙|荷蘭|奧地利|希臘|瑞士/.test(s)){
+      return(tz==="europe/zurich"||/zurich|switzerland|瑞士/.test(s))?"CHF":"EUR";
+    }
+    if(/new york|los angeles|san francisco|seattle|honolulu|guam|\b(jfk|lax|sfo|hnl)\b|vancouver|toronto|\b(yvr|yyz)\b|美國|紐約|洛杉磯|舊金山|夏威夷|關島|溫哥華|多倫多|加拿大/.test(s)||tz.indexOf("america/")===0){
+      return/vancouver|toronto|\b(yvr|yyz)\b|溫哥華|多倫多|加拿大/.test(s)?"CAD":"USD";
+    }
+    if(/shanghai|beijing|chengdu|guangzhou|shenzhen|\b(pvg|sha|pek|pkx|can|szx)\b|上海|北京|成都|廣州|深圳|中國/.test(s))return"CNY";
+    if(/hanoi|ho chi minh|da nang|phu quoc|\b(han|sgn|dad|pqc)\b|河內|胡志明|峴港|富國島|越南/.test(s))return"VND";
+    if(/sydney|melbourne|brisbane|\b(syd|mel|bne)\b|澳洲|雪梨|墨爾本/.test(s))return"AUD";
+    return"TWD";
+  }
+  function getDestTipCulture(tr){
+    if(!tr)return"";
+    var cur=inferDestCurrency(tr),s=String(tr.to||"").toLowerCase(),tz=String(tr.timezone||"").toLowerCase();
+    if((!tr.currency||cur==="TWD")&&!isIntlTripClient(tr))return"";
+    var zh=isZH();
+    if(cur==="JPY"||/tokyo|osaka|kyoto|okinawa|hokkaido|sapporo|fukuoka|東京|大阪|京都|沖繩|北海道|日本/.test(s)||tz==="asia/tokyo"){
+      return zh?"🇯🇵 日本無小費文化：不需另給小費（部分居酒屋收お通し小菜費）":"🇯🇵 Japan: No tipping culture (table charge otoshi may apply at izakayas)";
+    }
+    if(cur==="KRW"||/seoul|busan|jeju|首爾|釜山|濟州|韓國/.test(s)||tz==="asia/seoul"){
+      return zh?"🇰🇷 韓國無小費文化：餐廳與計程車均免給小費":"🇰🇷 South Korea: No tipping expected";
+    }
+    if(cur==="USD"||/new york|los angeles|san francisco|seattle|honolulu|guam|美國|紐約|洛杉磯|舊金山|夏威夷/.test(s)){
+      return zh?"🇺🇸 美國小費文化：餐廳約 15–20%、房務/行李 US$2–5（建議備現鈔）":"🇺🇸 USA tipping: 15–20% dining, $2–5 hotel/bags";
+    }
+    if(cur==="CAD"||/vancouver|toronto|溫哥華|多倫多|加拿大/.test(s)){
+      return zh?"🇨🇦 加拿大小費文化：餐廳約 15–18%、房務 CA$2–5":"🇨🇦 Canada tipping: 15–18% dining, CA$2–5 hotel";
+    }
+    if(cur==="GBP"||/london|英國|倫敦/.test(s)||tz==="europe/london"){
+      return zh?"🇬🇧 英國：餐廳多含 12.5% 服務費；若未加收可給 10–12%":"🇬🇧 UK: Check bill for 12.5% service charge; otherwise 10–12%";
+    }
+    if(cur==="CHF"||/zurich|switzerland|瑞士/.test(s)||tz==="europe/zurich"){
+      return zh?"🇨🇭 瑞士：帳單已含服務費，通常只需湊整免找零":"🇨🇭 Switzerland: Service included; rounding up is appreciated";
+    }
+    if(cur==="EUR"||/paris|rome|milan|madrid|barcelona|lisbon|porto|munich|amsterdam|vienna|athens|prague|法國|巴黎|德國|義大利|西班牙|葡萄牙|荷蘭|奧地利|希臘/.test(s)){
+      return zh?"🇪🇺 歐洲：無強制小費，滿意可湊整或給 5–10%（先確認帳單是否已含服務費）":"🇪🇺 Europe: Check if service is included; 5–10% or rounding up";
+    }
+    if(cur==="THB"||/bangkok|chiang mai|phuket|曼谷|清邁|普吉|泰國/.test(s)||tz==="asia/bangkok"){
+      return zh?"🇹🇭 泰國建議給小額紙鈔小費：按摩 / 房務 ฿20–100（勿給硬幣）":"🇹🇭 Thailand: Tip ฿20–100 notes for massage/housekeeping (avoid coins)";
+    }
+    if(cur==="VND"||/hanoi|ho chi minh|da nang|phu quoc|河內|胡志明|峴港|富國島|越南/.test(s)){
+      return zh?"🇻🇳 越南小額小費：按摩 / 導遊 / 房務可給 ₫20,000–50,000 紙鈔":"🇻🇳 Vietnam: Small bills (₫20k–50k) appreciated for spa/guides";
+    }
+    if(cur==="HKD"||cur==="MOP"||/hong kong|macau|香港|澳門/.test(s)){
+      return zh?"🇭🇰 港澳：餐廳多已加收 10% 服務費，無須額外給小費":"🇭🇰 HK/Macau: 10% service charge is usually included";
+    }
+    if(cur==="SGD"||/singapore|新加坡/.test(s)){
+      return zh?"🇸🇬 新加坡：餐廳已含 10% 服務費，免另給小費":"🇸🇬 Singapore: 10% service charge included; no extra tip needed";
+    }
+    if(cur==="AUD"||cur==="NZD"||/sydney|melbourne|澳洲|紐西蘭/.test(s)){
+      return zh?"🇦🇺 紐澳：非強制小費，高級餐廳可視服務給 ~10%":"🇦🇺 AU/NZ: Tipping not mandatory (~10% at upscale dining)";
+    }
+    return"";
+  }
+  function buildCurrencyOptionsHtml(selected){
+    var sel=String(selected||"TWD").toUpperCase(),found=false;
+    var opts=CUR_CHOICES.map(function(pair){
+      if(pair[0]===sel)found=true;
+      return'<option value="'+esc(pair[0])+'"'+(pair[0]===sel?' selected':'')+'>'+esc(isZH()?pair[1]:pair[0])+'</option>';
+    });
+    if(sel&&!found)opts.unshift('<option value="'+esc(sel)+'" selected>'+esc(sel)+'</option>');
+    return opts.join("");
+  }
+  function convertToTwd(amt,cur){
+    var num=Number(amt);
+    if(!isFinite(num)||num<=0)return null;
+    cur=String(cur||"TWD").toUpperCase();
+    if(cur==="TWD")return num;
+    var r=fxTwdCache&&fxTwdCache[cur];
+    return(r&&r>0)?(num/r):null;
+  }
+  function sumBucketsToTwd(map){
+    if(!map)return null;
+    var ks=Object.keys(map),total=0;
+    for(var i=0;i<ks.length;i++){
+      var k=ks[i],v=typeof map[k]==="number"?map[k]:(map[k]&&map[k].total)||0;
+      if(!v)continue;
+      if(k==="TWD"){total+=v;continue;}
+      var c=convertToTwd(v,k);
+      if(c==null)return null;
+      total+=c;
+    }
+    return total>0?Math.round(total):null;
+  }
+  var _costFxLoading=false,_costFxDone=false;
+  function ensureCostFxRates(tripList){
+    if(fxTwdCache||_costFxLoading||_costFxDone)return;
+    var need=(tripList||[]).some(function(t){
+      if(!t)return false;
+      if(t.currency&&String(t.currency).toUpperCase()!=="TWD")return true;
+      return(t.segments||[]).some(function(s){return s&&s.cost&&s.cost.currency&&String(s.cost.currency).toUpperCase()!=="TWD";});
+    });
+    if(!need)return;
+    _costFxLoading=true;
+    fxTwdRates().then(function(r){
+      _costFxLoading=false;_costFxDone=true;
+      if(r&&typeof render==="function")render();
+    });
+  }
   async function openFxModal(cur){
     cur=String(cur||"JPY").toUpperCase();
     var rates=await fxTwdRates();
@@ -3146,35 +3263,46 @@
     return sum;
   }
   function fmtCostSummaryLine(cs){
-    if(!cs) return "";
-    if(!cs.hasCosts && cs.budget != null) return (isZH() ? "預算上限 " : "Budget ") + (cs.budgetCurrency || "TWD") + " " + Math.round(cs.budget).toLocaleString();
-    if(!cs.hasCosts) return "";
-    return Object.keys(cs.byCurrency).map(function(cur){
-      var b = cs.byCurrency[cur];
+    if(!cs || !cs.hasCosts) return "";
+    var ks = Object.keys(cs.byCurrency);
+    var hasForeign = ks.some(function(k){ return k !== "TWD"; });
+    var twdEq = hasForeign ? sumBucketsToTwd(cs.byCurrency) : null;
+    if(ks.length === 1){
+      var cur = ks[0], b = cs.byCurrency[cur];
       var s = cur + " " + Math.round(b.total).toLocaleString();
-      if(b.perPersonTotal != null) s += (isZH() ? (" (每人" + Math.round(b.perPersonTotal).toLocaleString() + ")") : (" (" + Math.round(b.perPersonTotal).toLocaleString() + "/pp)"));
-      if(b.budgetRemaining != null) s += (b.budgetRemaining >= 0 ? (isZH() ? (" · 預算剩" + Math.round(b.budgetRemaining).toLocaleString()) : (" · left " + Math.round(b.budgetRemaining).toLocaleString())) : (isZH() ? (" · 超預算" + Math.round(Math.abs(b.budgetRemaining)).toLocaleString()) : (" · over " + Math.round(Math.abs(b.budgetRemaining)).toLocaleString())));
-      if(b.remaining > 0) s += (isZH() ? (" · 待付 " + Math.round(b.remaining).toLocaleString()) : (" · due " + Math.round(b.remaining).toLocaleString()));
+      if(cur !== "TWD" && twdEq != null) s += " (≈ NT$" + twdEq.toLocaleString() + ")";
+      if(b.perPersonTotal != null) s += (isZH() ? (" · 每人 " + (cur !== "TWD" ? (cur + " ") : "") + Math.round(b.perPersonTotal).toLocaleString()) : (" · " + (cur !== "TWD" ? (cur + " ") : "") + Math.round(b.perPersonTotal).toLocaleString() + "/pp"));
       return s;
-    }).join(" · ");
+    }
+    var parts = ks.map(function(cur){ return cur + " " + Math.round(cs.byCurrency[cur].total).toLocaleString(); }).join(" + ");
+    if(twdEq != null) parts += (isZH() ? (" · 共約 NT$" + twdEq.toLocaleString()) : (" · ≈ NT$" + twdEq.toLocaleString()));
+    if(cs.travelers > 1 && twdEq != null) parts += (isZH() ? (" · 每人 NT$" + Math.round(twdEq / cs.travelers).toLocaleString()) : (" · NT$" + Math.round(twdEq / cs.travelers).toLocaleString() + "/pp"));
+    return parts;
   }
   function fmtCashSummaryLine(cs){
     if(!cs || !cs.cashOnlyCount) return "";
     var ck = Object.keys(cs.cashOnlyByCurrency || {});
     if(ck.length){
-      return (isZH() ? "需備現金 " : "Cash needed ") + ck.map(function(c){ return c + " " + Math.round(cs.cashOnlyByCurrency[c]).toLocaleString(); }).join(" · ") + " (" + cs.cashOnlyCount + (isZH() ? "處" : " stops") + ")";
+      var hasForeign = ck.some(function(k){ return k !== "TWD"; });
+      var twdEq = hasForeign ? sumBucketsToTwd(cs.cashOnlyByCurrency) : null;
+      var line = (isZH() ? "現金 " : "Cash ") + ck.map(function(c){ return c + " " + Math.round(cs.cashOnlyByCurrency[c]).toLocaleString(); }).join(" + ");
+      if(twdEq != null) line += (ck.length === 1 ? (" (≈ NT$" + twdEq.toLocaleString() + ")") : (" · 約 NT$" + twdEq.toLocaleString()));
+      return line;
     }
-    return cs.cashOnlyCount + (isZH() ? " 處僅收現金" : " cash-only");
+    return cs.cashOnlyCount + (isZH() ? "處僅收現金" : " cash-only");
   }
   function fmtDayCostText(dSum){
     if(!dSum) return "";
     var ks = Object.keys(dSum.byCurrency || {});
     if(ks.length){
       var hasAnyCashAmt = ks.some(function(k){ return (dSum.byCurrency[k].cashOnlyTotal || 0) > 0; });
+      var hasForeign = ks.some(function(k){ return k !== "TWD"; });
+      var twdEq = hasForeign ? sumBucketsToTwd(dSum.byCurrency) : null;
       var txt = (isZH() ? "💰 本日 " : "💰 Day ") + ks.map(function(k){
         var b = dSum.byCurrency[k];
-        return k + " " + Math.round(b.total).toLocaleString() + (b.cashOnlyTotal > 0 ? (isZH() ? (" (💵現金" + Math.round(b.cashOnlyTotal).toLocaleString() + ")") : (" (💵cash " + Math.round(b.cashOnlyTotal).toLocaleString() + ")")) : "");
+        return k + " " + Math.round(b.total).toLocaleString() + (b.cashOnlyTotal > 0 ? (isZH() ? (" (現金 " + Math.round(b.cashOnlyTotal).toLocaleString() + ")") : (" (cash " + Math.round(b.cashOnlyTotal).toLocaleString() + ")")) : "");
       }).join(" · ");
+      if(twdEq != null) txt += " (≈ NT$" + twdEq.toLocaleString() + ")";
       if(!hasAnyCashAmt && dSum.cashOnlyCount > 0){
         txt += " · 💵 " + dSum.cashOnlyCount + (isZH() ? "處僅現金" : " cash-only");
       }
@@ -3186,16 +3314,15 @@
   function renderSegCostPillsHtml(s){
     if(!s || !s.cost) return "";
     var c = s.cost, out = "";
-    var amt = Math.max(0, Number(c.amount) || 0), paid = Math.max(0, Number(c.paidAmount) || 0);
+    var amt = Math.max(0, Number(c.amount) || 0), cur = String(c.currency || "TWD").toUpperCase();
     if(c.paymentMethod === "cash_only"){
       out += '<span class="cost-pill cash-only">💵 ' + (isZH() ? "僅收現金" : "Cash Only") + '</span>';
     }
-    if(amt > 0 || paid > 0){
-      var rem = Math.max(0, Math.round((amt - paid) * 100) / 100);
-      var isDue = rem > 0 && c.status !== "paid" && c.status !== "refunded";
+    if(amt > 0){
       var ppTxt = (c.perPerson != null && c.pax > 1) ? (" (" + Math.round(c.perPerson).toLocaleString() + "×" + c.pax + (isZH() ? "人" : "pp") + ")") : "";
-      out += '<span class="cost-pill' + (isDue ? ' due' : '') + '">💰 ' + esc(c.currency || "TWD") + ' ' + Math.round(amt).toLocaleString() + ppTxt
-        + (isDue ? (isZH() ? (' · 待付 ' + Math.round(rem).toLocaleString()) : (' · due ' + Math.round(rem).toLocaleString())) : (c.status === "refunded" ? (isZH() ? ' · 已退款' : ' · refunded') : (isZH() ? ' · 已付' : ' · paid'))) + '</span>';
+      var twdVal = cur !== "TWD" ? convertToTwd(amt, cur) : null;
+      var twdTxt = twdVal != null ? (" · ≈NT$" + Math.round(twdVal).toLocaleString()) : "";
+      out += '<span class="cost-pill">💰 ' + esc(cur) + ' ' + Math.round(amt).toLocaleString() + ppTxt + twdTxt + '</span>';
     }
     return out;
   }
@@ -3546,10 +3673,29 @@
     toast(isZH() ? "✓ 已存為可重用範本" : "✓ Saved as reusable template");
   }
   var PACKING_PRESETS = {
-    hike: { zh: ["頭燈（含備用電池）", "兩截式雨衣／防風外套", "離線地圖與 GPX", "行動電源與充電線", "飲水 2L＋行動糧", "個人急救包與防曬", "登山杖", "身分證件／入園證"], en: ["Headlamp", "Rain shell", "Offline GPX map", "Power bank", "2L Water & snacks", "First-aid kit", "Trekking poles", "Permit & ID"] },
     intl: { zh: ["護照（確認效期滿6個月）", "海外網卡／eSIM", "萬用轉接頭", "信用卡＋外幣現鈔", "旅平險保單", "常備藥品"], en: ["Passport (6m+ valid)", "SIM / eSIM", "Power adapter", "Cards & cash", "Travel insurance", "Medications"] },
-    family: { zh: ["退燒／腸胃常備藥", "濕紙巾／酒精", "兒童水壺與點心", "防蚊液／防曬乳", "輕便推車／背巾", "備用衣物一套"], en: ["Basic meds", "Wet wipes", "Kids bottle & snacks", "Bug spray / sunscreen", "Spare clothes"] }
+    women: { zh: ["生理用品（衛生棉／棉條／止痛藥）", "卸妝洗臉／保養品（隨身分裝≦100ml）", "護髮油／保濕噴霧／護唇膏", "髮圈／鯊魚夾／隨身小鏡", "防曬乳／遮陽帽／防曬薄外套"], en: ["Feminine care & pain relievers", "Skincare / makeup (<=100ml)", "Lip balm / hair oil / mist", "Hair ties / clip / pocket mirror", "Sunscreen / hat / UV cardigan"] },
+    drive: { zh: ["本國駕照正本＋日文譯本／國際駕照 (IDP)", "駕駛本人實體信用卡（取車押金）", "手機車架＋車充線／點菸器轉接頭", "太陽眼鏡（防逆光／雪地眩光）", "零錢／小鈔（無人停車場或過路費）"], en: ["Driver license + IDP / JP translation", "Driver's physical credit card", "Phone car mount + car charger", "Sunglasses", "Small bills / coins for parking & tolls"] },
+    ski: { zh: ["雪鏡（Goggles）／防水保暖手套", "護臀／護膝防摔護具", "高筒羊毛雪襪＋脖圍頭套", "排汗發熱衣褲（勿穿棉質內層）", "暖暖包（貼式＋手握式）＋護唇防曬", "防滑雪靴／簡易冰爪"], en: ["Ski goggles & waterproof gloves", "Padded shorts / knee guards", "Wool ski socks + neck gaiter", "Moisture-wicking thermal base layers", "Hand warmers + SPF/lip balm", "Snow boots / crampons"] },
+    hike: { zh: ["頭燈（含備用電池）", "兩截式雨衣／防風外套", "離線地圖與 GPX", "行動電源與充電線", "飲水 2L＋行動糧", "個人急救包與防曬", "登山杖", "身分證件／入園證"], en: ["Headlamp", "Rain shell", "Offline GPX map", "Power bank", "2L Water & snacks", "First-aid kit", "Trekking poles", "Permit & ID"] },
+    beach: { zh: ["泳衣／水母衣（防磨防曬）", "海洋友善防曬乳（護珊瑚）", "手機防水袋＋速乾大浴巾", "夾腳拖／太陽眼鏡／遮陽帽", "暈船藥（搭船／浮潛用）"], en: ["Swimwear / rash guard", "Reef-safe sunscreen", "Waterproof phone pouch & quick-dry towel", "Flip-flops / sunglasses / hat", "Motion sickness meds"] },
+    family: { zh: ["退燒／腸胃常備藥", "濕紙巾／酒精消毒", "兒童水壺與小點心", "防蚊液／防曬乳", "輕便推車／備用衣物一套"], en: ["Kids fever & stomach meds", "Wet wipes & sanitizer", "Kids bottle & snacks", "Bug spray / sunscreen", "Spare kids clothes"] },
+    baby: { zh: ["尿布／濕紙巾／防水尿布墊", "奶粉分裝／保溫瓶（泡奶熱水）／奶瓶刷", "寶寶退燒塞劑／耳溫槍／口水巾", "安撫奶嘴／小玩具／輕便摺疊推車"], en: ["Diapers / wipes / changing pad", "Formula + thermos / bottle brush", "Baby thermometer / fever meds / bibs", "Pacifier / small toy / compact stroller"] },
+    senior: { zh: ["慢性病連續處方藥（多備 3 天份隨身帶）", "折疊手杖／護膝（石階久走用）", "保暖防風背心／隨身保溫壺", "老花眼鏡／緊急聯絡小卡"], en: ["Daily Rx meds (+3 extra days in carry-on)", "Folding cane / knee brace", "Windproof vest / thermos", "Reading glasses / emergency contact card"] },
+    work: { zh: ["筆電／相機與備用電池記憶卡", "多孔 GaN 快充頭＋萬用延長線", "公司 VPN／2FA 備用驗證器", "襯衫／正式穿搭（防皺收納袋）"], en: ["Laptop / camera + spare batteries & SD", "Multi-port GaN charger + power strip", "VPN / 2FA backup device", "Formal attire / wrinkle-free bag"] }
   };
+  var PACKING_BTN_META = [
+    ["intl", "✈️", "出國必備", "Intl"],
+    ["women", "👩", "女生必備", "Women"],
+    ["drive", "🚗", "自駕租車", "Car Rental"],
+    ["ski", "⛷️", "滑雪/雪季", "Ski & Snow"],
+    ["hike", "🥾", "登山健行", "Hiking"],
+    ["beach", "🏝️", "海島戲水", "Beach"],
+    ["family", "👨‍👩‍👧", "親子兒童", "Family"],
+    ["baby", "👶", "嬰幼兒", "Baby"],
+    ["senior", "👴", "長輩同行", "Senior"],
+    ["work", "💼", "工作/攝影", "Work/Tech"]
+  ];
   function renderFocusPackingCard(t){
     var items = Array.isArray(t.packing) ? t.packing : [];
     var isOpen = Boolean(packingOpenMap[t.id]);
@@ -3561,9 +3707,9 @@
       '</div>' +
       (isOpen ? (
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">' +
-          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|hike">🥾 ' + (isZH() ? "+ 登山健行模板" : "+ Hiking Gear") + '</button>' +
-          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|intl">✈️ ' + (isZH() ? "+ 出國必備模板" : "+ Intl Essentials") + '</button>' +
-          '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|family">👨‍👩‍👧 ' + (isZH() ? "+ 親子模板" : "+ Family") + '</button>' +
+          PACKING_BTN_META.map(function(m){
+            return '<button type="button" class="mini" style="font-size:14px" data-packpreset="' + t.id + '|' + m[0] + '">' + m[1] + ' + ' + (isZH() ? m[2] : m[3]) + '</button>';
+          }).join("") +
         '</div>' +
         '<div class="pack-grid">' + items.map(function(p, idx){
           return '<div class="pack-item' + (p.checked ? ' checked' : '') + '"><label style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;cursor:pointer"><input type="checkbox" data-packchk="' + t.id + '|' + idx + '" ' + (p.checked ? 'checked' : '') + ' style="width:auto"><span>' + esc(p.name) + '</span></label><button type="button" aria-label="Remove" data-packrm="' + t.id + '|' + idx + '" style="background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px">&times;</button></div>';
@@ -4087,7 +4233,7 @@
     }
     var costSum=computeTripCostClient(t);
     var paxChip=(t.travelers&&Number(t.travelers)>1)?('<span class="c-ver">👥 '+Number(t.travelers)+(isZH()?'人':'pp')+'</span>'):'';
-    var costChip=(costSum.hasCosts||costSum.budget!=null)?'<span class="cost-pill'+(costSum.unpaidCount?' due':'')+'">💰 '+esc(fmtCostSummaryLine(costSum))+'</span>':'';
+    var costChip=costSum.hasCosts?'<span class="cost-pill">💰 '+esc(fmtCostSummaryLine(costSum))+'</span>':'';
     var cashChip=costSum.cashOnlyCount?'<span class="cost-pill cash-only">💵 '+esc(fmtCashSummaryLine(costSum))+'</span>':'';
     var setDateBtn=undecided?'<button class="mini primary" data-setdates="'+t.id+'" title="'+(isZH()?"設定出發日期":"Pick departure date")+'">📅 '+(isZH()?"決定日期":"Set dates")+'</button>':'';
     var open=openSet[t.id]?' open':'';
@@ -4436,7 +4582,7 @@
     var fullS = computeSegListCostClient(allCostSegs, t.travelers, t.budget, t.currency);
     var cEl = document.getElementById("focusCostChip");
     if(cEl){
-      if(fullS.hasCosts || fullS.budget != null){ cEl.textContent = "💰 " + fmtCostSummaryLine(fullS); cEl.style.display = ""; }
+      if(fullS.hasCosts){ cEl.textContent = "💰 " + fmtCostSummaryLine(fullS); cEl.style.display = ""; }
       else { cEl.style.display = "none"; }
     }
     var cashEl = document.getElementById("focusCashChip");
@@ -4838,8 +4984,8 @@
     var paxChipF = (t.travelers && Number(t.travelers) > 1)
       ? ('<span class="focus-route-chip">👥 ' + Number(t.travelers) + (isZH() ? '人' : 'pp') + '</span>')
       : "";
-    var costBadgeF = '<span class="focus-ver-chip" id="focusCostChip" style="background:rgba(27,138,87,.22);border-color:rgba(134,239,172,.35)' + ((costSumF.hasCosts || costSumF.budget != null) ? '' : ';display:none') + '">'
-      + ((costSumF.hasCosts || costSumF.budget != null) ? ('💰 ' + esc(fmtCostSummaryLine(costSumF))) : '')
+    var costBadgeF = '<span class="focus-ver-chip" id="focusCostChip" style="background:rgba(27,138,87,.22);border-color:rgba(134,239,172,.35)' + (costSumF.hasCosts ? '' : ';display:none') + '">'
+      + (costSumF.hasCosts ? ('💰 ' + esc(fmtCostSummaryLine(costSumF))) : '')
       + '</span>';
     var cashBadgeF = '<span class="focus-cash-chip" id="focusCashChip"' + (costSumF.cashOnlyCount ? '' : ' style="display:none"') + '>'
       + (costSumF.cashOnlyCount ? ('💵 ' + esc(fmtCashSummaryLine(costSumF))) : '')
@@ -5185,6 +5331,7 @@
       + fRouteViz
       + '<h1>' + esc(t.label || codeify(t.to) || (isZH() ? "未命名旅程" : "Untitled Trip")) + '</h1>'
       + '<p class="focus-hero-sub">' + esc(dateLabel) + (tz ? " · " + esc(tz) : "") + (syncState === "offline" ? (isZH() ? " · 📴 離線快取" : " · 📴 Offline") : "") + '</p>'
+      + (function(){ var tc = getDestTipCulture(t); return tc ? ('<p class="focus-hero-sub" style="margin-top:6px;color:#FCD34D;font-size:14px">💡 ' + esc(tc) + '</p>') : ""; })()
       + '</div>'
       + '<div class="focus-tele">'
       + '<div class="focus-tele-card"><div class="focus-tele-k"><span>🕒 ' + (isZH() ? "目的地真實時間" : "Local Time") + '</span><span>' + esc(tz) + '</span></div><div class="focus-tele-v" id="focusLiveClock">--:--:--</div><div class="focus-tele-sub" id="focusDualClockSub"></div><div class="focus-tele-sub" id="focusLiveNext">' + (isZH() ? "讀取行程時間軸…" : "Calculating…") + '</div></div>'
@@ -5206,6 +5353,7 @@
   }
 
   function render(){
+    ensureCostFxRates(trips);
     updateStaticTexts();
     var heroEl = document.getElementById("hero");
     var statsEl = document.getElementById("stats");
@@ -5830,54 +5978,38 @@
 
     var cObj = s.cost || {};
     var pmVal = cObj.paymentMethod || "any";
-    var hasCost = (cObj.amount != null || cObj.paidAmount != null || cObj.perPerson != null || (pmVal && pmVal !== "any"));
-    var costCurVal = cObj.currency || tr.currency || "TWD";
-    var costStatusVal = cObj.status || (cObj.amount > 0 && cObj.paidAmount >= cObj.amount ? "paid" : (cObj.paidAmount > 0 ? "deposit" : "unpaid"));
+    var hasCost = (cObj.amount != null && cObj.amount > 0) || cObj.perPerson != null || (pmVal && pmVal !== "any");
+    var costCurVal = cObj.currency || inferDestCurrency(tr);
     var isPerPersonMode = (cObj.perPerson != null);
-    var initCostInput = isPerPersonMode ? cObj.perPerson : (cObj.amount != null ? cObj.amount : "");
+    var initCostInput = isPerPersonMode ? cObj.perPerson : (cObj.amount != null && cObj.amount > 0 ? cObj.amount : "");
     var initCostPax = cObj.pax || tr.travelers || 1;
     var costBadgeText = pmVal === "cash_only"
-      ? (isZH() ? "💵 僅現金" : "💵 Cash")
+      ? (isZH() ? "💵 僅現金" : "💵 Cash Only")
       : (hasCost ? (isZH() ? "已填" : "Set") : "");
-    var costHtml = '<div style="margin-top:10px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;background:rgba(27,138,87,0.02)">'+
-      '<div id="cost_toggle_btn" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none">'+
-        '<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink)"><span>💰 '+(isZH()?"預算費用 · 人數與付款方式":"Budget · Pax &amp; Payment")+'</span>'+(costBadgeText?'<span class="c-badge done" style="font-size:14px;padding:2px 8px">'+esc(costBadgeText)+'</span>':'')+'</div>'+
-        '<span id="cost_caret" style="font-size:14px;color:var(--muted)">'+(hasCost?'▲':'▼')+'</span>'+
+    var costHtml = '<div id="cost_fields" style="margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(27,138,87,0.03)">'+
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">'+
+        '<div style="display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:700;color:var(--ink)"><span>💰 '+(isZH()?"預算估算 · 人數與現金提醒":"Budget & Cash Reminder")+'</span>'+(costBadgeText?'<span class="c-badge done" style="font-size:13.5px;padding:2px 8px">'+esc(costBadgeText)+'</span>':'')+'</div>'+
       '</div>'+
-      '<div id="cost_fields" style="'+(hasCost?'':'display:none;')+'margin-top:10px">'+
-        '<div class="two">'+
-          '<div class="field"><label>'+(isZH()?"付款方式（現金提醒）":"Payment Method")+'</label><select id="g_cost_method">'+
-            '<option value="any"'+(pmVal==="any"?" selected":"")+'>'+(isZH()?"不限 / 一般":"Any / Flexible")+'</option>'+
-            '<option value="cash_only"'+(pmVal==="cash_only"?" selected":"")+'>'+(isZH()?"💵 僅收現金（不可刷卡）":"💵 Cash Only (No Card)")+'</option>'+
-            '<option value="card"'+(pmVal==="card"?" selected":"")+'>'+(isZH()?"💳 信用卡":"💳 Credit Card")+'</option>'+
-            '<option value="mobile"'+(pmVal==="mobile"?" selected":"")+'>'+(isZH()?"📱 行動支付 / 交通卡":"📱 Mobile Pay / IC")+'</option>'+
-            '<option value="transfer"'+(pmVal==="transfer"?" selected":"")+'>'+(isZH()?"🏦 匯款 / 轉帳":"🏦 Bank Transfer")+'</option>'+
-          '</select></div>'+
-          '<div class="field"><label>'+(isZH()?"計價方式（門票/餐費）":"Pricing Basis")+'</label><select id="g_cost_mode">'+
-            '<option value="total"'+(isPerPersonMode?"":" selected")+'>'+(isZH()?"該項總額":"Flat Total")+'</option>'+
-            '<option value="per_person"'+(isPerPersonMode?" selected":"")+'>'+(isZH()?"每人預算 × 人數":"Per Person × Pax")+'</option>'+
-          '</select></div>'+
-        '</div>'+
-        '<div class="three">'+
-          '<div class="field"><label id="g_cost_amt_lbl">'+(isPerPersonMode?(isZH()?"每人金額":"Per Person"):(isZH()?"總金額 / 預算":"Amount / Budget"))+'</label><input id="g_cost_amt" type="number" min="0" step="any" value="'+esc(initCostInput)+'" placeholder="'+(isPerPersonMode?"350":"3200")+'"></div>'+
-          '<div class="field" id="g_cost_pax_wrap" style="'+(isPerPersonMode?"":"opacity:.65")+'"><label>'+(isZH()?"人數":"Pax")+'</label><input id="g_cost_pax" type="number" min="1" max="99" step="1" value="'+esc(initCostPax)+'" placeholder="1"></div>'+
-          '<div class="field"><label>'+(isZH()?"幣別":"Currency")+'</label><input id="g_cost_cur" type="text" maxlength="4" value="'+esc(costCurVal)+'" placeholder="TWD / JPY"></div>'+
-        '</div>'+
-        '<div id="g_cost_calc_hint" style="font-size:13.5px;color:var(--cobalt);font-weight:600;margin:-4px 0 8px;min-height:18px"></div>'+
-        '<div class="two">'+
-          '<div class="field"><label>'+(isZH()?"已付金額":"Paid")+'</label><input id="g_cost_paid" type="number" min="0" step="any" value="'+esc(cObj.paidAmount!=null?cObj.paidAmount:"")+'" placeholder="0"></div>'+
-          '<div class="field"><label>'+(isZH()?"付款狀態":"Status")+'</label><select id="g_cost_status">'+
-            '<option value="unpaid"'+(costStatusVal==="unpaid"?" selected":"")+'>'+(isZH()?"未付 / 現場付":"Unpaid / On-site")+'</option>'+
-            '<option value="deposit"'+(costStatusVal==="deposit"?" selected":"")+'>'+(isZH()?"已付訂金":"Deposit")+'</option>'+
-            '<option value="paid"'+(costStatusVal==="paid"?" selected":"")+'>'+(isZH()?"已付清":"Paid")+'</option>'+
-            '<option value="refunded"'+(costStatusVal==="refunded"?" selected":"")+'>'+(isZH()?"已退款":"Refunded")+'</option>'+
-          '</select></div>'+
-        '</div>'+
-        '<div class="two">'+
-          field(isZH()?"尾款 / 扣款截止日":"Payment Due Date","g_cost_due","date",cObj.dueDate||"","",optL)+
-          field(isZH()?"付款備註":"Payment Note","g_cost_note","text",cObj.note||"","",optL)+
-        '</div>'+
+      '<div class="two">'+
+        '<div class="field"><label>'+(isZH()?"付款提醒":"Payment")+'</label><select id="g_cost_method">'+
+          '<option value="any"'+(pmVal==="any"?" selected":"")+'>'+(isZH()?"一般 / 可刷卡":"Any / Card OK")+'</option>'+
+          '<option value="cash_only"'+(pmVal==="cash_only"?" selected":"")+'>'+(isZH()?"💵 僅收現金（不可刷卡）":"💵 Cash Only")+'</option>'+
+          '<option value="card"'+(pmVal==="card"?" selected":"")+'>'+(isZH()?"💳 信用卡":"💳 Credit Card")+'</option>'+
+          '<option value="mobile"'+(pmVal==="mobile"?" selected":"")+'>'+(isZH()?"📱 行動支付 / 交通卡":"📱 Mobile Pay / IC")+'</option>'+
+          '<option value="transfer"'+(pmVal==="transfer"?" selected":"")+'>'+(isZH()?"🏦 匯款 / 轉帳":"🏦 Transfer")+'</option>'+
+        '</select></div>'+
+        '<div class="field"><label>'+(isZH()?"計價方式（門票 / 餐費）":"Pricing")+'</label><select id="g_cost_mode">'+
+          '<option value="total"'+(isPerPersonMode?"":" selected")+'>'+(isZH()?"整項預估":"Flat Total")+'</option>'+
+          '<option value="per_person"'+(isPerPersonMode?" selected":"")+'>'+(isZH()?"每人預算 × 人數":"Per Person × Pax")+'</option>'+
+        '</select></div>'+
       '</div>'+
+      '<div class="three" style="margin-bottom:4px">'+
+        '<div class="field" style="margin-bottom:0"><label id="g_cost_amt_lbl">'+(isPerPersonMode?(isZH()?"每人金額":"Per Person"):(isZH()?"預估金額":"Amount"))+'</label><input id="g_cost_amt" type="number" min="0" step="any" value="'+esc(initCostInput)+'" placeholder="'+(isPerPersonMode?"350":"1200")+'"></div>'+
+        '<div class="field" id="g_cost_pax_wrap" style="margin-bottom:0;'+(isPerPersonMode?"":"opacity:.65")+'"><label>'+(isZH()?"人數":"Pax")+'</label><input id="g_cost_pax" type="number" min="1" max="99" step="1" value="'+esc(initCostPax)+'" placeholder="1"></div>'+
+        '<div class="field" style="margin-bottom:0"><label>'+(isZH()?"幣別":"Currency")+'</label><select id="g_cost_cur">'+buildCurrencyOptionsHtml(costCurVal)+'</select></div>'+
+      '</div>'+
+      '<div id="g_cost_calc_hint" style="font-size:13.5px;color:var(--cobalt);font-weight:600;margin-top:6px;min-height:18px;line-height:1.45"></div>'+
+      (function(){ var tc = getDestTipCulture(tr); return tc ? ('<div style="font-size:13.5px;color:#92400E;background:rgba(217,119,6,.08);border-radius:8px;padding:6px 10px;margin-top:6px">💡 ' + esc(tc) + '</div>') : ""; })()+
     '</div>';
 
     var segDlArr = Array.isArray(s.deadlines) ? s.deadlines : [];
@@ -6962,43 +7094,69 @@
 
     // Toggle Cost & Payment accordion
     var costToggleBtn = document.getElementById("cost_toggle_btn");
-    var costFields = document.getElementById("cost_fields");
-    var costCaret = document.getElementById("cost_caret");
-    if(costToggleBtn && costFields){
-      costToggleBtn.onclick = function(){
-        var isH = costFields.style.display === "none";
-        costFields.style.display = isH ? "" : "none";
-        if(costCaret) costCaret.textContent = isH ? "▲" : "▼";
-      };
-    }
     var gCostMode = document.getElementById("g_cost_mode");
     var gCostAmt = document.getElementById("g_cost_amt");
     var gCostPax = document.getElementById("g_cost_pax");
     var gCostCur = document.getElementById("g_cost_cur");
+    var gCostMethod = document.getElementById("g_cost_method");
     var gCostHint = document.getElementById("g_cost_calc_hint");
     var gCostAmtLbl = document.getElementById("g_cost_amt_lbl");
     var gCostPaxWrap = document.getElementById("g_cost_pax_wrap");
     function updateCostCalcHint(){
       if(!gCostMode || !gCostAmt || !gCostPax || !gCostHint) return;
       var isPP = gCostMode.value === "per_person";
-      if(gCostAmtLbl) gCostAmtLbl.textContent = isPP ? (isZH() ? "每人金額" : "Per Person") : (isZH() ? "總金額 / 預算" : "Amount / Budget");
+      if(gCostAmtLbl) gCostAmtLbl.textContent = isPP ? (isZH() ? "每人金額" : "Per Person") : (isZH() ? "預估金額" : "Amount");
       if(gCostPaxWrap) gCostPaxWrap.style.opacity = isPP ? "1" : ".65";
-      if(gCostAmt) gCostAmt.placeholder = isPP ? "350" : "3200";
-      var aVal = Math.max(0, Number(gCostAmt.value) || 0);
+      if(gCostAmt) gCostAmt.placeholder = isPP ? "350" : "1200";
+      var rawStr = String(gCostAmt.value || "").trim();
+      var aVal = Math.max(0, Number(rawStr) || 0);
       var pVal = Math.max(1, parseInt(gCostPax.value, 10) || 1);
       var cTxt = ((gCostCur && gCostCur.value) || "TWD").trim().toUpperCase() || "TWD";
-      if(isPP && aVal > 0){
-        gCostHint.textContent = (isZH() ? "自動計入總額：" : "Auto total: ") + cTxt + " " + (Math.round((aVal * pVal) * 100) / 100).toLocaleString() + " (" + aVal + " × " + pVal + (isZH() ? "人)" : " pax)");
-      } else if(!isPP && aVal > 0 && pVal > 1){
-        gCostHint.textContent = (isZH() ? "平均每人約：" : "Per person: ") + cTxt + " " + Math.round((aVal / pVal) * 10) / 10;
-      } else {
-        gCostHint.textContent = "";
+      var mVal = (gCostMethod && gCostMethod.value) || "any";
+      if(cTxt !== "TWD" && !fxTwdCache){
+        fxTwdRates().then(function(r){ if(r && document.getElementById("g_cost_calc_hint") === gCostHint) updateCostCalcHint(); });
       }
+      var itemAmt = isPP ? (Math.round((aVal * pVal) * 100) / 100) : aVal;
+      var hints = [];
+      if(itemAmt > 0){
+        var curTwd = cTxt !== "TWD" ? convertToTwd(itemAmt, cTxt) : null;
+        var itemLine = (isZH() ? "本項 " : "Item ") + cTxt + " " + Math.round(itemAmt).toLocaleString();
+        if(isPP) itemLine += " (" + aVal.toLocaleString() + "×" + pVal + (isZH() ? "人)" : "pp)");
+        else if(pVal > 1) itemLine += " (" + (isZH() ? "約每人 " : "~") + Math.round(itemAmt / pVal).toLocaleString() + (isZH() ? "" : "/pp") + ")";
+        if(curTwd != null) itemLine += " ≈ NT$" + Math.round(curTwd).toLocaleString();
+        hints.push(itemLine);
+      }
+      if(tr && (rawStr !== "" || mVal !== "any")){
+        var simCost = { amount: itemAmt, currency: cTxt, paymentMethod: mVal !== "any" ? mVal : undefined, pax: pVal };
+        var isUn = Boolean(document.getElementById("g_unscheduled") && document.getElementById("g_unscheduled").checked);
+        var sdEl = document.getElementById("g_start_date"), dyEl = document.getElementById("g_start_day"), tmEl = document.getElementById("g_start_time"), rtEl = document.getElementById("g_route_sel");
+        var simRoute = rtEl ? (rtEl.value === "__custom__" ? val("g_route_custom") : rtEl.value) : (s.route || "");
+        var simFields = { cost: simCost, unscheduled: isUn, route: simRoute };
+        if(!isUn){
+          if(isUndecided(tr)){
+            simFields.day = Math.max(1, parseInt((dyEl && dyEl.value) || s.day || 1, 10) || 1);
+            if(tmEl && tmEl.value) simFields.startTime = tmEl.value;
+          } else {
+            var dStr = (sdEl && sdEl.value) ? sdEl.value : (s.start ? String(s.start).slice(0, 10) : (tr.start || todayISO()));
+            simFields.start = dStr + (tmEl && tmEl.value ? ("T" + tmEl.value) : (s.start && s.start.length > 10 ? s.start.slice(10) : ""));
+          }
+        }
+        var simSeg = Object.assign({}, s, simFields);
+        var baseList = Array.isArray(tr.segments) ? tr.segments.slice() : [];
+        var hitIdx = s.sid ? baseList.findIndex(function(x){ return x.sid === s.sid; }) : -1;
+        if(hitIdx >= 0) baseList[hitIdx] = simSeg;
+        else baseList.push(simSeg);
+        var simSum = computeTripCostClient(Object.assign({}, tr, { segments: baseList }));
+        var simLine = fmtCostSummaryLine(simSum);
+        if(simLine) hints.push((isZH() ? "整趟累計 → " : "Trip total → ") + simLine);
+      }
+      gCostHint.textContent = hints.join(" ｜ ");
     }
     if(gCostMode) gCostMode.onchange = updateCostCalcHint;
     if(gCostAmt) gCostAmt.oninput = updateCostCalcHint;
     if(gCostPax) gCostPax.oninput = updateCostCalcHint;
-    if(gCostCur) gCostCur.oninput = updateCostCalcHint;
+    if(gCostCur){ gCostCur.onchange = updateCostCalcHint; gCostCur.oninput = updateCostCalcHint; }
+    if(gCostMethod) gCostMethod.onchange = updateCostCalcHint;
     updateCostCalcHint();
 
     // Wire Segment Deadlines Editor
@@ -7317,24 +7475,18 @@
       if(currentPlace.placeId) segData.placeId = currentPlace.placeId;
     }
 
-    var cAmtRaw = val("g_cost_amt"), cPaidRaw = val("g_cost_paid"), cMethod = val("g_cost_method") || "any";
+    var cAmtRaw = val("g_cost_amt"), cMethod = val("g_cost_method") || "any";
     var cMode = val("g_cost_mode") || "total", cPaxRaw = parseInt(val("g_cost_pax"), 10);
     var cPax = (isFinite(cPaxRaw) && cPaxRaw >= 1) ? Math.min(99, cPaxRaw) : 1;
-    if(cAmtRaw !== "" || cPaidRaw !== "" || (cMethod && cMethod !== "any")){
+    if(cAmtRaw !== "" || (cMethod && cMethod !== "any")){
       var rawInputAmt = Math.max(0, Number(cAmtRaw) || 0);
       var cPerPerson = (cMode === "per_person" && cAmtRaw !== "") ? Math.round(rawInputAmt * 100) / 100 : null;
       var cAmt = cPerPerson !== null ? Math.round(cPerPerson * cPax * 100) / 100 : Math.round(rawInputAmt * 100) / 100;
-      var cPaid = Math.max(0, Number(cPaidRaw) || 0);
       var cCur = (val("g_cost_cur") || "TWD").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) || "TWD";
-      var cSt = val("g_cost_status") || (cAmt > 0 && cPaid >= cAmt ? "paid" : (cPaid > 0 ? "deposit" : "unpaid"));
-      if(cSt === "paid" && cAmt > 0 && cPaid < cAmt) cPaid = cAmt;
-      segData.cost = { amount: cAmt, paidAmount: cPaid, currency: cCur, status: cSt };
+      segData.cost = { amount: cAmt, currency: cCur };
       if(cMethod && cMethod !== "any") segData.cost.paymentMethod = cMethod;
       if(cPerPerson !== null || cPax > 1) segData.cost.pax = cPax;
       if(cPerPerson !== null) segData.cost.perPerson = cPerPerson;
-      var cDue = val("g_cost_due"), cNote = val("g_cost_note");
-      if(/^\d{4}-\d{2}-\d{2}$/.test(cDue)) segData.cost.dueDate = cDue;
-      if(cNote) segData.cost.note = cNote.slice(0, 160);
     }
     var segDlRows = document.querySelectorAll("#g_dl_list .dl-edit-row");
     var cleanSegDls = [];
@@ -7549,10 +7701,9 @@
     '</div>'+
     field(isZH()?"旅程標題":"Label","f_label","text",t.label,isZH()?"例如：沖繩快閃版本":"Okinawa Draft",optL)+
     field(isZH()?"目的地時區 (Destination Timezone)":"Destination Timezone","f_tz","text",t.timezone||"",isZH()?"例如：Asia/Tokyo（留空則自動解析）":"e.g. Asia/Tokyo (blank = auto-detect)",optL)+
-    '<div class="three">'+
+    '<div class="two">'+
       '<div class="field"><label>'+(isZH()?"同行人數":"Travelers")+' <span class="opt">'+optL+'</span></label><input id="f_pax" type="number" min="1" max="99" step="1" value="'+esc(t.travelers>0?t.travelers:"")+'" placeholder="2"></div>'+
-      '<div class="field"><label>'+(isZH()?"預設幣別":"Currency")+' <span class="opt">'+optL+'</span></label><input id="f_cur" type="text" maxlength="4" value="'+esc(t.currency||"")+'" placeholder="TWD / JPY"></div>'+
-      '<div class="field"><label>'+(isZH()?"預算上限":"Budget Cap")+' <span class="opt">'+optL+'</span></label><input id="f_budget" type="number" min="0" step="any" value="'+esc(t.budget!=null?t.budget:"")+'" placeholder="15000"></div>'+
+      '<div class="field"><label>'+(isZH()?"當地預設幣別":"Local Currency")+' <span class="opt">'+optL+'</span></label><select id="f_cur">'+buildCurrencyOptionsHtml(t.currency||inferDestCurrency(t))+'</select></div>'+
     '</div>'+
     '<div class="field"><label>'+(isZH()?"備註說明":"Notes")+' <span class="opt">'+optL+'</span></label><textarea id="f_notes" placeholder="'+(isZH()?"落地簽、飯店已預付、攜帶轉接頭...":"Visa on arrival, hotel prepaid, bring adapter...")+'">'+esc(t.notes||"")+'</textarea></div>'+
     (function(){
@@ -7701,6 +7852,11 @@
     if(fDlAdd){
       fDlAdd.onclick = function(){ syncTripDlDom(); curTripDls.push({ did: "dl_" + uid(), type: "lottery", at: todayISO(), note: "", done: false }); renderTripDlDom(); };
     }
+    var fToEl = document.getElementById("f_to"), fTzEl = document.getElementById("f_tz"), fCurEl = document.getElementById("f_cur"), fCurTouched = Boolean(editTripRef && editTripRef.currency);
+    if(fCurEl) fCurEl.addEventListener("change", function(){ fCurTouched = true; });
+    var autoSyncCur = function(){ if(!fCurTouched && fCurEl) fCurEl.value = inferDestCurrency({ to: fToEl ? fToEl.value : "", timezone: fTzEl ? fTzEl.value : "" }); };
+    if(fToEl) fToEl.addEventListener("input", autoSyncCur);
+    if(fTzEl) fTzEl.addEventListener("input", autoSyncCur);
     var st=document.getElementById("saveTrip");
     if(st)st.onclick=async function(){
       syncTripDlDom();
@@ -7710,7 +7866,6 @@
       var verTag=val("f_version");
       var paxRaw=parseInt(val("f_pax"),10), paxVal=(isFinite(paxRaw)&&paxRaw>=1)?Math.min(99,paxRaw):0;
       var curVal=(val("f_cur")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4);
-      var bgtRaw=val("f_budget"), bgtNum=Number(String(bgtRaw||"").replace(/,/g,"")), bgtVal=(bgtRaw!==""&&isFinite(bgtNum)&&bgtNum>=0)?Math.round(bgtNum*100)/100:null;
       if(!from||!to){err.textContent=isZH()?"請填寫出發地與目的地。":"Add both a from and a to.";return;}
       if(!undecided){
         if(!s||!e){err.textContent=isZH()?"請選擇出發與回程日期，或切換為「時間未定」。":"Pick departure and return dates, or switch to Undecided.";return;}
@@ -7724,7 +7879,6 @@
         t.from=from;t.to=to;t.label=label;t.timezone=tz;t.notes=notes;t.versionTag=verTag;
         if(paxVal>0) t.travelers=paxVal; else delete t.travelers;
         if(curVal) t.currency=curVal; else delete t.currency;
-        if(bgtVal!==null) t.budget=bgtVal; else delete t.budget;
         t.deadlines = curTripDls;
         if(undecided){
           if(!wasUndecided)convertTripToUndecided(t,daysVal);
@@ -7767,7 +7921,6 @@
         var nt={id:uid(),from:from,to:to,start:undecided?"":s,end:undecided?"":e,dateUndecided:undecided,days:undecided?daysVal:duration(s,e),versionTag:verTag,label:label,timezone:tz,notes:notes,segments:initSegs,updatedAt:Date.now()};
         if(paxVal>0) nt.travelers=paxVal;
         if(curVal) nt.currency=curVal;
-        if(bgtVal!==null) nt.budget=bgtVal;
         if(curTripDls.length) nt.deadlines = curTripDls;
         trips.push(nt);
         savedTrip=nt;

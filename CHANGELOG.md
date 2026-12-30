@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.6] - 2026-12-30
+
+### Improved (Pure Travel-Planning Budget UX, Currency Picker + Live TWD Conversion, Country Tipping Etiquette)
+- **回歸純粹旅程規劃（移除記帳與總預算上限干擾）**：
+  - 細項編輯視窗改為**直接預設展開「💰 預算估算 · 人數與現金提醒」**，不再收合藏在最底下；全面移除多餘的「已付金額 / 付款狀態 / 尾款截止 / 待付 / 預算上限 / 預算剩」文字。
+  - 新增/修改細項金額時，下方即時試算提示同步計算**本項金額、約當台幣（`≈ NT$`）與整趟累計總花費變化**。
+- **當地幣別下拉選單、自動偵測與即時台幣換算**：
+  - 旅程與細項皆改為直覺幣別下拉選單（涵蓋 `TWD / JPY / KRW / USD / EUR / THB / HKD / SGD / GBP / VND` 等 19 種常見幣別），並依目的地自動推斷當地貨幣。
+  - 跨國或混用多種幣別時，Focus Hero、旅程卡片、單日小計、應帶現金與 `/t/:token` 分享頁自動套用即時匯率顯示 **`(≈ NT$...)`** 換算總額與每人均攤。
+- **各國差異化小費文化提醒**：
+  - 依目的地／幣別（美國 15–20%、加拿大、歐洲、英國、泰國紙鈔、日本/韓國/新加坡無小費文化等）於海外行程 Hero 與細項預算區自動顯示精簡 1 行現地小費習慣提醒。
+- **情境行李與裝備清單大擴充＋AI 主動詢問規範**：
+  - 聚焦頁面打包清單擴增至 10 套一鍵模板：**✈️ 出國必備 / 👩 女生必備 / 🚗 自駕租車 / ⛷️ 滑雪雪季 / 🥾 登山健行 / 🏝️ 海島戲水 / 👨‍👩‍👧 親子兒童 / 👶 嬰幼兒 / 👴 長輩同行 / 💼 工作攝影**。
+  - `/llms.txt`、`/llms-full.txt` 與 `/skill.md` 新增強制指令：要求外部 LLM Agent 協助規劃或產生清單前，務必**主動詢問旅伴人數、身分與性別年齡（女性／小孩／嬰兒／長輩）及特殊交通活動（自駕／滑雪／健行／玩水）**，再組裝客製清單。
+
 ## [2026.12.30.5] - 2026-12-30
 
 ### Added & Improved (Budget, Travelers, Cash-Only Reminder, Daily & Trip Rollups, README Overhaul)
