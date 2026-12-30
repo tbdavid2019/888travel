@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.19.3] - 2026-12-30
+
+### Improved (Mobile Card RWD & Bento Info Grid)
+- **手機版行程卡片垂直堆疊與全寬標題修正（`travel-app.html`）**：
+  - 修正 `<= 760px` 手機視角下 `.trip-top` 仍維持左右並排，導致右側「聚焦時間軸 / 編輯 / ⋯」按鈕把左側目的地、旅程名稱、GPX/EP 徽章與下方資訊欄擠壓成約 90px 窄條的問題；現於手機版自動改為垂直堆疊、按鈕列移至標題與標籤下方，並統一整張卡片各區塊左右對齊間距（`18px`）。
+- **目的地資訊欄升級為對齊格線表格（`.destinfo` Bento Grid）**：
+  - 將原本參差不齊的浮動圓角膠囊改為 2 欄對齊的 `di-cell` 資訊表格（距離、當地/雙時區時間、當地氣象、即時匯率按鈕、插座電壓、緊急電話），雙時區與氣象自動橫跨全寬，奇數單欄自動補齊無留白缺口，且保留 `>= 14px` 中文可讀字體與行動版匯率換算並排調整。
+- **簡介區塊（`tripnote`）自動分段與預報邊界保護**：
+  - 新增 `formatTripNotesForView` 對無空行的長篇純文字中文簡介自動依句號與換行切分段落（不影響既有 Markdown 格式），對齊卡片左右邊界；並修正 `weatherFor` 在行程結束日超過 Open-Meteo 14 天預報視窗時的 `endDays` 判斷。
+
 ## [2.19.2] - 2026-12-29
 
 ### Security & Reliability Hardening
