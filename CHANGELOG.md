@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.3] - 2026-12-30
+
+### Improved & Fixed (Zero-Flash Deep Links & Stacked Alternative Card Deck UI)
+- **備案與多路線重疊時段改用「重疊切換卡片（Stacked Card Deck）」設計（`travel-app.html` / `worker.js`）**：
+  - 解決檢視「全部展開」時，同時段的雨天備案與晴天主行程被交錯排在時間軸左右兩側、看似兩筆先後不同行程的問題；自動將同一時段內存在多條路線的項目群組為附帶層疊陰影邊框的單一節點卡片堆疊（支援 `主案行程 (N)` / `🌧️ 雨天備案 (N)` / 自訂備案即時原地翻頁切換，並同步更新左側時間與進行中狀態）。
+  - 針對沒有主案重疊的單獨備案時段（如 `雨天專屬提早出發`），於全部展開視圖改用藍色虛線邊框（`.is-alt-route`）清楚區隔；唯讀分享頁（`/t/:token`）同步支援堆疊卡片切換與各路線篩選還原。
+- **修正深層連結載入時主頁儀表板「一閃而過」的問題（`travel-app.html`）**：
+  - 新增 `syncRouteBeforeRender()` 並於首次啟動渲染（`boot`）與資料刷新（`refresh`）前預先解析 `/app/trip/:id`、`/app/today` 與頁籤路由狀態，避免先繪製主頁 Hero、統計數字與期限雷達後再瞬間跳轉進入聚焦模式。
+
 ## [2026.12.30.2] - 2026-12-30
 
 ### Removed & Fixed (Purge Legacy `public/og.png` & Cache-Bust New OG Asset)

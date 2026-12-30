@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.2";
+const API_VERSION = "2026.12.30.3";
 
 export default {
   async fetch(request, env, ctx) {
@@ -7878,7 +7878,6 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
         + '</div>';
     }).join("");
 
-    const sideCls = idx % 2 === 0 ? "side-r" : "side-l";
     const startAttr = hesc(s.start || "");
     const endAttr = hesc(s.end || "");
     const segRoute = normRouteKey(s.route);
@@ -7902,22 +7901,13 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     }
     const wxSlot = s.start ? ('<span class="wx-slot" data-wx-at="' + hesc(s.start) + '" data-seg-type="' + hesc(typeKey) + '"></span>') : '';
     const dualWhenSlot = s.start && s.start.length > 10 ? '<div class="opp-dual" data-dual-at="' + hesc(s.start) + '"></div>' : '';
-
-    return '<div class="tl-item ' + sideCls + '" data-idx="' + idx + '" data-start="' + startAttr + '" data-end="' + endAttr + '" data-segroute="' + hesc(segRoute) + '" style="--nc:' + col + '">'
-      + '<div class="tl-opp">'
-      + (when ? '<div class="opp-when">' + hesc(when) + '</div>' : '')
-      + dualWhenSlot
-      + '<div class="opp-meta">' + wxSlot + '<span class="rt-pill" data-rt-pill></span></div>'
-      + '</div>'
-      + '<div class="tl-axis"><span class="tl-line-top"></span><span class="tl-dot" title="' + hesc(typeLabel) + '">' + ico + '</span><span class="tl-line-bot"></span></div>'
-      + '<div class="tl-card">'
+    const cardInnerHtml = (isInDeck) => '<div class="' + (isInDeck ? ('sdeck-card' + (segRoute === "rain" ? ' is-rain-card' : '')) : ('tl-card' + (segRoute ? ' is-alt-route' : ''))) + '" data-sdeckcard="1" data-segroute="' + hesc(segRoute) + '">'
       + '<div class="card-head">'
-      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="t-badge" style="color:' + col + ';background:' + col + '18">' + hesc(typeLabel) + '</span>' + routeBadgeHtml + unschedBadgeHtml + liveBadgeHtml + '</div>'
-      + (when ? '<span class="mob-when">' + hesc(when) + '</span>' : '')
-      + '<span class="mob-rt" data-rt-pill-m></span>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="t-badge" style="color:' + col + ';background:' + col + '18">' + hesc(typeLabel) + '</span>' + routeBadgeHtml + (isInDeck && when ? '<span class="deck-when-inline">' + hesc(when) + '</span>' : '') + (isInDeck ? wxSlot : '') + unschedBadgeHtml + liveBadgeHtml + '</div>'
+      + (isInDeck ? '' : ((when ? '<span class="mob-when">' + hesc(when) + '</span>' : '') + '<span class="mob-rt" data-rt-pill-m></span>'))
       + '</div>'
-      + (wxSlot ? '<div class="mob-wx">' + wxSlot + '</div>' : '')
-      + '<div class="rt-prog" data-rt-prog></div>'
+      + (isInDeck || !wxSlot ? '' : '<div class="mob-wx">' + wxSlot + '</div>')
+      + (isInDeck ? '' : '<div class="rt-prog" data-rt-prog></div>')
       + '<div class="ttl">' + hesc(s.name || "行程項目") + '</div>'
       + (s.note ? '<div class="n">' + hesc(s.note) + '</div>' : '')
       + metaSensHtml
@@ -7931,8 +7921,74 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
             : '<span class="map-link"' + (tip ? ' title="' + hesc(tip) + '"' : '') + '>📍 ' + hesc(lbl) + '</span>';
         }).join("") + '</div>' : '')
       + fbHtml + gpxHtml + videoHtml + menuHtml + segAttHtml + segLogsHtml
-      + '</div></div>';
+      + '</div>';
+    return { s, idx, col, ico, typeLabel, when, startAttr, endAttr, segRoute, wxSlot, dualWhenSlot, cardInnerHtml };
   };
+
+  const segShareTimeWin = (s) => {
+    if (!s || s.type === "hotel") return { isSpan: true, sMin: 0, eMin: 0 };
+    let sH = null, sM = null, eH = null, eM = null;
+    if (undecided) {
+      if (s.endDay && parseInt(s.endDay, 10) > (parseInt(s.day, 10) || 1)) return { isSpan: true, sMin: 0, eMin: 0 };
+      const mS = /^(\d{1,2}):(\d{2})/.exec(String(s.startTime || ""));
+      if (!mS) return { isSpan: true, sMin: 0, eMin: 0 };
+      sH = parseInt(mS[1], 10); sM = parseInt(mS[2], 10);
+      const mE = /^(\d{1,2}):(\d{2})/.exec(String(s.endTime || ""));
+      if (mE) { eH = parseInt(mE[1], 10); eM = parseInt(mE[2], 10); }
+    } else {
+      const stStr = String(s.start || "");
+      if (stStr.length < 16) return { isSpan: true, sMin: 0, eMin: 0 };
+      const enStr = String(s.end || "");
+      if (enStr.length >= 10 && enStr.slice(0, 10) !== stStr.slice(0, 10)) return { isSpan: true, sMin: 0, eMin: 0 };
+      const mDs = /T(\d{2}):(\d{2})/.exec(stStr);
+      if (!mDs) return { isSpan: true, sMin: 0, eMin: 0 };
+      sH = parseInt(mDs[1], 10); sM = parseInt(mDs[2], 10);
+      const mDe = /T(\d{2}):(\d{2})/.exec(enStr);
+      if (mDe) { eH = parseInt(mDe[1], 10); eM = parseInt(mDe[2], 10); }
+    }
+    const sMin = sH * 60 + sM;
+    const eMin = (eH !== null && (eH * 60 + eM) > sMin) ? (eH * 60 + eM) : Math.min(1440, sMin + 90);
+    return { isSpan: false, sMin, eMin };
+  };
+
+  const groupShareSlots = (entries) => {
+    if (entries.length < 2) return entries.map((e) => ({ kind: "single", entry: e }));
+    const slots = [];
+    let cur = null;
+    const flush = () => {
+      if (!cur) return;
+      const byRoute = {}, order = [];
+      cur.items.forEach((it) => {
+        const rk = normRouteKey(it.s.route) || "__core__";
+        if (!byRoute[rk]) { byRoute[rk] = []; order.push(rk); }
+        byRoute[rk].push(it);
+      });
+      if (order.length < 2) {
+        cur.items.forEach((it) => slots.push({ kind: "single", entry: it }));
+      } else {
+        const prio = (rk) => {
+          if (baseRoute && rk === baseRoute) return -1;
+          if (rk === "__core__") return 0;
+          if (rk === "sunny") return 1;
+          if (rk === "plan_a") return 2;
+          return 10;
+        };
+        order.sort((a, b) => { const pa = prio(a), pb = prio(b); return pa !== pb ? pa - pb : 0; });
+        slots.push({ kind: "deck", groups: order.map((rk) => ({ routeKey: rk, items: byRoute[rk] })) });
+      }
+      cur = null;
+    };
+    entries.forEach((e) => {
+      const w = segShareTimeWin(e.s);
+      if (w.isSpan) { flush(); slots.push({ kind: "single", entry: e }); return; }
+      if (!cur) cur = { sMin: w.sMin, eMin: w.eMin, items: [e] };
+      else if (w.sMin < cur.eMin) { cur.eMin = Math.max(cur.eMin, w.eMin); cur.items.push(e); }
+      else { flush(); cur = { sMin: w.sMin, eMin: w.eMin, items: [e] }; }
+    });
+    flush();
+    return slots;
+  };
+  const deckSvgIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>';
 
   const timelineBody = dayGroups.map((grp, gi) => {
     let dayTitle = "";
@@ -7966,6 +8022,59 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
         + dOpts.map((rk) => '<button type="button" class="day-r-pill ' + routeCls(rk) + (effR === rk ? " active" : "") + '" data-share-dr="' + hesc(grp.key) + '|' + hesc(rk) + '">' + hesc(shareRouteLabel(rk) || rk) + '</button>').join("")
         + '</div>';
     }
+    let slotCounter = 0;
+    const slotsHtml = groupShareSlots(grp.items).map((slot) => {
+      const sideCls = (slotCounter++) % 2 === 0 ? "side-r" : "side-l";
+      if (slot.kind === "single") {
+        const ci = renderItem(slot.entry);
+        return '<div class="tl-item ' + sideCls + '" data-idx="' + ci.idx + '" data-start="' + ci.startAttr + '" data-end="' + ci.endAttr + '" data-segroute="' + hesc(ci.segRoute) + '" style="--nc:' + ci.col + '">'
+          + '<div class="tl-opp">'
+          + (ci.when ? '<div class="opp-when">' + hesc(ci.when) + '</div>' : '')
+          + ci.dualWhenSlot
+          + '<div class="opp-meta">' + ci.wxSlot + '<span class="rt-pill" data-rt-pill></span></div>'
+          + '</div>'
+          + '<div class="tl-axis"><span class="tl-line-top"></span><span class="tl-dot" title="' + hesc(ci.typeLabel) + '">' + ci.ico + '</span><span class="tl-line-bot"></span></div>'
+          + ci.cardInnerHtml(false)
+          + '</div>';
+      }
+      const dGroups = slot.groups;
+      const renderedGroups = dGroups.map((dg) => ({ routeKey: dg.routeKey, cards: dg.items.map(renderItem) }));
+      const firstG = renderedGroups[0], firstC = firstG.cards[0], lastC = firstG.cards[firstG.cards.length - 1];
+      const deckId = "sdeck_" + hesc(grp.key).replace(/[^a-zA-Z0-9_-]/g, "_") + "_" + slotCounter;
+      const tabsHtml = renderedGroups.map((rg, rgi) => {
+        const rk = rg.routeKey === "__core__" ? "" : rg.routeKey;
+        const rLbl = rk ? (shareRouteLabel(rk) || rk) : "主案行程";
+        const rCls = rk ? (" " + routeCls(rk)) : "";
+        const gStart = rg.cards[0].s.start || "";
+        const gEnd = rg.cards[rg.cards.length - 1].s.end || gStart;
+        const gWhen = rg.cards.length > 1 ? ((rg.cards[0].when || "") + " (" + rg.cards.length + ")") : (rg.cards[0].when || "");
+        return '<button type="button" class="sdeck-tab' + rCls + (rgi === 0 ? ' active' : '') + '" data-sdecktab="' + deckId + '|' + rgi + '" data-deckwhen="' + hesc(gWhen) + '" data-deckstart="' + hesc(gStart) + '" data-deckend="' + hesc(gEnd) + '">'
+          + hesc(rLbl) + ' (' + rg.cards.length + ')'
+          + '</button>';
+      }).join("");
+      const panesHtml = renderedGroups.map((rg, rgi) => {
+        return '<div class="sdeck-pane' + (rgi === 0 ? ' active' : '') + '" data-sdeckpane="' + deckId + '|' + rgi + '">'
+          + rg.cards.map((c) => c.cardInnerHtml(true)).join("")
+          + '</div>';
+      }).join("");
+      return '<div class="tl-item is-deck ' + sideCls + '" data-start="' + hesc(firstC.s.start || "") + '" data-end="' + hesc(lastC.s.end || firstC.s.start || "") + '" data-segroute="" style="--nc:' + firstC.col + '">'
+        + '<div class="tl-opp">'
+        + '<div class="opp-when" data-deckopp="' + deckId + '">' + hesc(firstC.when || "") + '</div>'
+        + firstC.dualWhenSlot
+        + '<div class="opp-meta">' + firstC.wxSlot + '<span class="rt-pill" data-rt-pill></span></div>'
+        + '</div>'
+        + '<div class="tl-axis"><span class="tl-line-top"></span><span class="tl-dot" title="同時間備案">' + deckSvgIcon + '</span><span class="tl-line-bot"></span></div>'
+        + '<div class="tl-deck-wrap" id="' + deckId + '">'
+          + '<div class="tl-deck-stage">'
+            + '<div class="tl-deck-bar">'
+              + '<div class="sdeck-tabs">' + tabsHtml + '</div>'
+              + '<span class="sdeck-hint">⇄ 同時間備案疊卡</span>'
+            + '</div>'
+            + panesHtml
+          + '</div>'
+        + '</div>'
+        + '</div>';
+    }).join("");
     return '<section class="tl-day-sec" data-day="' + hesc(grp.key) + '">'
       + '<div class="tl-milestone">'
       + '<div class="ms-pill"><span class="ms-ttl">' + hesc(dayTitle) + '</span>'
@@ -7973,7 +8082,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
       + '</div>'
       + dayRouteHtml
       + '</div>'
-      + grp.items.map(renderItem).join("")
+      + slotsHtml
       + '</section>';
   }).join("");
 
@@ -8246,11 +8355,32 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + ".sec-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}.sec-box h3{margin:0 0 8px;font-size:16px}"
     + ".lnk-item{display:block;padding:8px 0;border-top:1px solid #f0eadc;color:var(--ink);text-decoration:none;font-size:15px}.lnk-item:first-of-type{border-top:0}.lnk-sum{font-size:14px;color:var(--muted);margin-top:2px}.tag{font-size:14px;padding:2px 8px;border-radius:6px;background:#f0eadc;color:var(--muted)}"
     + "footer{margin-top:26px;text-align:center;color:#756d5e;font-size:14px}"
+    + ".tl-card.is-alt-route{border-style:dashed;border-color:rgba(2,132,199,.45);background:linear-gradient(180deg,#F8FBFF 0%,#FFFFFF 100%)}"
+    + ".tl-deck-wrap{grid-row:1;position:relative;z-index:1;margin:0 6px 24px 0;min-width:0}"
+    + ".tl-item.side-r .tl-deck-wrap{grid-column:3}"
+    + ".tl-item.side-l .tl-deck-wrap{grid-column:1}"
+    + ".tl-deck-wrap::before,.tl-deck-wrap::after{content:\"\";position:absolute;inset:0;border-radius:18px;pointer-events:none}"
+    + ".tl-deck-wrap::before{transform:translate(5px,6px);background:#EFF6FF;border:1.5px solid rgba(2,132,199,.32);z-index:-1;box-shadow:0 4px 12px -6px rgba(2,132,199,.18)}"
+    + ".tl-deck-wrap::after{transform:translate(10px,11px);background:#F8F5EE;border:1px solid rgba(22,19,12,.14);z-index:-2}"
+    + ".tl-deck-wrap.is-flat::before,.tl-deck-wrap.is-flat::after{display:none}"
+    + ".tl-deck-stage{background:var(--card);border:1.5px solid rgba(2,132,199,.32);border-radius:18px;padding:12px 14px 14px;box-shadow:0 8px 24px -14px rgba(22,19,12,.2);min-width:0}"
+    + ".tl-deck-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:10px;border-bottom:1px dashed var(--line)}"
+    + ".sdeck-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}"
+    + ".sdeck-tab{border:1px solid var(--line);background:var(--soft);color:var(--muted);font-family:var(--body);font-size:14px;font-weight:700;padding:5px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}"
+    + ".sdeck-tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}"
+    + ".sdeck-tab.rain.active{background:#0284C7;border-color:#0284C7;color:#fff}"
+    + ".sdeck-tab.sunny.active{background:#D97706;border-color:#D97706;color:#fff}"
+    + ".sdeck-hint{font-size:14px;color:var(--muted);font-weight:600;white-space:nowrap}"
+    + ".sdeck-pane{display:none;flex-direction:column;gap:10px}"
+    + ".sdeck-pane.active{display:flex}"
+    + ".sdeck-card{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:13px 15px;min-width:0}"
+    + ".sdeck-card.is-rain-card{background:#F4F9FF;border-color:rgba(2,132,199,.25)}"
+    + ".deck-when-inline{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--ink)}"
     + "body.tl-vert .tl-milestone{justify-content:flex-start}"
     + "body.tl-vert .tl-item{grid-template-columns:42px 1fr}"
     + "body.tl-vert .tl-axis{grid-column:1}"
     + "body.tl-vert .tl-opp{display:none}"
-    + "body.tl-vert .tl-item .tl-card{grid-column:2!important}"
+    + "body.tl-vert .tl-item .tl-card,body.tl-vert .tl-item .tl-deck-wrap{grid-column:2!important}"
     + "body.tl-vert .mob-when,body.tl-vert .mob-rt{display:inline-flex}"
     + "body.tl-vert .mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}"
     + "body.tl-vert .mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
@@ -8261,6 +8391,9 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + ".tl-axis{grid-column:1}"
     + ".tl-opp{display:none}"
     + ".tl-item .tl-card{grid-column:2!important;padding:14px 15px}"
+    + ".tl-item .tl-deck-wrap{grid-column:2!important;margin-right:4px}"
+    + ".tl-deck-wrap::before{transform:translate(3px,5px)}.tl-deck-wrap::after{transform:translate(6px,9px)}"
+    + ".tl-deck-stage{padding:11px 12px 13px}.sdeck-hint{display:none}"
     + ".mob-when,.mob-rt{display:inline-flex}.mob-wx{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.mob-when{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--muted)}"
     + "}"
     + "</style>"
@@ -8314,6 +8447,36 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '    var effR=effRouteForDay(dk);'
     + '    var hasVis=false;'
     + '    sec.querySelectorAll(".tl-item").forEach(function(el){'
+    + '      if(el.classList.contains("is-deck")){'
+    + '        var bar=el.querySelector(".tl-deck-bar"),dw=el.querySelector(".tl-deck-wrap");'
+    + '        if(dw)dw.classList.toggle("is-flat",effR!=="all");'
+    + '        if(effR==="all"){'
+    + '          if(bar)bar.style.display="";'
+    + '          var actBtn=el.querySelector("[data-sdecktab].active");'
+    + '          var actKey=actBtn?actBtn.getAttribute("data-sdecktab"):"";'
+    + '          el.querySelectorAll("[data-sdeckpane]").forEach(function(pn){pn.classList.toggle("active",pn.getAttribute("data-sdeckpane")===actKey);pn.style.display="";});'
+    + '          el.querySelectorAll("[data-sdeckcard]").forEach(function(cd){cd.style.display="";});'
+    + '          el.style.display="";hasVis=true;'
+    + '        } else {'
+    + '          if(bar)bar.style.display="none";'
+    + '          var anyCard=false;'
+    + '          el.querySelectorAll("[data-sdeckpane]").forEach(function(pn){'
+    + '            var pHas=false;'
+    + '            pn.querySelectorAll("[data-sdeckcard]").forEach(function(cd){'
+    + '              var csr=cd.getAttribute("data-segroute")||"";'
+    + '              var m=(!csr||csr===effR);'
+    + '              cd.style.display=m?"":"none";'
+    + '              if(m)pHas=true;'
+    + '            });'
+    + '            pn.style.display=pHas?"flex":"none";'
+    + '            pn.classList.toggle("active",pHas);'
+    + '            if(pHas)anyCard=true;'
+    + '          });'
+    + '          el.style.display=anyCard?"":"none";'
+    + '          if(anyCard)hasVis=true;'
+    + '        }'
+    + '        return;'
+    + '      }'
     + '      var sr=el.getAttribute("data-segroute")||"";'
     + '      var okR=(effR==="all"||!sr||sr===effR);'
     + '      el.style.display=okR?"":"none";'
@@ -8328,6 +8491,22 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '    sec.style.display=(okD&&(hasVis||hasDr))?"":"none";'
     + '  });'
     + '}'
+    + 'document.querySelectorAll("[data-sdecktab]").forEach(function(btn){'
+    + '  btn.onclick=function(){'
+    + '    var dp=(btn.getAttribute("data-sdecktab")||"").split("|");'
+    + '    var deck=dp[0]?document.getElementById(dp[0]):null;if(!deck)return;'
+    + '    deck.querySelectorAll("[data-sdecktab]").forEach(function(b){b.classList.toggle("active",b===btn);});'
+    + '    deck.querySelectorAll("[data-sdeckpane]").forEach(function(p){p.classList.toggle("active",p.getAttribute("data-sdeckpane")===(dp[0]+"|"+dp[1]));});'
+    + '    var tl=deck.closest(".tl-item");'
+    + '    if(tl){'
+    + '      var opp=tl.querySelector("[data-deckopp=\\""+dp[0]+"\\"]");'
+    + '      if(opp&&btn.hasAttribute("data-deckwhen"))opp.textContent=btn.getAttribute("data-deckwhen")||"";'
+    + '      if(btn.hasAttribute("data-deckstart"))tl.setAttribute("data-start",btn.getAttribute("data-deckstart")||"");'
+    + '      if(btn.hasAttribute("data-deckend"))tl.setAttribute("data-end",btn.getAttribute("data-deckend")||"");'
+    + '      if(typeof updateClock==="function")updateClock();'
+    + '    }'
+    + '  };'
+    + '});'
     + 'function setShareRoute(rk){'
     + '  activeRouteFilter=rk||"all";'
     + '  var rb=document.getElementById("routeBar");'
