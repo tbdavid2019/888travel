@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.1] - 2026-12-30
+
+### Changed (CalVer Release Format & Branded 888travel OG Image)
+- **版本號正式改採日期格式（`YYYY.MM.DD.N`）**：
+  - 將 `API_VERSION` 切換為 `2026.12.30.1`（今日第 1 版），方便對應發布日期與外部 Agent 自動偵測版本更新。
+- **重製新版 `888漫步旅遊 · 888travel` 專屬 OG 分享預覽圖（`public/og.png`）**：
+  - 移除舊版 `RoamRadar`（`roamradar.app`）Logo 與標語，重繪 `1200×630` 品牌社群預覽圖，整合 **888Travel** 橘色圓角徽章、`travel.david888.com` 標章、繁體中文核心標語與功能膠囊。
+
 ## [2.20.0] - 2026-12-30
 
 ### Improved (Share Page Open Graph / Twitter Card / PWA Icons / Performance)
