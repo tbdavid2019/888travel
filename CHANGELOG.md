@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.2] - 2026-12-30
+
+### Removed & Fixed (Purge Legacy `public/og.png` & Cache-Bust New OG Asset)
+- **徹底移除舊版 `public/og.png` 檔案**：
+  - 將新設計的 **888漫步旅遊 · 888travel** 社群預覽圖更名為 `public/og-888travel.png` 並徹底刪除專案內的 `public/og.png`，防止外部社群爬蟲與 CDN 繼續命中舊的 `RoamRadar` 快取圖片。
+  - 同步於 `worker.js`（`/t/:token` 分享頁 `og:image` / `twitter:image` 帶 `?v=2026.12.30.2`）、`website/index.html`（及 `public/index.html`）與 `sw.js`（升級快取為 `travel-v10`）全面切換至 `/og-888travel.png`。
+
 ## [2026.12.30.1] - 2026-12-30
 
 ### Changed (CalVer Release Format & Branded 888travel OG Image)

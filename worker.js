@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.1";
+const API_VERSION = "2026.12.30.2";
 
 export default {
   async fetch(request, env, ctx) {
@@ -25,7 +25,7 @@ export default {
     const staticAssetExact = new Set([
       "/", "/index.html", "/sw.js", "/manifest.webmanifest",
       "/favicon.ico", "/favicon.svg", "/favicon-16x16.png", "/favicon-32x32.png",
-      "/icon-180.png", "/icon-192.png", "/icon-512.png", "/og.png", "/robots.txt", "/sitemap.xml"
+      "/icon-180.png", "/icon-192.png", "/icon-512.png", "/og-888travel.png", "/robots.txt", "/sitemap.xml"
     ]);
     if (env.ASSETS && (request.method === "GET" || request.method === "HEAD") && (staticAssetExact.has(url.pathname) || url.pathname.startsWith("/screenshots/"))) {
       return env.ASSETS.fetch(request);
@@ -8078,7 +8078,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     "888漫步旅遊唯讀即時時間軸，支援天氣偵測、雙時區與 Google 地圖導航。"
   ].filter(Boolean).join("｜");
   const shareDesc = rawDesc.length > 158 ? (rawDesc.slice(0, 157).trim() + "…") : rawDesc;
-  const ogImgUrl = canonOrigin + "/og.png";
+  const ogImgUrl = canonOrigin + "/og-888travel.png?v=" + encodeURIComponent(API_VERSION);
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebPage",

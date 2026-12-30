@@ -1,13 +1,13 @@
 /* Travel - service worker. Network-first for everything, cache fallback for
    offline. The app lives at /app; the marketing site is /. The sync API
    (/trips, /sync) is never cached. */
-const CACHE = "travel-v9";
+const CACHE = "travel-v10";
 const OFFLINE_CACHE = "travel-offline-v1";
 const SHELL = ["/app", "/manifest.webmanifest", "/icon-180.png", "/icon-192.png", "/icon-512.png"];
 const CACHEABLE_PATHS = new Set([
   "/", "/index.html", "/app", "/app.html", "/manifest.webmanifest",
   "/favicon.ico", "/favicon.svg", "/favicon-16x16.png", "/favicon-32x32.png",
-  "/icon-180.png", "/icon-192.png", "/icon-512.png", "/og.png", "/robots.txt", "/sitemap.xml"
+  "/icon-180.png", "/icon-192.png", "/icon-512.png", "/og-888travel.png", "/robots.txt", "/sitemap.xml"
 ]);
 
 self.addEventListener("install", (e) => {
