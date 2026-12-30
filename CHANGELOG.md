@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.19.4] - 2026-12-30
+
+### Fixed (Google Maps Navigation Links & API URL Normalization)
+- **自動修復缺少必填 `query=` 參數的 Google Maps 導航連結（`worker.js` / `travel-app.html`）**：
+  - 解決外部 AI Agent 或 Google Places 填入 `https://www.google.com/maps/search/?api=1&query_place_id=ChIJ...` 卻遺漏必填 `query=` 參數時，導致手機 App 與桌面版 Google 地圖點擊導航失敗（空白/無法定位）的問題；新增雙端 `repairMapsUrl` 與 `repairSegmentMapsCopy`，在不覆寫 KV 既有 `manual` 紀錄的前提下，於讀取（`GET /trips`、`GET /api/v1/trips`、`GET /api/v1/export`）、寫入（`POST`/`PUT` 行程段、多點導航 `spots[]`、`fallback`、`swap-fallback`）與渲染（PWA 聚焦時間軸、Detail Modal、`spots[]` 導航膠囊、唯讀分享頁 `/t/:token`）自動補齊 `query=`（並自動補上 `api=1` 與非 `https://` 網域前綴、過濾不安全 scheme）。
+- **起訖箭頭路線自動轉為 Google Maps 路線規劃（`/maps/dir/`）**：
+  - 當行程地址填寫如「`高雄 → 南投縣魚池鄉`」（支援 `→`、`➜`、`->`）且未指定 `mapsUrl` 時，自動產生 `https://www.google.com/maps/dir/?api=1&origin=...&destination=...` 兩點導航網址；且若片段已有 `placeId` 但尚未產生 `mapsUrl`，亦自動附帶 `&query_place_id=...` 提升精準度。
+- **Agent 文件與規範同步（`LLMS_TXT` / `LLMS_FULL_TXT` / `SKILL_MD`）**：
+  - 升級 `API_VERSION` 至 `2.19.4` 並明訂 `/maps/search/?api=1` 必帶 `query=` 與路線自動轉換規則，避免外部 LLM 再次寫入缺參數的 Google Maps 網址。
+
 ## [2.19.3] - 2026-12-30
 
 ### Improved (Mobile Card RWD & Bento Info Grid)

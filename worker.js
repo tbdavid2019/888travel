@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2.19.3";
+const API_VERSION = "2.19.4";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1043,7 +1043,7 @@ export default {
             shareOpts: t.shareOpts || null,
             updatedAt: t.updatedAt || null,
             segmentCount: (t.segments || []).length,
-            segments: t.segments || []
+            segments: (t.segments || []).map(repairSegmentMapsCopy)
           }));
         return cors(json({ ok: true, count: trips.length, trips }));
       }
@@ -1174,8 +1174,15 @@ export default {
         if (body.rating !== undefined) s.rating = body.rating;
         if (body.userRatingsTotal !== undefined) s.userRatingsTotal = body.userRatingsTotal;
         if (body.openNow !== undefined) s.openNow = body.openNow;
-        if (body.mapsUrl !== undefined) s.mapsUrl = body.mapsUrl;
-        if (body.placeId !== undefined) s.placeId = body.placeId;
+        if (body.placeId !== undefined) s.placeId = body.placeId ? String(body.placeId).trim() : "";
+        if (body.mapsUrl !== undefined) {
+          const rawMu = body.mapsUrl === null ? "" : String(body.mapsUrl).trim();
+          const fixedMu = rawMu ? repairMapsUrl(rawMu, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx, onlyNormalizeExisting: true }) : "";
+          s.mapsUrl = fixedMu ? fixedMu.slice(0, 600) : "";
+        } else if (s.mapsUrl && (body.name !== undefined || body.address !== undefined || body.placeId !== undefined)) {
+          const fixedMu = repairMapsUrl(s.mapsUrl, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx, onlyNormalizeExisting: true });
+          s.mapsUrl = fixedMu ? fixedMu.slice(0, 600) : "";
+        }
         if (body.videoUrl !== undefined) {
           const vu = String(body.videoUrl || "").trim();
           if (/^https?:\/\/\S+/i.test(vu)) s.videoUrl = vu.slice(0, 600);
@@ -1254,15 +1261,20 @@ export default {
         if (body.fallback === null) {
           delete s.fallback;
         } else if (body.fallback && typeof body.fallback === "object" && body.fallback.name) {
+          const fbName = String(body.fallback.name).trim();
+          const fbAddr = body.fallback.address ? String(body.fallback.address).trim() : "";
+          const fbPid = body.fallback.placeId ? String(body.fallback.placeId).trim() : "";
+          const fbRawUrl = body.fallback.mapsUrl ? String(body.fallback.mapsUrl).trim() : "";
+          const fbFixedUrl = fbRawUrl ? repairMapsUrl(fbRawUrl, { name: fbName, address: fbAddr, placeId: fbPid, onlyNormalizeExisting: true }).slice(0, 600) : "";
           s.fallback = {
-            name: String(body.fallback.name).trim(),
-            address: body.fallback.address ? String(body.fallback.address).trim() : "",
+            name: fbName,
+            address: fbAddr,
             note: body.fallback.note ? String(body.fallback.note).trim() : "",
-            mapsUrl: body.fallback.mapsUrl ? String(body.fallback.mapsUrl) : "",
+            mapsUrl: fbFixedUrl,
             rating: body.fallback.rating !== undefined ? body.fallback.rating : null,
             userRatingsTotal: body.fallback.userRatingsTotal !== undefined ? body.fallback.userRatingsTotal : null,
             openNow: body.fallback.openNow !== undefined ? body.fallback.openNow : null,
-            placeId: body.fallback.placeId ? String(body.fallback.placeId) : ""
+            placeId: fbPid
           };
         }
 
@@ -1704,7 +1716,7 @@ export default {
           name: s.name,
           address: s.address || "",
           note: s.note || "",
-          mapsUrl: s.mapsUrl || "",
+          mapsUrl: s.mapsUrl ? repairMapsUrl(s.mapsUrl, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx, onlyNormalizeExisting: true }) : "",
           rating: s.rating !== undefined ? s.rating : null,
           userRatingsTotal: s.userRatingsTotal !== undefined ? s.userRatingsTotal : null,
           openNow: s.openNow !== undefined ? s.openNow : null,
@@ -1713,7 +1725,7 @@ export default {
         s.name = s.fallback.name;
         s.address = s.fallback.address || "";
         s.note = s.fallback.note || "";
-        s.mapsUrl = s.fallback.mapsUrl || "";
+        s.mapsUrl = s.fallback.mapsUrl ? repairMapsUrl(s.fallback.mapsUrl, { name: s.fallback.name, address: s.fallback.address, placeId: s.fallback.placeId, onlyNormalizeExisting: true }) : "";
         s.rating = s.fallback.rating !== undefined ? s.fallback.rating : null;
         s.userRatingsTotal = s.fallback.userRatingsTotal !== undefined ? s.fallback.userRatingsTotal : null;
         s.openNow = s.fallback.openNow !== undefined ? s.fallback.openNow : null;
@@ -1851,7 +1863,9 @@ export default {
           exportedAt: new Date().toISOString(),
           home,
           homeTz,
-          trips: Object.values(store.trips).sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1)),
+          trips: Object.values(store.trips)
+            .sort((a, b) => ((a.start || "") < (b.start || "") ? -1 : 1))
+            .map((t) => ({ ...t, segments: (t.segments || []).map(repairSegmentMapsCopy) })),
           wishes: store.wishes || [],
           documents: sanitizeDocumentsList(store.documents || [])
         }));
@@ -2131,7 +2145,7 @@ export default {
         const t = store.trips[tripId];
         if (!t) return cors(json({ error: "Trip not found" }, 404));
         const fmt = (url.searchParams.get("format") || "markdown").toLowerCase();
-        if (fmt === "json") return cors(json({ ok: true, trip: t }));
+        if (fmt === "json") return cors(json({ ok: true, trip: { ...t, segments: (t.segments || []).map(repairSegmentMapsCopy) } }));
         const md = tripToMarkdown(t);
         const slug = encodeURIComponent((t.label || t.to || "trip").replace(/[^\w\u4e00-\u9fff-]+/g, "_"));
         return cors(new Response(md, {
@@ -2962,7 +2976,11 @@ export default {
     // Your app reads the consolidated, segment-enriched trips from here.
     if (url.pathname === "/trips" && request.method === "GET") {
       const store = await loadStore(env, currentUid);
-      return cors(json(Object.values(store.trips).sort(cmpTripsByDate)));
+      const out = Object.values(store.trips).sort(cmpTripsByDate).map((t) => ({
+        ...t,
+        segments: (t.segments || []).map(repairSegmentMapsCopy)
+      }));
+      return cors(json(out));
     }
     // Your app creates OR updates a trip here. Manual plans you edit are merged with ingested ones.
     if (url.pathname === "/trips" && request.method === "POST") {
@@ -4156,7 +4174,7 @@ async function searchGooglePlaces(env, query, lang = "zh-TW") {
       priceLevel: p.price_level !== undefined ? p.price_level : null,
       openNow: p.opening_hours ? p.opening_hours.open_now : null,
       types: p.types || [],
-      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${p.place_id}`
+      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name || p.formatted_address || p.place_id || "Place")}&query_place_id=${encodeURIComponent(p.place_id || "")}`
     }));
 
     return { ok: true, results };
@@ -4193,7 +4211,7 @@ async function getGooglePlaceDetails(env, placeId, lang = "zh-TW") {
         periods: r.opening_hours ? r.opening_hours.periods : null,
         phone: r.formatted_phone_number || null,
         website: r.website || null,
-        mapsUrl: r.url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name)}&query_place_id=${pid}`
+        mapsUrl: r.url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.name || r.formatted_address || pid)}&query_place_id=${encodeURIComponent(pid)}`
       }
     };
   } catch (err) {
@@ -5086,14 +5104,105 @@ function sanitizeDayRoutes(raw, t) {
   return out;
 }
 
+function repairMapsUrl(rawUrl, opts) {
+  const o = opts || {};
+  const rawAddr = String(o.address || "").trim();
+  const urlM = rawAddr.match(/https?:\/\/\S+/);
+  const addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
+  const nameText = String(o.name || "").trim();
+  const pidText = String(o.placeId || "").trim();
+  const tracks = o.gpx && Array.isArray(o.gpx.tracks) ? o.gpx.tracks : null;
+  const pt = (tracks && Array.isArray(tracks[0]) && Array.isArray(tracks[0][0]) && tracks[0][0].length >= 2) ? tracks[0][0] : null;
+  const ptCoord = pt ? (pt[0] + "," + pt[1]) : "";
+  const arrowM = addrText.match(/^(.+?)\s*(?:→|➜|->)\s*(.+)$/);
+  const buildFallbackQuery = (preferCombine) => {
+    const baseAddr = arrowM ? (nameText || arrowM[2].trim()) : addrText;
+    const isSpecificAddr = Boolean(baseAddr && (/[0-9號街路巷弄段大道]/.test(baseAddr) || /\b(?:st|ave|rd|blvd|dori|ku|chome)\b/i.test(baseAddr)));
+    if (isSpecificAddr) return baseAddr;
+    if (preferCombine && nameText && baseAddr && !baseAddr.includes(nameText)) return nameText + " " + baseAddr;
+    return baseAddr || ptCoord || nameText || pidText;
+  };
+
+  let u = String(rawUrl || "").trim();
+  if (!u && urlM) u = urlM[0];
+  if (u) {
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^(?:www\.|maps\.)?(?:google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)(?:\/|\?|$)/i.test(u)) {
+      u = "https://" + u;
+    }
+    if (!/^https?:\/\//i.test(u)) u = "";
+  }
+  if (u) {
+    try {
+      const parsed = new URL(u);
+      const isGmapsHost = /(?:^|\.)google\.[a-z.]{2,}$/i.test(parsed.hostname);
+      const isSearchPath = isGmapsHost && /^\/maps\/search\/?$/i.test(parsed.pathname);
+      const isBareMapsWithPid = isGmapsHost && /^\/maps\/?$/i.test(parsed.pathname) && parsed.searchParams.has("query_place_id") && !parsed.searchParams.has("q") && !parsed.searchParams.has("query") && !parsed.searchParams.has("cid") && !parsed.searchParams.has("ll") && !parsed.searchParams.has("daddr");
+      if (isSearchPath || isBareMapsWithPid) {
+        if (isBareMapsWithPid) parsed.pathname = "/maps/search/";
+        const qParam = (parsed.searchParams.get("query") || parsed.searchParams.get("q") || "").trim();
+        const qpid = (parsed.searchParams.get("query_place_id") || "").trim() || pidText;
+        if (!parsed.searchParams.get("api")) parsed.searchParams.set("api", "1");
+        if (!qParam) {
+          const fq = buildFallbackQuery(true) || qpid;
+          if (fq) {
+            parsed.searchParams.set("query", fq);
+            parsed.searchParams.delete("q");
+          } else {
+            return "";
+          }
+        } else if (!parsed.searchParams.get("query") && parsed.searchParams.get("q")) {
+          parsed.searchParams.set("query", qParam);
+          parsed.searchParams.delete("q");
+        }
+        if (qpid && !parsed.searchParams.get("query_place_id")) {
+          parsed.searchParams.set("query_place_id", qpid);
+        }
+        return parsed.toString();
+      }
+      return parsed.toString();
+    } catch (e) {
+      u = "";
+    }
+  }
+  if (o.onlyNormalizeExisting) return "";
+  if (arrowM && arrowM[1].trim() && arrowM[2].trim() && !pidText) {
+    return "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(arrowM[1].trim()) + "&destination=" + encodeURIComponent(arrowM[2].trim());
+  }
+  const q = buildFallbackQuery(Boolean(o.isSpot));
+  if (!q && !pidText) return "";
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q || pidText) + (pidText ? ("&query_place_id=" + encodeURIComponent(pidText)) : "");
+}
+
+function repairSegmentMapsCopy(s) {
+  if (!s || typeof s !== "object") return s;
+  const out = { ...s };
+  if (out.mapsUrl) {
+    const fixed = repairMapsUrl(out.mapsUrl, { name: out.name, address: out.address, placeId: out.placeId, gpx: out.gpx, onlyNormalizeExisting: true });
+    if (fixed) out.mapsUrl = fixed;
+    else delete out.mapsUrl;
+  }
+  if (Array.isArray(out.spots)) {
+    out.spots = out.spots.map((sp) => {
+      if (!sp || typeof sp !== "object" || !sp.mapsUrl) return sp;
+      const fixedSp = repairMapsUrl(sp.mapsUrl, { name: sp.name, address: sp.address, placeId: sp.placeId, isSpot: true, onlyNormalizeExisting: true });
+      if (fixedSp) return { ...sp, mapsUrl: fixedSp };
+      const c = { ...sp };
+      delete c.mapsUrl;
+      return c;
+    });
+  }
+  if (out.fallback && typeof out.fallback === "object" && out.fallback.mapsUrl) {
+    const fixedFb = repairMapsUrl(out.fallback.mapsUrl, { name: out.fallback.name, address: out.fallback.address, placeId: out.fallback.placeId, onlyNormalizeExisting: true });
+    out.fallback = { ...out.fallback };
+    if (fixedFb) out.fallback.mapsUrl = fixedFb;
+    else delete out.fallback.mapsUrl;
+  }
+  return out;
+}
+
 function spotMapsUrl(sp) {
   if (!sp) return "";
-  if (sp.mapsUrl && /^https?:\/\/\S+/i.test(String(sp.mapsUrl))) return String(sp.mapsUrl);
-  const raw = String(sp.address || "");
-  const m = raw.match(/https?:\/\/\S+/);
-  if (m) return m[0];
-  const q = raw.trim() || String(sp.name || "").trim();
-  return q ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q)) : "";
+  return repairMapsUrl(sp.mapsUrl, { name: sp.name, address: sp.address, placeId: sp.placeId, isSpot: true });
 }
 
 function sanitizeSpotsList(arr) {
@@ -5109,11 +5218,13 @@ function sanitizeSpotsList(arr) {
     if (!raw || typeof raw !== "object") continue;
     let name = String(raw.name || raw.label || raw.title || "").trim().slice(0, 160);
     let address = String(raw.address || raw.addr || raw.location || "").trim().slice(0, 280);
-    let mapsUrl = (raw.mapsUrl && /^https?:\/\/\S+/i.test(String(raw.mapsUrl).trim())) ? String(raw.mapsUrl).trim().slice(0, 600) : "";
-    if (!mapsUrl && /^https?:\/\/\S+$/i.test(address)) {
-      mapsUrl = address;
+    const placeId = raw.placeId ? String(raw.placeId).trim().slice(0, 160) : "";
+    let rawMapsUrl = (raw.mapsUrl && /^(?:https?:\/\/|(?:www\.|maps\.)?(?:google\.|maps\.app\.goo\.gl|goo\.gl\/maps))/i.test(String(raw.mapsUrl).trim())) ? String(raw.mapsUrl).trim().slice(0, 600) : "";
+    if (!rawMapsUrl && /^https?:\/\/\S+$/i.test(address)) {
+      rawMapsUrl = address;
       address = "";
     }
+    const mapsUrl = rawMapsUrl ? repairMapsUrl(rawMapsUrl, { name, address, placeId, isSpot: true, onlyNormalizeExisting: true }).slice(0, 600) : "";
     if (!name) name = address || mapsUrl;
     if (!name) continue;
     const item = { name };
@@ -5121,7 +5232,7 @@ function sanitizeSpotsList(arr) {
     if (mapsUrl) item.mapsUrl = mapsUrl;
     const note = String(raw.note || raw.desc || "").trim().slice(0, 240);
     if (note) item.note = note;
-    if (raw.placeId) item.placeId = String(raw.placeId).trim().slice(0, 160);
+    if (placeId) item.placeId = placeId;
     if (raw.rating !== undefined && raw.rating !== null && Number.isFinite(Number(raw.rating))) {
       item.rating = Math.round(Number(raw.rating) * 10) / 10;
     }
@@ -7078,11 +7189,17 @@ Rules:
 function buildManualSegment(s) {
   const sid = s.sid || uid();
   const type = ["flight", "hotel", "restaurant", "car", "ride", "rail", "hike", "other"].includes(s.type) ? s.type : guessType(s.name || "");
+  const segName = String(s.name || "Plan").trim();
+  const segAddr = s.address ? String(s.address).trim() : "";
+  const segPid = s.placeId ? String(s.placeId).trim() : "";
+  const segGpx = (s.gpx && typeof s.gpx === "object") ? sanitizeGpxPayload(s.gpx) : null;
+  const rawMapsUrl = s.mapsUrl ? String(s.mapsUrl).trim() : "";
+  const fixedMapsUrl = rawMapsUrl ? repairMapsUrl(rawMapsUrl, { name: segName, address: segAddr, placeId: segPid, gpx: segGpx, onlyNormalizeExisting: true }).slice(0, 600) : "";
   const segObj = {
     sid,
     type,
-    name: String(s.name || "Plan").trim(),
-    address: s.address ? String(s.address).trim() : "",
+    name: segName,
+    address: segAddr,
     note: s.note ? String(s.note).trim() : "",
     start: s.start ? String(s.start).slice(0, 16) : "",
     end: s.end ? String(s.end).slice(0, 16) : "",
@@ -7091,15 +7208,14 @@ function buildManualSegment(s) {
     rating: s.rating !== undefined && s.rating !== null ? Number(s.rating) : null,
     userRatingsTotal: s.userRatingsTotal !== undefined && s.userRatingsTotal !== null ? Number(s.userRatingsTotal) : null,
     openNow: s.openNow !== undefined && s.openNow !== null ? Boolean(s.openNow) : null,
-    mapsUrl: s.mapsUrl ? String(s.mapsUrl) : "",
-    placeId: s.placeId ? String(s.placeId) : ""
+    mapsUrl: fixedMapsUrl,
+    placeId: segPid
   };
   if (s.videoUrl && /^https?:\/\/\S+/i.test(String(s.videoUrl).trim())) {
     segObj.videoUrl = String(s.videoUrl).trim().slice(0, 600);
   }
-  if (s.gpx && typeof s.gpx === "object") {
-    const cleanGpx = sanitizeGpxPayload(s.gpx);
-    if (cleanGpx) segObj.gpx = cleanGpx;
+  if (segGpx) {
+    segObj.gpx = segGpx;
   }
   if (Array.isArray(s.attachments) && s.attachments.length) {
     const cleanAtt = sanitizeAttachmentsList(s.attachments);
@@ -7153,15 +7269,19 @@ function buildManualSegment(s) {
     if (et) segObj.endTime = et;
   }
   if (s.fallback && s.fallback.name) {
+    const fbName = String(s.fallback.name).trim();
+    const fbAddr = s.fallback.address ? String(s.fallback.address).trim() : "";
+    const fbPid = s.fallback.placeId ? String(s.fallback.placeId).trim() : "";
+    const fbRawUrl = s.fallback.mapsUrl ? String(s.fallback.mapsUrl).trim() : "";
     segObj.fallback = {
-      name: String(s.fallback.name).trim(),
-      address: s.fallback.address ? String(s.fallback.address).trim() : "",
+      name: fbName,
+      address: fbAddr,
       note: s.fallback.note ? String(s.fallback.note).trim() : "",
-      mapsUrl: s.fallback.mapsUrl ? String(s.fallback.mapsUrl) : "",
+      mapsUrl: fbRawUrl ? repairMapsUrl(fbRawUrl, { name: fbName, address: fbAddr, placeId: fbPid, onlyNormalizeExisting: true }).slice(0, 600) : "",
       rating: s.fallback.rating !== undefined && s.fallback.rating !== null ? Number(s.fallback.rating) : null,
       userRatingsTotal: s.fallback.userRatingsTotal !== undefined && s.fallback.userRatingsTotal !== null ? Number(s.fallback.userRatingsTotal) : null,
       openNow: s.fallback.openNow !== undefined && s.fallback.openNow !== null ? Boolean(s.fallback.openNow) : null,
-      placeId: s.fallback.placeId ? String(s.fallback.placeId) : ""
+      placeId: fbPid
     };
   }
   return segObj;
@@ -7667,10 +7787,8 @@ function shareTripHtml(t, shareOpts = {}) {
     const col = typeColors[typeKey] || "#FF5A35";
     const ico = typeIcons[typeKey] || typeIcons.other;
     const rawAddr = String(s.address || "");
-    const urlM = rawAddr.match(/https?:\/\/\S+/);
     const addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
-    const pt = (s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
-    const mapsUrl = s.mapsUrl || (urlM ? urlM[0] : (addrText ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addrText)) : (pt ? ("https://www.google.com/maps/search/?api=1&query=" + pt[0] + "," + pt[1]) : "")));
+    const mapsUrl = repairMapsUrl(s.mapsUrl, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx });
 
     let gpxHtml = "";
     if (s.gpx && s.gpx.distanceKm) {
@@ -9357,6 +9475,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 18. **Feasibility Validation & Template Cloning**: Run \`POST /api/v1/trips/:id/validate\` to detect time overlaps (excluding multi-day hotel spans), hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, and optional Google Places opening-hours conflicts; clone any completed trip into a clean undecided draft via \`POST /api/v1/trips/:id/clone-template\`.
 19. **Read-Only Companion Share Privacy, TTL & Offline Bundles**: Configure \`hideSensitive\` (hides cost/confirmation codes/ticket files) and \`expiresDays\`/\`expiresAt\` (HTTP 410 after expiry) or revoke via \`POST /api/v1/trips/:id/share\`; both Web App and \`/t/:token\` support 1-click offline package caching (\`sw.js\`).
 20. **Collapsible Packing Checklist**: Manage per-trip packing lists (\`trip.packing[]\`) via \`GET\`/\`PUT /api/v1/trips/:id/packing\` with Hiking, International, and Family presets.
+21. **Google Maps Navigation & Route URL Normalization**: Always supply \`query=<name_or_address>\` alongside \`query_place_id\` on \`/maps/search/?api=1\`; server & UI automatically repair omitted \`query=\` on read/write/share and convert \`"Origin → Destination"\` legs into \`/maps/dir/?api=1&origin=...&destination=...\` links.
 
 ## Web App & Share Page Built-in Features (Frontend + \`/t/:token\`)
 Before assuming a capability is missing from 888travel, note that the PWA (\`/app\`) and Read-Only Share Page (\`/t/:token\`) ALREADY include:
@@ -9529,13 +9648,13 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "rating": 4.5,                      // number (optional Google rating, 1.0 - 5.0)
   "userRatingsTotal": 2450,           // number (optional total review count)
   "openNow": true,                    // boolean (optional current open status)
-  "mapsUrl": "https://maps.google.com/?cid=123", // string (optional Google Maps link)
+  "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Ichiran+Shibuya&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4", // string (optional Google Maps link; /maps/search/?api=1 MUST include query= even when query_place_id is set; server auto-repairs omitted query= & converts "Origin → Destination" addresses to /maps/dir/)
   "placeId": "ChIJN1t_tDeuEmsRUsoyG83frY4",      // string (optional Google Place ID)
   "spots": [                          // SpotPin[] (optional multiple navigation pins / OR candidate spots)
     {
       "name": "Ippudo Ramen",         // string (spot/candidate label, e.g. "一麵堂")
       "address": "Shibuya, Tokyo",    // string (optional address; auto-builds Maps query if omitted)
-      "mapsUrl": "https://...",       // string (optional direct Google Maps link)
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Ippudo+Ramen+Shibuya", // string (optional direct Google Maps link; always include query= when using query_place_id)
       "note": "Air-conditioned, option A" // string (optional short note)
     }
   ],
@@ -10394,5 +10513,5 @@ Create, configure privacy/expiry (\`hideSensitive\`, \`expiresDays\`, \`expiresA
 - Use the batch \`POST /api/v1/trips/:id/segments\` endpoint to insert the entire itinerary in a single HTTP request to optimize token efficiency and speed.
 - When the user shares lessons learned, warnings to avoid future mistakes, or voice/video reflections during/after a trip, record them via \`POST /api/v1/trips/:id/logs\`.
 - Use \`spots\` (\`[{ "name": "...", "address": "...", "note": "..." }]\`) whenever a segment contains multiple navigation pins or undecided "OR" choices (e.g. 2–3 lunch candidates) so the user can tap any option to navigate in Google Maps directly.
-- Use \`search_places\` before adding dining or attractions to ensure accurate names, ratings, and addresses.
+- Use \`search_places\` before adding dining or attractions to ensure accurate names, ratings, and addresses. **Google Maps URL Rule**: Whenever constructing \`mapsUrl\` as \`https://www.google.com/maps/search/?api=1&...\`, you MUST ALWAYS include a non-empty \`query=\` (name or address) even when \`query_place_id=\` is provided—Google Maps rejects or fails on search URLs that omit \`query=\`. For point-to-point legs, formatting \`address\` as \`"Origin → Destination"\` automatically generates a \`/maps/dir/?api=1&origin=...&destination=...\` link.
 `;

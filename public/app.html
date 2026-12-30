@@ -3612,14 +3612,77 @@
     var sr = normRouteKey(s && s.route);
     return !sr || sr === activeR;
   }
+  function repairMapsUrl(rawUrl, opts){
+    var o = opts || {};
+    var rawAddr = String(o.address || "").trim();
+    var urlM = rawAddr.match(/https?:\/\/\S+/);
+    var addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
+    var nameText = String(o.name || "").trim();
+    var pidText = String(o.placeId || "").trim();
+    var tracks = o.gpx && Array.isArray(o.gpx.tracks) ? o.gpx.tracks : null;
+    var pt = (tracks && Array.isArray(tracks[0]) && Array.isArray(tracks[0][0]) && tracks[0][0].length >= 2) ? tracks[0][0] : null;
+    var ptCoord = pt ? (pt[0] + "," + pt[1]) : "";
+    var arrowM = addrText.match(/^(.+?)\s*(?:→|➜|->)\s*(.+)$/);
+    var buildFallbackQuery = function(preferCombine){
+      var baseAddr = arrowM ? (nameText || arrowM[2].trim()) : addrText;
+      var isSpecificAddr = Boolean(baseAddr && (/[0-9號街路巷弄段大道]/.test(baseAddr) || /\b(?:st|ave|rd|blvd|dori|ku|chome)\b/i.test(baseAddr)));
+      if(isSpecificAddr) return baseAddr;
+      if(preferCombine && nameText && baseAddr && baseAddr.indexOf(nameText) < 0) return nameText + " " + baseAddr;
+      return baseAddr || ptCoord || nameText || pidText;
+    };
+
+    var u = String(rawUrl || "").trim();
+    if(!u && urlM) u = urlM[0];
+    if(u){
+      if(!/^[a-z][a-z0-9+.-]*:/i.test(u) && /^(?:www\.|maps\.)?(?:google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)(?:\/|\?|$)/i.test(u)){
+        u = "https://" + u;
+      }
+      if(!/^https?:\/\//i.test(u)) u = "";
+    }
+    if(u){
+      try {
+        var parsed = new URL(u);
+        var isGmapsHost = /(?:^|\.)google\.[a-z.]{2,}$/i.test(parsed.hostname);
+        var isSearchPath = isGmapsHost && /^\/maps\/search\/?$/i.test(parsed.pathname);
+        var isBareMapsWithPid = isGmapsHost && /^\/maps\/?$/i.test(parsed.pathname) && parsed.searchParams.has("query_place_id") && !parsed.searchParams.has("q") && !parsed.searchParams.has("query") && !parsed.searchParams.has("cid") && !parsed.searchParams.has("ll") && !parsed.searchParams.has("daddr");
+        if(isSearchPath || isBareMapsWithPid){
+          if(isBareMapsWithPid) parsed.pathname = "/maps/search/";
+          var qParam = (parsed.searchParams.get("query") || parsed.searchParams.get("q") || "").trim();
+          var qpid = (parsed.searchParams.get("query_place_id") || "").trim() || pidText;
+          if(!parsed.searchParams.get("api")) parsed.searchParams.set("api", "1");
+          if(!qParam){
+            var fq = buildFallbackQuery(true) || qpid;
+            if(fq){
+              parsed.searchParams.set("query", fq);
+              parsed.searchParams.delete("q");
+            } else {
+              return "";
+            }
+          } else if(!parsed.searchParams.get("query") && parsed.searchParams.get("q")){
+            parsed.searchParams.set("query", qParam);
+            parsed.searchParams.delete("q");
+          }
+          if(qpid && !parsed.searchParams.get("query_place_id")){
+            parsed.searchParams.set("query_place_id", qpid);
+          }
+          return parsed.toString();
+        }
+        return parsed.toString();
+      } catch(e){
+        u = "";
+      }
+    }
+    if(o.onlyNormalizeExisting) return "";
+    if(arrowM && arrowM[1].trim() && arrowM[2].trim() && !pidText){
+      return "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(arrowM[1].trim()) + "&destination=" + encodeURIComponent(arrowM[2].trim());
+    }
+    var q = buildFallbackQuery(Boolean(o.isSpot));
+    if(!q && !pidText) return "";
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q || pidText) + (pidText ? ("&query_place_id=" + encodeURIComponent(pidText)) : "");
+  }
   function spotMapsUrl(sp){
     if(!sp) return "";
-    if(sp.mapsUrl && /^https?:\/\//i.test(String(sp.mapsUrl))) return String(sp.mapsUrl);
-    var raw = String(sp.address || "");
-    var urlM = raw.match(/https?:\/\/\S+/);
-    if(urlM) return urlM[0];
-    var q = raw.trim() || String(sp.name || "").trim();
-    return q ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q)) : "";
+    return repairMapsUrl(sp.mapsUrl, { name: sp.name, address: sp.address, placeId: sp.placeId, isSpot: true });
   }
   function renderSpotsPillsHtml(spots){
     if(!Array.isArray(spots) || !spots.length) return "";
@@ -4509,10 +4572,8 @@
         var s = entry.s, idx = entry.idx, cc = cat(s.type);
         var when = fmtSegWhen(s, t);
         var rawAddr = String(s.address || "");
-        var urlM = rawAddr.match(/https?:\/\/\S+/);
         var addrText = rawAddr.replace(/https?:\/\/\S+/g, "").replace(/[-\u2013\u00b7|,\s]+$/, "").trim();
-        var pt = (s.gpx && Array.isArray(s.gpx.tracks) && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
-        var mapsUrl = s.mapsUrl || (urlM ? urlM[0] : (addrText ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addrText)) : (pt ? ("https://www.google.com/maps/search/?api=1&query=" + pt[0] + "," + pt[1]) : "")));
+        var mapsUrl = repairMapsUrl(s.mapsUrl, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx });
         var wxChip = s.start ? '<span data-wx-trip="' + t.id + '" data-wx-at="' + esc(s.start) + '"></span>' : '';
         var dualWhen = "";
         if(!sameTz && s.start && s.start.length > 10){
@@ -5807,10 +5868,9 @@
     var cc=cat(s.type);
     var when=fmtSegWhen(s, tr);
     var raw=s.address||"";
-    var urlM=raw.match(/https?:\/\/\S+/);
     var addrText=raw.replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
     var gpxTrailhead = (s.gpx && s.gpx.tracks && s.gpx.tracks[0] && s.gpx.tracks[0][0]) ? s.gpx.tracks[0][0] : null;
-    var mapsUrl=s.mapsUrl||(urlM?urlM[0]:(addrText?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(addrText):(gpxTrailhead?"https://www.google.com/maps/search/?api=1&query="+gpxTrailhead[0]+","+gpxTrailhead[1]:"")));
+    var mapsUrl=repairMapsUrl(s.mapsUrl, { name: s.name, address: s.address, placeId: s.placeId, gpx: s.gpx });
     var showConf=s.conf&&!/^(man:|seed|gcal:)/.test(String(s.conf))?s.conf:"";
     var rSuffix = isZH() ? " 則" : "";
     var openLabel = s.openNow === true ? (isZH() ? " · 🟢 營業中" : " · 🟢 Open") : (s.openNow === false ? (isZH() ? " · 🔴 休息中" : " · 🔴 Closed") : "");
@@ -5819,9 +5879,8 @@
     var fbHtml = "";
     if(s.fallback && s.fallback.name){
       var fbRaw = s.fallback.address||"";
-      var fbUrlM = fbRaw.match(/https?:\/\/\S+/);
       var fbAddrText = fbRaw.replace(/https?:\/\/\S+/g,"").replace(/[-\u2013\u00b7|,\s]+$/,"").trim();
-      var fbMapsUrl = s.fallback.mapsUrl || (fbUrlM ? fbUrlM[0] : (fbAddrText ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(fbAddrText) : ""));
+      var fbMapsUrl = repairMapsUrl(s.fallback.mapsUrl, { name: s.fallback.name, address: s.fallback.address, placeId: s.fallback.placeId });
       fbHtml = '<div class="pd-fb-card">' +
         '<div class="pd-fb-header"><span class="pd-fb-tag">'+lucideIcon('shield-check',15)+' <span>'+(isZH()?"替代備案方案 (Fallback Plan)":"Fallback Plan")+'</span></span><span class="pd-fb-tip">'+(isZH()?"如遇客滿、休業或延誤可立即啟用":"Quick switch if closed or delayed")+'</span></div>' +
         '<div class="pd-fb-name">'+esc(s.fallback.name)+'</div>' +
@@ -6713,12 +6772,14 @@
       var nt = (row.querySelector(".sp-note") ? row.querySelector(".sp-note").value : "").trim();
       if(!nm && !ad) return;
       var spObj = { name: nm || ad };
-      if(/^https?:\/\/\S+$/i.test(ad)){
-        spObj.mapsUrl = ad;
+      if(/^(?:https?:\/\/|(?:www\.|maps\.)?(?:google\.|maps\.app\.goo\.gl|goo\.gl\/maps))/i.test(ad)){
+        spObj.mapsUrl = repairMapsUrl(ad, { name: nm, address: prev.address || "", placeId: prev.placeId, isSpot: true, onlyNormalizeExisting: true });
         if(prev.address && !/^https?:\/\//i.test(prev.address)) spObj.address = prev.address;
       } else {
         if(ad) spObj.address = ad;
-        if(prev.mapsUrl && ad === (prev.address || "").trim()) spObj.mapsUrl = prev.mapsUrl;
+        if(prev.mapsUrl && ad === (prev.address || "").trim()){
+          spObj.mapsUrl = repairMapsUrl(prev.mapsUrl, { name: nm || ad, address: ad, placeId: prev.placeId, isSpot: true, onlyNormalizeExisting: true });
+        }
       }
       if(nt) spObj.note = nt;
       if(prev.placeId && ad === (prev.address || "").trim()) spObj.placeId = prev.placeId;
@@ -6737,7 +6798,10 @@
         if(currentFallbackPlace.rating) segData.fallback.rating = currentFallbackPlace.rating;
         if(currentFallbackPlace.userRatingsTotal) segData.fallback.userRatingsTotal = currentFallbackPlace.userRatingsTotal;
         if(currentFallbackPlace.openNow !== undefined) segData.fallback.openNow = currentFallbackPlace.openNow;
-        if(currentFallbackPlace.mapsUrl) segData.fallback.mapsUrl = currentFallbackPlace.mapsUrl;
+        if(currentFallbackPlace.mapsUrl){
+          var fixedFbUrl = repairMapsUrl(currentFallbackPlace.mapsUrl, { name: fbName, address: fbAddr, placeId: currentFallbackPlace.placeId, onlyNormalizeExisting: true });
+          if(fixedFbUrl) segData.fallback.mapsUrl = fixedFbUrl;
+        }
         if(currentFallbackPlace.placeId) segData.fallback.placeId = currentFallbackPlace.placeId;
       }
     } else {
@@ -6747,7 +6811,10 @@
       if(currentPlace.rating) segData.rating = currentPlace.rating;
       if(currentPlace.userRatingsTotal) segData.userRatingsTotal = currentPlace.userRatingsTotal;
       if(currentPlace.openNow !== undefined) segData.openNow = currentPlace.openNow;
-      if(currentPlace.mapsUrl) segData.mapsUrl = currentPlace.mapsUrl;
+      if(currentPlace.mapsUrl){
+        var fixedMainUrl = repairMapsUrl(currentPlace.mapsUrl, { name: name, address: addr, placeId: currentPlace.placeId, gpx: segData.gpx, onlyNormalizeExisting: true });
+        if(fixedMainUrl) segData.mapsUrl = fixedMainUrl;
+      }
       if(currentPlace.placeId) segData.placeId = currentPlace.placeId;
     }
 
@@ -11250,11 +11317,18 @@
         newSeg.end = s.end || "";
         if(s.day) newSeg.day = parseInt(s.day, 10);
       }
+      if(s.mapsUrl){
+        var fixedSegUrl = repairMapsUrl(s.mapsUrl, { name: newSeg.name, address: newSeg.address, placeId: s.placeId, onlyNormalizeExisting: true });
+        if(fixedSegUrl) newSeg.mapsUrl = fixedSegUrl;
+      }
       if(Array.isArray(s.spots) && s.spots.length){
         newSeg.spots = s.spots.filter(function(sp){ return sp && (sp.name || sp.address || sp.mapsUrl); }).slice(0, 20).map(function(sp){
           var o = { name: String(sp.name || sp.address || "").trim() };
           if(sp.address) o.address = String(sp.address).trim();
-          if(sp.mapsUrl) o.mapsUrl = String(sp.mapsUrl).trim();
+          if(sp.mapsUrl){
+            var fixedSpU = repairMapsUrl(sp.mapsUrl, { name: o.name, address: o.address || "", placeId: sp.placeId, isSpot: true, onlyNormalizeExisting: true });
+            if(fixedSpU) o.mapsUrl = fixedSpU;
+          }
           if(sp.note) o.note = String(sp.note).trim();
           return o;
         });
