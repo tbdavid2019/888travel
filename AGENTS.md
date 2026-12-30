@@ -68,6 +68,8 @@ interface Trip {
   timezone?: string;       // Destination IANA timezone (e.g., "Asia/Tokyo")
   homeTimezone?: string;   // Home IANA timezone for dual-clock comparison
   currency?: string;       // ISO currency code for live FX widget (e.g., "JPY")
+  travelers?: number;      // Optional party headcount (>= 1) for per-person budget splits
+  budget?: number;         // Optional trip budget ceiling in trip.currency
   segments: Segment[];     // Embedded itinerary items
   links?: TripLink[];      // Reference bookmarks & friend recommendations
   attachments?: AttachmentRef[]; // Tickets, passes, docs in KV Vault

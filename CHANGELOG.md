@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2026.12.30.5] - 2026-12-30
+
+### Added & Improved (Budget, Travelers, Cash-Only Reminder, Daily & Trip Rollups, README Overhaul)
+- **預算欄位、同行人數與「每人 × 人數」計價（`travel-app.html` / `worker.js`）**：
+  - 旅程編輯視窗新增 **同行人數（`travelers`）**、**預設幣別（`currency`）** 與 **總預算上限（`budget`）**；細項編輯支援 **總額 vs 每人預算 × 人數（`perPerson` × `pax`）** 即時換算總額，特別適合餐飲、夜市小吃與景區門票估算。
+- **「💵 僅收現金」提醒與需備現金總額彙總**：
+  - 細項付款方式新增 `cash_only`（`💵 僅收現金 / 不可刷卡`），即使尚未填入金額也可單獨儲存作為現地提醒；列表卡片、聚焦模式（Focus Mode）與唯讀分享頁（`/t/:token`）會同步統計並高亮顯示 **`💵 需備現金`** 總額與站點數量（分享頁開啟隱私遮罩時仍保留僅收現金提醒）。
+- **單日加總（`一天的加總`）與整趟加總（`整趟行程的加總`）**：
+  - 依每天有效路線自動避免主備案重複計算（切換各日路線或點擊重疊備案卡片時，單日小計與整趟加總、每人均攤、預算剩餘/超支及需備現金會即時同步重算）；同步更新 Markdown 匯出、`/llms.txt`、`/llms-full.txt`、`/skill.md`、`/api/v1/status`（`API_VERSION = "2026.12.30.5"`）與精簡改版 [README.md](README.md)。
+
 ## [2026.12.30.4] - 2026-12-30
 
 ### Improved (Signature Hero Backdrop, Countdown & Route Lockup on Share Page & Focus Mode)

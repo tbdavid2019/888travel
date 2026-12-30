@@ -10,7 +10,7 @@
 //   GOOGLE_CLIENT_ID  GOOGLE_CLIENT_SECRET  GOOGLE_REFRESH_TOKEN  GOOGLE_CALENDAR_ID(optional, default "primary")
 //   CALENDLY_TOKEN (optional)
 
-const API_VERSION = "2026.12.30.4";
+const API_VERSION = "2026.12.30.5";
 
 export default {
   async fetch(request, env, ctx) {
@@ -1035,6 +1035,9 @@ export default {
             timezone: t.timezone || "",
             homeTimezone: t.homeTimezone || "",
             currency: t.currency || "",
+            ...(t.travelers > 0 ? { travelers: t.travelers } : {}),
+            ...(t.budget != null && t.budget >= 0 ? { budget: t.budget } : {}),
+            costSummary: computeTripCostSummary(t),
             photo: t.photo || "",
             links: t.links || [],
             attachments: t.attachments || [],
@@ -1072,6 +1075,8 @@ export default {
         const maxSegDay = initialSegs.reduce((mx, s) => s.unscheduled ? mx : Math.max(mx, s.endDay || s.day || 0), 0);
         const days = hasDates ? dayCountISO(start, end) : Math.max(1, rawDays || 0, maxSegDay || 0);
         const cleanDr = sanitizeDayRoutes(body.dayRoutes);
+        const cleanPax = normTripTravelers(body.travelers ?? body.pax);
+        const cleanBudget = normTripBudget(body.budget);
 
         store.trips[id] = {
           id,
@@ -1089,6 +1094,8 @@ export default {
           timezone: body.timezone ? String(body.timezone).trim() : "",
           homeTimezone: body.homeTimezone ? String(body.homeTimezone).trim() : "",
           currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
+          ...(cleanPax > 0 ? { travelers: cleanPax } : {}),
+          ...(cleanBudget !== null ? { budget: cleanBudget } : {}),
           photo: body.photo ? String(body.photo).trim() : "",
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
@@ -1099,7 +1106,7 @@ export default {
           updatedAt: Date.now()
         };
         await saveStore(env, store, currentUid);
-        return cors(json({ ok: true, trip: store.trips[id] }, 201));
+        return cors(json({ ok: true, trip: store.trips[id], costSummary: computeTripCostSummary(store.trips[id]) }, 201));
       }
 
       // POST /api/v1/trips/:id/segments - Append single or batch segments
@@ -1332,7 +1339,7 @@ export default {
         // GET /api/v1/trips/:id
         if (request.method === "GET") {
           if (!t) return cors(json({ error: "Trip not found" }, 404));
-          return cors(json({ ok: true, trip: t }));
+          return cors(json({ ok: true, trip: t, costSummary: computeTripCostSummary(t) }));
         }
 
         // PUT /api/v1/trips/:id
@@ -1346,6 +1353,16 @@ export default {
           if (body.timezone !== undefined) t.timezone = String(body.timezone).trim();
           if (body.homeTimezone !== undefined) t.homeTimezone = String(body.homeTimezone).trim();
           if (body.currency !== undefined) t.currency = String(body.currency).trim().toUpperCase().slice(0, 8);
+          if (body.travelers !== undefined || body.pax !== undefined) {
+            const np = normTripTravelers(body.travelers !== undefined ? body.travelers : body.pax);
+            if (np > 0) t.travelers = np;
+            else delete t.travelers;
+          }
+          if (body.budget !== undefined) {
+            const nb = normTripBudget(body.budget);
+            if (nb !== null) t.budget = nb;
+            else delete t.budget;
+          }
           if (body.photo !== undefined) t.photo = String(body.photo).trim();
           if (body.versionTag !== undefined) t.versionTag = String(body.versionTag).trim();
           if (body.activeRoute !== undefined) t.activeRoute = normRouteKey(body.activeRoute);
@@ -1677,6 +1694,8 @@ export default {
             "markdown_export",
             "deadlines_radar",
             "cost_tracking",
+            "per_person_budget_rollups",
+            "cash_only_reminder",
             "documents_expiry",
             "share_privacy_ttl",
             "readonly_share_timeline",
@@ -3072,6 +3091,10 @@ export default {
         const nextDr = body.dayRoutes !== undefined
           ? sanitizeDayRoutes(body.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days })
           : sanitizeDayRoutes(existing.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days });
+        const nextPax = body.travelers !== undefined || body.pax !== undefined
+          ? normTripTravelers(body.travelers !== undefined ? body.travelers : body.pax)
+          : normTripTravelers(existing.travelers);
+        const nextBudget = body.budget !== undefined ? normTripBudget(body.budget) : normTripBudget(existing.budget);
         store.trips[id] = { ...existing, from: body.from, to: body.to,
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
@@ -3088,6 +3111,8 @@ export default {
           packing: nextPacking,
           segments: dedupeSegs([...manual, ...ingested]),
           photo: body.photo !== undefined ? body.photo : (existing.photo || ""), updatedAt: Date.now() };
+        if (nextPax > 0) store.trips[id].travelers = nextPax; else delete store.trips[id].travelers;
+        if (nextBudget !== null) store.trips[id].budget = nextBudget; else delete store.trips[id].budget;
         if (!nextDeadlines.length) delete store.trips[id].deadlines;
         if (!nextPacking.length) delete store.trips[id].packing;
         if (Object.keys(nextDr).length) store.trips[id].dayRoutes = nextDr;
@@ -3149,6 +3174,8 @@ export default {
         const initDr = sanitizeDayRoutes(body.dayRoutes, { start: undecided ? "" : start, dateUndecided: undecided, days });
         const initDl = sanitizeDeadlinesList(body.deadlines);
         const initPk = sanitizePackingList(body.packing);
+        const initPax = normTripTravelers(body.travelers ?? body.pax);
+        const initBudget = normTripBudget(body.budget);
         store.trips[id] = { id, from: body.from || "", to: body.to || "",
           start: undecided ? "" : start, end: undecided ? "" : end,
           dateUndecided: undecided, days, versionTag,
@@ -3158,6 +3185,8 @@ export default {
           timezone: body.timezone || "",
           homeTimezone: body.homeTimezone || "",
           currency: body.currency ? String(body.currency).trim().toUpperCase().slice(0, 8) : "",
+          ...(initPax > 0 ? { travelers: initPax } : {}),
+          ...(initBudget !== null ? { budget: initBudget } : {}),
           links: sanitizeLinksList(body.links),
           attachments: sanitizeAttachmentsList(body.attachments),
           logs: sanitizeLogsList(body.logs),
@@ -5318,14 +5347,44 @@ function sanitizeDeadlinesList(arr) {
   return out;
 }
 
+function normTripTravelers(v) {
+  const n = parseInt(v, 10);
+  return (Number.isFinite(n) && n >= 1) ? Math.min(99, n) : 0;
+}
+function normTripBudget(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const cleaned = String(v).replace(/,/g, "").trim();
+  if (!cleaned) return null;
+  const n = Number(cleaned);
+  return (Number.isFinite(n) && n >= 0) ? Math.round(n * 100) / 100 : null;
+}
+function normPaymentMethod(v, cashOnlyFlag) {
+  if (cashOnlyFlag === true) return "cash_only";
+  const s = String(v || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!s || s === "any" || s === "none") return "any";
+  if (s === "cash" || s === "cash_only" || s === "cashonly") return "cash_only";
+  if (s === "card" || s === "credit" || s === "credit_card") return "card";
+  if (s === "mobile" || s === "apple_pay" || s === "line_pay" || s === "ic") return "mobile";
+  if (s === "transfer" || s === "bank" || s === "wire") return "transfer";
+  return "any";
+}
 function sanitizeCostPayload(raw) {
   if (!raw || typeof raw !== "object") return null;
   const amountNum = Number(raw.amount);
   const paidNum = Number(raw.paidAmount);
   const hasAmt = raw.amount !== undefined && raw.amount !== null && raw.amount !== "" && Number.isFinite(amountNum) && amountNum >= 0;
   const hasPaid = raw.paidAmount !== undefined && raw.paidAmount !== null && raw.paidAmount !== "" && Number.isFinite(paidNum) && paidNum >= 0;
-  if (!hasAmt && !hasPaid) return null;
-  const amount = hasAmt ? Math.round(amountNum * 100) / 100 : 0;
+  const paxRaw = parseInt(raw.pax ?? raw.people ?? raw.travelers, 10);
+  const hasPax = Number.isFinite(paxRaw) && paxRaw >= 1;
+  const pax = hasPax ? Math.min(99, paxRaw) : 0;
+  const ppInput = raw.perPerson !== undefined ? raw.perPerson : (raw.per_person !== undefined ? raw.per_person : raw.unitAmount);
+  const ppNum = Number(ppInput);
+  const hasPerPerson = ppInput !== undefined && ppInput !== null && ppInput !== "" && Number.isFinite(ppNum) && ppNum >= 0;
+  const perPerson = hasPerPerson ? Math.round(ppNum * 100) / 100 : null;
+  const paymentMethod = normPaymentMethod(raw.paymentMethod, raw.cashOnly);
+  if (!hasAmt && !hasPaid && !hasPerPerson && paymentMethod === "any") return null;
+  const usePerPersonTotal = hasPerPerson && perPerson > 0 && (!hasAmt || amountNum === 0);
+  const amount = usePerPersonTotal ? Math.round(perPerson * (pax || 1) * 100) / 100 : (hasAmt ? Math.round(amountNum * 100) / 100 : (hasPerPerson ? Math.round(perPerson * (pax || 1) * 100) / 100 : 0));
   let paidAmount = hasPaid ? Math.round(paidNum * 100) / 100 : 0;
   let status = String(raw.status || "").trim().toLowerCase();
   if (!["unpaid", "deposit", "paid", "refunded"].includes(status)) {
@@ -5338,34 +5397,181 @@ function sanitizeCostPayload(raw) {
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.dueDate || "").trim()) ? String(raw.dueDate).trim() : "";
   const note = String(raw.note || "").trim().slice(0, 160);
   const out = { amount, paidAmount, currency, status };
+  if (paymentMethod !== "any") out.paymentMethod = paymentMethod;
+  if (pax >= 1) out.pax = pax;
+  if (perPerson !== null) out.perPerson = perPerson;
   if (dueDate) out.dueDate = dueDate;
   if (note) out.note = note;
   return out;
 }
 
-function computeTripCostSummary(t) {
+function computeTripCostSummary(t, opts = {}) {
+  const travelers = normTripTravelers(t && (t.travelers ?? t.pax));
+  const tripBudget = normTripBudget(t && t.budget);
+  const tripCurrency = (t && t.currency ? String(t.currency).trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) : "") || "TWD";
   const byCurrency = {};
+  const cashOnlyByCurrency = {};
+  const days = {};
+  const cashOnlySegments = [];
   let unpaidCount = 0;
-  for (const s of (t && Array.isArray(t.segments) ? t.segments : [])) {
-    if (!s || !s.cost) continue;
-    const c = sanitizeCostPayload(s.cost);
-    if (!c) continue;
+  let cashOnlyCount = 0;
+  const undecided = Boolean(t && isUndecidedTrip(t));
+  const drMap = sanitizeDayRoutes(t && t.dayRoutes, t);
+  const forcedRoute = opts && opts.route ? normRouteKey(opts.route) : "";
+  const globalActive = normRouteKey(t && t.activeRoute);
+  const segList = (t && Array.isArray(t.segments) ? t.segments : []).slice().sort(segCmp);
+
+  const dayMap = new Map();
+  const tbdItems = [];
+  for (const s of segList) {
+    if (!s || typeof s !== "object") continue;
+    const isUnsched = Boolean(s.unscheduled === true || (!undecided && !String(s.start || "").trim()) || (undecided && !(parseInt(s.day, 10) >= 1)));
+    if (isUnsched) { tbdItems.push(s); continue; }
+    let dk = "";
+    if (undecided) dk = "D" + Math.max(1, parseInt(s.day, 10) || 1);
+    else if (s.start && /^\d{4}-\d{2}-\d{2}/.test(String(s.start))) dk = String(s.start).slice(0, 10);
+    else dk = "undated";
+    if (!dayMap.has(dk)) dayMap.set(dk, []);
+    dayMap.get(dk).push(s);
+  }
+
+  const pickActiveDaySegs = (arr, effR) => {
+    if (effR !== "all") {
+      return arr.filter((s) => {
+        const sr = normRouteKey(s.route);
+        return !sr || sr === effR;
+      });
+    }
+    const winMin = (s) => {
+      const st = String(s.start || "").trim(), en = String(s.end || "").trim();
+      let sM = null, eM = null;
+      if (st.length > 10 && st[10] === "T") sM = parseInt(st.slice(11, 13), 10) * 60 + parseInt(st.slice(14, 16), 10);
+      else if (/^\d{2}:\d{2}/.test(String(s.startTime || ""))) sM = parseInt(s.startTime.slice(0, 2), 10) * 60 + parseInt(s.startTime.slice(3, 5), 10);
+      if (en.length > 10 && en[10] === "T") eM = parseInt(en.slice(11, 13), 10) * 60 + parseInt(en.slice(14, 16), 10);
+      else if (/^\d{2}:\d{2}/.test(String(s.endTime || ""))) eM = parseInt(s.endTime.slice(0, 2), 10) * 60 + parseInt(s.endTime.slice(3, 5), 10);
+      if (sM === null || !Number.isFinite(sM)) return null;
+      if (eM === null || !Number.isFinite(eM) || eM <= sM) eM = sM + 30;
+      return { sM, eM };
+    };
+    const picked = [];
+    let cur = null;
+    const flush = () => {
+      if (!cur) return;
+      const rKeys = [];
+      for (const item of cur.items) {
+        const k = normRouteKey(item.route) || "__core__";
+        if (!rKeys.includes(k)) rKeys.push(k);
+      }
+      if (rKeys.length <= 1) picked.push(...cur.items);
+      else {
+        const chosenRk = rKeys.includes("__core__") ? "__core__" : (rKeys.includes("sunny") ? "sunny" : (rKeys.includes("plan_a") ? "plan_a" : rKeys[0]));
+        for (const item of cur.items) {
+          const k = normRouteKey(item.route) || "__core__";
+          if (k === chosenRk) picked.push(item);
+        }
+      }
+      cur = null;
+    };
+    for (const s of arr) {
+      const w = winMin(s);
+      if (!w) { flush(); picked.push(s); }
+      else if (!cur) cur = { sM: w.sM, eM: w.eM, items: [s] };
+      else if (w.sM < cur.eM) { cur.eM = Math.max(cur.eM, w.eM); cur.items.push(s); }
+      else { flush(); cur = { sM: w.sM, eM: w.eM, items: [s] }; }
+    }
+    flush();
+    return picked;
+  };
+
+  const accBucket = (targetMap, c) => {
     const cur = c.currency || "TWD";
-    if (!byCurrency[cur]) byCurrency[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, count: 0 };
-    const b = byCurrency[cur];
+    if (!targetMap[cur]) targetMap[cur] = { currency: cur, total: 0, paid: 0, remaining: 0, refunded: 0, cashOnlyTotal: 0, cashOnlyCount: 0, count: 0 };
+    const b = targetMap[cur];
     b.count += 1;
     if (c.status === "refunded") {
       b.refunded = Math.round((b.refunded + c.amount) * 100) / 100;
-      continue;
+      return { rem: 0, cashDue: 0, needsCash: false };
     }
     b.total = Math.round((b.total + c.amount) * 100) / 100;
     const paid = Math.min(c.amount || c.paidAmount, c.status === "paid" ? Math.max(c.amount, c.paidAmount) : c.paidAmount);
     b.paid = Math.round((b.paid + paid) * 100) / 100;
     const rem = Math.max(0, Math.round((c.amount - paid) * 100) / 100);
     b.remaining = Math.round((b.remaining + rem) * 100) / 100;
-    if (rem > 0 && c.status !== "paid") unpaidCount += 1;
+    const cashDue = (c.status === "paid") ? 0 : (c.amount > 0 ? rem : 0);
+    const needsCash = c.paymentMethod === "cash_only" && c.status !== "paid" && (c.amount === 0 || cashDue > 0);
+    if (needsCash) {
+      b.cashOnlyCount += 1;
+      if (cashDue > 0) b.cashOnlyTotal = Math.round((b.cashOnlyTotal + cashDue) * 100) / 100;
+    }
+    return { rem, cashDue, needsCash };
+  };
+
+  for (const [dk, arr] of dayMap.entries()) {
+    let dayNum = 0;
+    if (undecided && /^D(\d+)$/.test(dk)) dayNum = parseInt(dk.slice(1), 10) || 0;
+    else if (!undecided && /^\d{4}-\d{2}-\d{2}$/.test(dk) && t && t.start && /^\d{4}-\d{2}-\d{2}$/.test(t.start)) {
+      dayNum = Math.max(1, dayCountISO(t.start, dk));
+    }
+    const effR = forcedRoute || drMap[dk] || (dayNum ? drMap["D" + dayNum] : "") || globalActive || "all";
+    const activeDaySegs = pickActiveDaySegs(arr, effR);
+    const dayCur = {};
+    let dayCashCnt = 0;
+    const dayCashSegs = [];
+    for (const s of activeDaySegs) {
+      if (!s || !s.cost) continue;
+      const c = sanitizeCostPayload(s.cost);
+      if (!c) continue;
+      const hasMonetary = c.amount > 0 || c.paidAmount > 0;
+      let cashDue = 0;
+      let needsCash = c.paymentMethod === "cash_only" && c.status !== "refunded" && c.status !== "paid" && c.amount === 0;
+      if (hasMonetary) {
+        const res = accBucket(byCurrency, c);
+        accBucket(dayCur, c);
+        if (res.rem > 0 && c.status !== "paid") unpaidCount += 1;
+        cashDue = res.cashDue;
+        needsCash = res.needsCash;
+      }
+      if (needsCash) {
+        cashOnlyCount += 1;
+        dayCashCnt += 1;
+        const cashEntry = { sid: s.sid || "", dayKey: dk, name: s.name || "", amount: cashDue, currency: c.currency };
+        cashOnlySegments.push(cashEntry);
+        dayCashSegs.push(cashEntry);
+        if (cashDue > 0) {
+          cashOnlyByCurrency[c.currency] = Math.round(((cashOnlyByCurrency[c.currency] || 0) + cashDue) * 100) / 100;
+        }
+      }
+    }
+    if (Object.keys(dayCur).length || dayCashCnt > 0) {
+      days[dk] = {
+        byCurrency: dayCur,
+        cashOnlyCount: dayCashCnt,
+        cashOnlySegments: dayCashSegs,
+        hasCosts: Object.keys(dayCur).length > 0
+      };
+    }
   }
-  return { byCurrency, unpaidCount, hasCosts: Object.keys(byCurrency).length > 0 };
+
+  for (const b of Object.values(byCurrency)) {
+    if (travelers > 1) b.perPersonTotal = Math.round((b.total / travelers) * 100) / 100;
+    if (tripBudget !== null && b.currency === tripCurrency) {
+      b.budget = tripBudget;
+      b.budgetRemaining = Math.round((tripBudget - b.total) * 100) / 100;
+    }
+  }
+
+  return {
+    byCurrency,
+    cashOnlyByCurrency,
+    cashOnlyCount,
+    cashOnlySegments,
+    days,
+    unpaidCount,
+    hasCosts: Object.keys(byCurrency).length > 0,
+    hasCashOnly: cashOnlyCount > 0,
+    ...(travelers > 0 ? { travelers } : {}),
+    ...(tripBudget !== null ? { budget: tripBudget, budgetCurrency: tripCurrency } : {})
+  };
 }
 
 function sanitizeDocumentsList(arr) {
@@ -6641,10 +6847,36 @@ function tripToMarkdown(t) {
   }
   if (t.timezone) lines.push(`- **Timezone**: \`${t.timezone}\`${t.homeTimezone && t.homeTimezone !== t.timezone ? ` (Home: \`${t.homeTimezone}\`)` : ""}`);
   if (t.currency) lines.push(`- **Currency**: \`${t.currency}\``);
+  if (t.travelers > 0) lines.push(`- **Travelers**: ${t.travelers} 人`);
   const costSum = computeTripCostSummary(t);
+  if (costSum.budget != null) {
+    lines.push(`- **Trip Budget Cap**: ${costSum.budgetCurrency || t.currency || "TWD"} ${costSum.budget}`);
+  }
   if (costSum.hasCosts) {
-    const cStr = Object.values(costSum.byCurrency).map((c) => `${c.currency} ${c.total} (Paid ${c.paid}, Due ${c.remaining})`).join(" · ");
-    lines.push(`- **Payments**: ${cStr}`);
+    const cStr = Object.values(costSum.byCurrency).map((c) => {
+      let s = `${c.currency} ${c.total} (Paid ${c.paid}, Due ${c.remaining})`;
+      if (c.perPersonTotal != null) s += ` [~${c.currency} ${c.perPersonTotal}/person]`;
+      if (c.budgetRemaining != null) s += ` [Budget ${c.budgetRemaining >= 0 ? `left ${c.budgetRemaining}` : `over ${Math.abs(c.budgetRemaining)}`}]`;
+      return s;
+    }).join(" · ");
+    lines.push(`- **Payments & Total**: ${cStr}`);
+  }
+  if (costSum.cashOnlyCount > 0) {
+    const cashC = Object.entries(costSum.cashOnlyByCurrency || {}).map(([cur, amt]) => `${cur} ${amt}`).join(" · ");
+    const cashNames = (costSum.cashOnlySegments || []).map((x) => x.name).filter(Boolean).join(", ");
+    lines.push(`- **Cash Only Reminder (💵 僅收現金)**: ${costSum.cashOnlyCount} stops${cashC ? ` · Prepare ${cashC}` : ""}${cashNames ? ` (${cashNames})` : ""}`);
+  }
+  const dayCostKeys = Object.keys(costSum.days || {}).sort();
+  if (dayCostKeys.length) {
+    const dStr = dayCostKeys.map((dk) => {
+      const dc = costSum.days[dk];
+      const hasCashAmt = Object.values(dc.byCurrency || {}).some((c) => (c.cashOnlyTotal || 0) > 0);
+      const parts = Object.values(dc.byCurrency || {}).map((c) => `${c.currency} ${c.total}${c.cashOnlyTotal > 0 ? ` (Cash ${c.cashOnlyTotal})` : ""}`);
+      if (!parts.length && dc.cashOnlyCount > 0) parts.push(`💵 ${dc.cashOnlyCount} cash-only`);
+      else if (parts.length && !hasCashAmt && dc.cashOnlyCount > 0) parts.push(`💵 ${dc.cashOnlyCount} cash-only`);
+      return `${dk}: ${parts.join(" + ")}`;
+    }).join(" | ");
+    lines.push(`- **Daily Subtotals**: ${dStr}`);
   }
   lines.push("");
   if (Array.isArray(t.deadlines) && t.deadlines.length) {
@@ -6688,7 +6920,9 @@ function tripToMarkdown(t) {
         const sc = sanitizeCostPayload(s.cost);
         if (sc) {
           const dispPaid = sc.status === "paid" ? Math.max(sc.amount, sc.paidAmount) : sc.paidAmount;
-          lines.push(`- **Cost**: ${sc.currency} ${sc.amount} (Paid ${dispPaid}, Status: ${sc.status}${sc.dueDate ? `, Due ${sc.dueDate}` : ""})`);
+          const pmTag = sc.paymentMethod === "cash_only" ? " [💵 Cash Only / 僅收現金]" : (sc.paymentMethod ? ` [${sc.paymentMethod}]` : "");
+          const ppTag = (sc.perPerson != null && sc.pax > 1) ? ` (${sc.perPerson} × ${sc.pax}人)` : "";
+          lines.push(`- **Cost**: ${sc.currency} ${sc.amount}${ppTag} (Paid ${dispPaid}, Status: ${sc.status}${sc.dueDate ? `, Due ${sc.dueDate}` : ""})${pmTag}`);
         }
       }
       if (Array.isArray(s.deadlines) && s.deadlines.length) {
@@ -7685,7 +7919,10 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
   const segs = (t.segments || []).slice().sort(segCmp);
   const undecided = isUndecidedTrip(t);
   const hideSens = Boolean(shareOpts.hideSensitive || (t.shareOpts && t.shareOpts.hideSensitive));
-  const shareCostSum = hideSens ? { hasCosts: false, byCurrency: {} } : computeTripCostSummary(t);
+  const fullCostSum = computeTripCostSummary(t);
+  const shareCostSum = hideSens
+    ? { hasCosts: false, byCurrency: {}, cashOnlyCount: fullCostSum.cashOnlyCount, cashOnlySegments: fullCostSum.cashOnlySegments, hasCashOnly: fullCostSum.hasCashOnly, days: {} }
+    : fullCostSum;
   const fmtDurShort = (sec) => {
     const m = Math.round((sec || 0) / 60);
     if (!m) return "";
@@ -7888,22 +8125,31 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     const liveBadgeHtml = s.liveStatus === "done"
       ? '<span class="r-badge" style="background:rgba(27,138,87,.14);color:#1B8A57">✅ 已完成</span>'
       : (s.liveStatus === "skipped" ? '<span class="r-badge" style="background:rgba(94,86,72,.14);color:#5E5648">⏭️ 略過</span>' : "");
+    const sc = s.cost ? sanitizeCostPayload(s.cost) : null;
+    const isCashOnlySeg = Boolean(sc && sc.paymentMethod === "cash_only");
+    const cashBadgeHtml = isCashOnlySeg ? '<span class="cash-pill">💵 僅收現金</span>' : '';
     let metaSensHtml = "";
     if (!hideSens) {
       const bits = [];
       if (s.conf && !/^(man:|seed|gcal:)/.test(s.conf)) bits.push('🔑 ' + hesc(s.conf));
-      const sc = s.cost ? sanitizeCostPayload(s.cost) : null;
-      if (sc && sc.amount > 0) {
+      if (sc && (sc.amount > 0 || sc.paidAmount > 0)) {
         const rem = Math.max(0, Math.round((sc.amount - sc.paidAmount) * 100) / 100);
-        bits.push('💳 ' + hesc(sc.currency) + ' ' + sc.amount + (sc.status === "paid" ? " (已付)" : (rem > 0 ? (" · 待付 " + rem) : "")));
+        const ppTxt = (sc.perPerson != null && sc.pax > 1) ? (' (' + sc.perPerson + '×' + sc.pax + '人)') : '';
+        bits.push('💰 ' + hesc(sc.currency) + ' ' + sc.amount + ppTxt + (sc.status === "paid" ? " · 已付" : (sc.status === "refunded" ? " · 已退款" : (rem > 0 ? (" · 待付 " + rem) : ""))));
       }
+      if (sc && sc.note) bits.push('💬 ' + hesc(sc.note));
       if (bits.length) metaSensHtml = '<div class="a" style="margin-top:4px;font-family:var(--mono);font-size:13.5px">' + bits.join(' · ') + '</div>';
     }
+    const costAttrs = ' data-cost-amt="' + ((!hideSens && sc) ? sc.amount : 0) + '"'
+      + ' data-cost-cur="' + ((!hideSens && sc) ? hesc(sc.currency) : "") + '"'
+      + ' data-cost-paid="' + ((!hideSens && sc) ? sc.paidAmount : 0) + '"'
+      + ' data-cost-status="' + (sc ? hesc(sc.status) : "") + '"'
+      + ' data-cost-method="' + (sc && sc.paymentMethod ? hesc(sc.paymentMethod) : "") + '"';
     const wxSlot = s.start ? ('<span class="wx-slot" data-wx-at="' + hesc(s.start) + '" data-seg-type="' + hesc(typeKey) + '"></span>') : '';
     const dualWhenSlot = s.start && s.start.length > 10 ? '<div class="opp-dual" data-dual-at="' + hesc(s.start) + '"></div>' : '';
-    const cardInnerHtml = (isInDeck) => '<div class="' + (isInDeck ? ('sdeck-card' + (segRoute === "rain" ? ' is-rain-card' : '')) : ('tl-card' + (segRoute ? ' is-alt-route' : ''))) + '" data-sdeckcard="1" data-segroute="' + hesc(segRoute) + '">'
+    const cardInnerHtml = (isInDeck) => '<div class="' + (isInDeck ? ('sdeck-card' + (segRoute === "rain" ? ' is-rain-card' : '')) : ('tl-card' + (segRoute ? ' is-alt-route' : ''))) + '" data-sdeckcard="1" data-segroute="' + hesc(segRoute) + '"' + costAttrs + '>'
       + '<div class="card-head">'
-      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="t-badge" style="color:' + col + ';background:' + col + '18">' + hesc(typeLabel) + '</span>' + routeBadgeHtml + (isInDeck && when ? '<span class="deck-when-inline">' + hesc(when) + '</span>' : '') + (isInDeck ? wxSlot : '') + unschedBadgeHtml + liveBadgeHtml + '</div>'
+      + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="t-badge" style="color:' + col + ';background:' + col + '18">' + hesc(typeLabel) + '</span>' + routeBadgeHtml + cashBadgeHtml + (isInDeck && when ? '<span class="deck-when-inline">' + hesc(when) + '</span>' : '') + (isInDeck ? wxSlot : '') + unschedBadgeHtml + liveBadgeHtml + '</div>'
       + (isInDeck ? '' : ((when ? '<span class="mob-when">' + hesc(when) + '</span>' : '') + '<span class="mob-rt" data-rt-pill-m></span>'))
       + '</div>'
       + (isInDeck || !wxSlot ? '' : '<div class="mob-wx">' + wxSlot + '</div>')
@@ -8079,6 +8325,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
       + '<div class="tl-milestone">'
       + '<div class="ms-pill"><span class="ms-ttl">' + hesc(dayTitle) + '</span>'
       + (dayDateIso ? '<span class="ms-wx" data-daywx="' + hesc(dayDateIso) + '"></span>' : '')
+      + '<span class="day-cost-pill" data-daycost="' + hesc(grp.key) + '"></span>'
       + '</div>'
       + dayRouteHtml
       + '</div>'
@@ -8188,6 +8435,9 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     timezone: t.timezone || "",
     homeTimezone: t.homeTimezone || "Asia/Taipei",
     currency: t.currency || "",
+    travelers: normTripTravelers(t.travelers ?? t.pax),
+    budget: hideSens ? null : normTripBudget(t.budget),
+    hideSens: hideSens,
     gpxCoord: gpxCoord,
     routes: tripRoutes,
     baseActiveRoute: baseRoute,
@@ -8367,6 +8617,10 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + ".rt-pill.up{background:rgba(22,19,12,.06);color:var(--muted)}"
     + ".card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}"
     + ".t-badge{font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px}"
+    + ".cash-pill{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(217,119,6,.15);color:#92400E;border:1px solid rgba(217,119,6,.36)}"
+    + ".day-cost-pill{font-family:var(--mono);font-size:14px;font-weight:700;color:#FCD34D;display:inline-flex;align-items:center;gap:5px}"
+    + ".day-cost-pill:empty{display:none}"
+    + ".route-chip.cash{background:rgba(217,119,6,.3);border-color:rgba(252,211,77,.45);color:#FDE68A}"
     + ".mob-when,.mob-wx,.mob-rt{display:none}"
     + ".rt-prog{display:none;height:5px;border-radius:999px;background:rgba(255,90,53,.15);overflow:hidden;margin:6px 0 8px}"
     + ".rt-prog.show{display:block}.rt-prog>i{display:block;height:100%;background:var(--coral);border-radius:999px}"
@@ -8449,7 +8703,19 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + heroBgHtml
     + '<div class="hero-fg">'
     + '<div class="hero-top"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="route-chip">' + hesc((t.from ? t.from + " → " : "") + heroToTxt) + '</span>'
-    + (shareCostSum.hasCosts ? ('<span class="route-chip">💳 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + c.total + (c.remaining > 0 ? ' (待付 ' + c.remaining + ')' : ' (已付清)')).join(' · ')) + '</span>') : '')
+    + (normTripTravelers(t.travelers ?? t.pax) > 1 ? ('<span class="route-chip">👥 ' + normTripTravelers(t.travelers ?? t.pax) + '人</span>') : '')
+    + (!hideSens ? '<span class="route-chip" id="shareCostChip"' + ((shareCostSum.hasCosts || shareCostSum.budget != null) ? '' : ' style="display:none"') + '>'
+        + (shareCostSum.hasCosts
+            ? ('💰 ' + hesc(Object.values(shareCostSum.byCurrency).map((c) => c.currency + ' ' + c.total + (c.perPersonTotal != null ? ' (每人' + c.perPersonTotal + ')' : '') + (c.budgetRemaining != null ? (c.budgetRemaining >= 0 ? ' · 預算剩' + c.budgetRemaining : ' · 超預算' + Math.abs(c.budgetRemaining)) : '') + (c.remaining > 0 ? ' · 待付' + c.remaining : '')).join(' · ')))
+            : (shareCostSum.budget != null ? ('💰 預算上限 ' + hesc(shareCostSum.budgetCurrency || 'TWD') + ' ' + shareCostSum.budget) : ''))
+        + '</span>' : '')
+    + '<span class="route-chip cash" id="shareCashChip"' + (shareCostSum.cashOnlyCount > 0 ? '' : ' style="display:none"') + '>'
+      + (shareCostSum.cashOnlyCount > 0
+          ? (!hideSens && Object.keys(shareCostSum.cashOnlyByCurrency || {}).length
+              ? ('💵 需備現金 ' + hesc(Object.entries(shareCostSum.cashOnlyByCurrency).map(([cur, amt]) => cur + ' ' + amt).join(' · ')) + ' (' + shareCostSum.cashOnlyCount + '處)')
+              : ('💵 ' + shareCostSum.cashOnlyCount + ' 處僅收現金'))
+          : '')
+      + '</span>'
     + (hideSens ? '<span class="route-chip">🔒 隱私分享</span>' : '')
     + '</div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" id="offlineSaveBtn" style="border:1px solid rgba(244,239,228,.28);background:rgba(22,19,12,.55);color:#F4EFE4;font-family:var(--body);font-size:14px;font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)">📥 離線打包</button><span class="rt-phase" id="rtPhase">⏳ 計算即時狀態…</span></div></div>'
     + '<div class="hero-main">'
@@ -8543,6 +8809,86 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '    var hasDr=Boolean(sec.querySelector("[data-share-dr]"));'
     + '    sec.style.display=(okD&&(hasVis||hasDr))?"":"none";'
     + '  });'
+    + '  recomputeShareBudget();'
+    + '}'
+    + 'function recomputeShareBudget(){'
+    + '  var tripByCur={},cashByCur={},cashTotalCnt=0;'
+    + '  document.querySelectorAll(".tl-day-sec").forEach(function(sec){'
+    + '    var dk=sec.getAttribute("data-day")||"";'
+    + '    var dCur={},dCash={},dCashCnt=0;'
+    + '    var cards=[];'
+    + '    sec.querySelectorAll(".tl-item").forEach(function(el){'
+    + '      if(el.style.display==="none")return;'
+    + '      if(el.classList.contains("is-deck")){'
+    + '        var dw=el.querySelector(".tl-deck-wrap"),isFlat=dw&&dw.classList.contains("is-flat");'
+    + '        var scope=isFlat?el.querySelectorAll("[data-sdeckcard]"):el.querySelectorAll(".sdeck-pane.active [data-sdeckcard]");'
+    + '        scope.forEach(function(cd){if(cd.style.display!=="none"){var pn=cd.closest(".sdeck-pane");if(!pn||pn.style.display!=="none")cards.push(cd);}});'
+    + '      } else {var scd=el.querySelector("[data-sdeckcard]");if(scd&&scd.style.display!=="none")cards.push(scd);}'
+    + '    });'
+    + '    cards.forEach(function(cd){'
+    + '      var amt=Number(cd.getAttribute("data-cost-amt")||0)||0;'
+    + '      var cur=(cd.getAttribute("data-cost-cur")||"TWD")||"TWD";'
+    + '      var paid=Number(cd.getAttribute("data-cost-paid")||0)||0;'
+    + '      var st=cd.getAttribute("data-cost-status")||"";'
+    + '      var pm=cd.getAttribute("data-cost-method")||"";'
+    + '      if(st==="refunded")return;'
+    + '      var pv=Math.min(amt||paid,st==="paid"?Math.max(amt,paid):paid);'
+    + '      var rem=Math.max(0,Math.round((amt-pv)*100)/100);'
+    + '      var cashDue=(st==="paid")?0:(amt>0?rem:0);'
+    + '      var needsCash=(pm==="cash_only")&&(st!=="paid")&&(amt===0||cashDue>0);'
+    + '      if(needsCash){'
+    + '        dCashCnt++;if(dk!=="tbd")cashTotalCnt++;'
+    + '        if(!TRIP.hideSens&&cashDue>0){dCash[cur]=Math.round(((dCash[cur]||0)+cashDue)*100)/100;if(dk!=="tbd")cashByCur[cur]=Math.round(((cashByCur[cur]||0)+cashDue)*100)/100;}'
+    + '      }'
+    + '      if(!TRIP.hideSens&&(amt>0||paid>0)){'
+    + '        if(!dCur[cur])dCur[cur]={t:0,p:0,r:0};'
+    + '        dCur[cur].t=Math.round((dCur[cur].t+amt)*100)/100;'
+    + '        dCur[cur].p=Math.round((dCur[cur].p+pv)*100)/100;'
+    + '        dCur[cur].r=Math.round((dCur[cur].r+rem)*100)/100;'
+    + '        if(dk!=="tbd"){'
+    + '          if(!tripByCur[cur])tripByCur[cur]={t:0,p:0,r:0};'
+    + '          tripByCur[cur].t=Math.round((tripByCur[cur].t+amt)*100)/100;'
+    + '          tripByCur[cur].p=Math.round((tripByCur[cur].p+pv)*100)/100;'
+    + '          tripByCur[cur].r=Math.round((tripByCur[cur].r+rem)*100)/100;'
+    + '        }'
+    + '      }'
+    + '    });'
+    + '    var dEl=sec.querySelector("[data-daycost]");'
+    + '    if(dEl){'
+    + '      var dKeys=Object.keys(dCur);'
+    + '      if(!TRIP.hideSens&&dKeys.length){'
+    + '        var hasCashAmt=dKeys.some(function(k){return (dCash[k]||0)>0;});'
+    + '        var dTxt=dKeys.map(function(k){return k+" "+Math.round(dCur[k].t).toLocaleString()+(dCash[k]?(" (💵現金"+Math.round(dCash[k]).toLocaleString()+")"):"");}).join(" · ");'
+    + '        if(!hasCashAmt&&dCashCnt>0)dTxt+=" · 💵 "+dCashCnt+"處僅現金";'
+    + '        dEl.textContent="· 💰 本日 "+dTxt;'
+    + '      } else if(dCashCnt>0){dEl.textContent="· 💵 "+dCashCnt+"處僅現金";}'
+    + '      else{dEl.textContent="";}'
+    + '    }'
+    + '  });'
+    + '  var cChip=document.getElementById("shareCostChip");'
+    + '  if(cChip&&!TRIP.hideSens){'
+    + '    var cKeys=Object.keys(tripByCur);'
+    + '    if(cKeys.length){'
+    + '      var pax=Number(TRIP.travelers||0),bgt=TRIP.budget,bCur=(TRIP.currency||"TWD").toUpperCase();'
+    + '      cChip.textContent="💰 "+cKeys.map(function(k){'
+    + '        var v=tripByCur[k],s=k+" "+Math.round(v.t).toLocaleString();'
+    + '        if(pax>1)s+=" (每人"+Math.round(v.t/pax).toLocaleString()+")";'
+    + '        if(bgt!=null&&k===bCur){var df=Math.round(bgt-v.t);s+=(df>=0?(" · 預算剩"+df.toLocaleString()):(" · 超預算"+Math.abs(df).toLocaleString()));}'
+    + '        if(v.r>0)s+=" · 待付"+Math.round(v.r).toLocaleString();'
+    + '        return s;'
+    + '      }).join(" · ");'
+    + '      cChip.style.display="";'
+    + '    } else if(TRIP.budget!=null){cChip.textContent="💰 預算上限 "+(TRIP.currency||"TWD")+" "+Math.round(TRIP.budget).toLocaleString();cChip.style.display="";}'
+    + '    else{cChip.style.display="none";}'
+    + '  }'
+    + '  var cashChip=document.getElementById("shareCashChip");'
+    + '  if(cashChip){'
+    + '    if(cashTotalCnt>0){'
+    + '      var ck=Object.keys(cashByCur);'
+    + '      cashChip.textContent=(!TRIP.hideSens&&ck.length)?("💵 需備現金 "+ck.map(function(k){return k+" "+Math.round(cashByCur[k]).toLocaleString();}).join(" · ")+" ("+cashTotalCnt+"處)"):("💵 "+cashTotalCnt+" 處僅收現金");'
+    + '      cashChip.style.display="";'
+    + '    } else {cashChip.style.display="none";}'
+    + '  }'
     + '}'
     + 'document.querySelectorAll("[data-sdecktab]").forEach(function(btn){'
     + '  btn.onclick=function(){'
@@ -8558,6 +8904,7 @@ function shareTripHtml(t, shareOpts = {}, sharePageUrl = "") {
     + '      if(btn.hasAttribute("data-deckend"))tl.setAttribute("data-end",btn.getAttribute("data-deckend")||"");'
     + '      if(typeof updateClock==="function")updateClock();'
     + '    }'
+    + '    recomputeShareBudget();'
     + '  };'
     + '});'
     + 'function setShareRoute(rk){'
@@ -9778,7 +10125,7 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 - [/llms-full.txt](https://travel.david888.com/llms-full.txt): Comprehensive API documentation, full JSON schemas, and usage examples.
 
 ## Key Capabilities & Rules
-1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`), including \`timezone\`, \`homeTimezone\` (dual-clock comparison), and \`currency\`.
+1. **Full Trips CRUD**: Create, read, update, and delete multi-day travel itineraries (\`GET\`, \`POST\`, \`PUT\`, \`DELETE /api/v1/trips\`), including \`timezone\`, \`homeTimezone\` (dual-clock comparison), \`currency\`, \`travelers\`, and \`budget\`.
 2. **Granular Segment Planning**: Append, edit, or remove itinerary segments individually or in high-performance batches (\`POST\`, \`PUT\`, \`DELETE /api/v1/trips/:id/segments\`).
 3. **8 Standard Categories**:
    - \`flight\` ✈️: Airline flights, layovers, and airport terminals.
@@ -9806,9 +10153,9 @@ This instance provides a comprehensive RESTful API (\`/api/v1\`) designed specif
 14. **Multimodal & Document Smart Ingestion**: Extract structured itinerary items, confirmation codes, restaurant menus, and bookmarks from flight/booking screenshots, PDFs, Markdown, DOCX, or public blog/guide URLs (\`POST /api/v1/ingest\`).
 15. **Reference Links, Trail Videos, Pre-Orders & Field Logs**: Manage traveler links (\`POST\`/\`DELETE /api/v1/trips/:id/links\`), attach YouTube/video trail links (\`videoUrl\`), record post-visit lessons/avoid notes with voice/video media (\`POST\`/\`DELETE /api/v1/trips/:id/logs\`), pre-select restaurant dishes (\`PUT /api/v1/trips/:id/segments/:sid/menu\`), and export Markdown (\`GET /api/v1/trips/:id/export\`).
 16. **Deadlines Radar & Document Expiry**: Track lottery dates, free-cancel cutoffs, payment dues, check-in openings, and entry permits via \`deadlines[]\` on Trip & Segment plus personal passport/driver license/insurance expiry via \`/api/v1/documents\` (alerts <6-month passport validity on international trips and feeds \`/cal.ics\`).
-17. **Payment Status & Cost Tracking**: Attach \`segment.cost\` (\`amount\`, \`paidAmount\`, \`currency\`, \`status\`, \`dueDate\`) for automatic Trip currency budget/paid/remaining rollups; unpaid \`dueDate\` auto-surfaces in \`GET /api/v1/deadlines\`.
+17. **Travelers, Budget Caps, Cash-Only Reminder & Daily/Trip Rollups**: Set \`trip.travelers\` & \`trip.budget\`, plus \`segment.cost\` (\`amount\`, \`perPerson\`, \`pax\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`, \`paidAmount\`, \`currency\`, \`status\`, \`dueDate\`) for route-aware per-day subtotals (\`costSummary.days\`), per-person totals, whole-trip rollups, and \`💵 Cash Only\` cash-reserve reminders (even when \`amount\` is 0); unpaid \`dueDate\` auto-surfaces in \`GET /api/v1/deadlines\`.
 18. **Feasibility Validation & Template Cloning**: Run \`POST /api/v1/trips/:id/validate\` to detect time overlaps (excluding multi-day hotel spans), hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, and optional Google Places opening-hours conflicts; clone any completed trip into a clean undecided draft via \`POST /api/v1/trips/:id/clone-template\`.
-19. **Read-Only Companion Share Privacy, TTL & Offline Bundles**: Configure \`hideSensitive\` (hides cost/confirmation codes/ticket files) and \`expiresDays\`/\`expiresAt\` (HTTP 410 after expiry) or revoke via \`POST /api/v1/trips/:id/share\`; both Web App and \`/t/:token\` support 1-click offline package caching (\`sw.js\`).
+19. **Read-Only Companion Share Privacy, TTL & Offline Bundles**: Configure \`hideSensitive\` (hides cost/confirmation codes/ticket files while preserving \`💵 Cash Only\` reminders) and \`expiresDays\`/\`expiresAt\` (HTTP 410 after expiry) or revoke via \`POST /api/v1/trips/:id/share\`; both Web App and \`/t/:token\` support 1-click offline package caching (\`sw.js\`).
 20. **Collapsible Packing Checklist**: Manage per-trip packing lists (\`trip.packing[]\`) via \`GET\`/\`PUT /api/v1/trips/:id/packing\` with Hiking, International, and Family presets.
 21. **Google Maps Navigation & Route URL Normalization**: Always supply \`query=<name_or_address>\` alongside \`query_place_id\` on \`/maps/search/?api=1\`; server & UI automatically repair omitted \`query=\` on read/write/share and convert \`"Origin → Destination"\` legs into \`/maps/dir/?api=1&origin=...&destination=...\` links.
 
@@ -9832,10 +10179,10 @@ Before assuming a capability is missing from 888travel, note that the PWA (\`/ap
 - \`GET /api/v1/deadlines\`, \`POST /api/v1/deadlines\`: Query upcoming/overdue deadlines across all trips, unpaid cost due dates, and traveler documents (\`?days=30\`); append deadline items.
 - \`PATCH /api/v1/deadlines/:did\`, \`DELETE /api/v1/deadlines/:did\`: Toggle deadline completion (\`done\`), edit, or remove a deadline.
 - \`GET /api/v1/documents\`, \`PUT /api/v1/documents\`: Manage traveler passports, driver licenses, IDPs, and insurance expiry dates.
-- \`GET /api/v1/trips\`: List all trips with summary metrics, \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, links, attachments, logs, and segments.
-- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, notes, and optional initial segments.
-- \`GET /api/v1/trips/:id\`: Retrieve single trip details by ID.
-- \`PUT /api/v1/trips/:id\`: Update trip destination, dates (e.g. extend \`end\` on flight delay), \`activeRoute\`, \`dayRoutes\` (per-day route map, merges keys; \`null\` clears), \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, photo, links, attachments, logs, or notes.
+- \`GET /api/v1/trips\`: List all trips with summary metrics, \`travelers\`, \`budget\`, \`costSummary\` (daily + trip + cash-only rollups), \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, links, attachments, logs, and segments.
+- \`POST /api/v1/trips\`: Create a new trip with destination, dates, \`activeRoute\`, \`dayRoutes\`, \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, \`budget\`, notes, and optional initial segments.
+- \`GET /api/v1/trips/:id\`: Retrieve single trip details and \`costSummary\` by ID.
+- \`PUT /api/v1/trips/:id\`: Update trip destination, dates (e.g. extend \`end\` on flight delay), \`activeRoute\`, \`dayRoutes\` (per-day route map, merges keys; \`null\` clears), \`deadlines\`, \`packing\`, \`timezone\`, \`homeTimezone\`, \`currency\`, \`travelers\`, \`budget\`, photo, links, attachments, logs, or notes.
 - \`POST /api/v1/trips/:id/set-dates\`: Lock departure date on an undated draft trip and map relative \`day\` segments + \`dayRoutes\` to calendar dates (keeps \`unscheduled\` items in pocket).
 - \`POST /api/v1/trips/:id/validate\`: Check itinerary feasibility (overlaps, hotel window conflicts, GPX sunset darkness risk, tight transfers, doc expiry, optional \`checkPlaces: true\`).
 - \`GET /api/v1/trips/:id/packing\`, \`PUT /api/v1/trips/:id/packing\`: Read or update trip packing checklist items.
@@ -9941,7 +10288,9 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
   "notes": "Flight booked via BR198", // string (free-text trip notes)
   "timezone": "Asia/Tokyo",           // string (IANA timezone, e.g. "Asia/Tokyo")
   "homeTimezone": "Asia/Taipei",      // string (optional home TZ for dual-clock display)
-  "currency": "JPY",                  // string (optional ISO currency code for FX rates)
+  "currency": "JPY",                  // string (optional ISO currency code for FX rates & budget)
+  "travelers": 4,                     // number (optional party headcount >= 1; drives per-person budget splits)
+  "budget": 180000,                   // number (optional total budget ceiling in trip.currency)
   "photo": "https://example.com/p.jpg", // string (optional custom banner photo URL)
   "links": [],                        // TripLink[] (optional reference bookmarks & friend recommendations)
   "attachments": [],                  // AttachmentRef[] (optional tickets/passes/docs stored in KV Vault)
@@ -9953,7 +10302,7 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
     { "id": "pk_1", "name": "Headlamp", "category": "hike", "checked": true }
   ],
   "shareOpts": {                      // object (read-only /t/:token privacy & expiration settings)
-    "hideSensitive": false,           // boolean (masks cost, conf, and ticket/pass files on /t/:token)
+    "hideSensitive": false,           // boolean (masks amounts, conf, and ticket/pass files; keeps cash-only reminders)
     "expiresAt": "2026-10-25T00:00:00.000Z" // string | null (ISO-8601 expiry; returns HTTP 410 after expiry)
   },
   "segments": [],                     // Segment[] (itinerary plans)
@@ -9993,8 +10342,11 @@ Agent keys are generated in the 888travel Web App (Settings -> AI Agent Integrat
       "note": "Air-conditioned, option A" // string (optional short note)
     }
   ],
-  "cost": {                           // object (optional segment budget & payment status)
-    "amount": 12000,
+  "cost": {                           // object (optional segment budget, headcount, cash-only reminder & payment status)
+    "amount": 12000,                  // total amount; auto-computed as perPerson * pax if omitted when perPerson is set
+    "perPerson": 3000,                // optional per-person budget/ticket price
+    "pax": 4,                         // optional headcount >= 1
+    "paymentMethod": "cash_only",     // optional "any" | "cash_only" | "card" | "mobile" | "transfer" (cash_only can be saved with amount=0)
     "paidAmount": 4000,
     "currency": "JPY",
     "status": "deposit",              // "unpaid" | "deposit" | "paid" | "refunded"
@@ -10109,6 +10461,8 @@ Returns instance health, version, \`capabilities\`, \`docs\` discovery URLs, met
     "markdown_export",
     "deadlines_radar",
     "cost_tracking",
+    "per_person_budget_rollups",
+    "cash_only_reminder",
     "documents_expiry",
     "share_privacy_ttl",
     "readonly_share_timeline",
@@ -10640,7 +10994,7 @@ Fetch complete trip details including all segments and notes.
 - **Method**: \`GET /api/v1/trips/:id\`
 
 ### 4. \`create_trip\`
-Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, \`activeRoute\`, and per-day \`dayRoutes\`).
+Create a new multi-day trip container (supports fixed dates, \`dateUndecided: true\` + \`days\` drafts, \`travelers\`, \`budget\`, \`currency\`, \`activeRoute\`, and per-day \`dayRoutes\`).
 - **Method**: \`POST /api/v1/trips\`
 - **Payload**:
   \`\`\`json
@@ -10649,6 +11003,9 @@ Create a new multi-day trip container (supports fixed dates, \`dateUndecided: tr
     "to": "NRT",
     "start": "2026-10-15",
     "end": "2026-10-20",
+    "currency": "JPY",
+    "travelers": 4,
+    "budget": 180000,
     "activeRoute": "sunny",
     "dayRoutes": { "2026-10-16": "rain" },
     "label": "Tokyo Autumn Voyage",
@@ -10663,7 +11020,7 @@ Lock a departure date on an undecided multi-day draft trip and automatically map
 - **Payload**: \`{ "start": "2026-11-10" }\` (optional \`"end"\`).
 
 ### 5. \`update_trip\`
-Modify trip dates (e.g. extend \`end\`), destination, \`activeRoute\`, per-day \`dayRoutes\` (merges keys; pass \`""\` per day or \`null\` to clear), notes, timezone, or photo.
+Modify trip dates (e.g. extend \`end\`), destination, \`travelers\`, \`budget\`, \`currency\`, \`activeRoute\`, per-day \`dayRoutes\` (merges keys; pass \`""\` per day or \`null\` to clear), notes, timezone, or photo.
 - **Method**: \`PUT /api/v1/trips/:id\`
 
 ### 6. \`delete_trip\`
@@ -10671,7 +11028,7 @@ Delete a trip and its entire itinerary.
 - **Method**: \`DELETE /api/v1/trips/:id\`
 
 ### 7. \`add_segments\` (Batch or Single)
-Add itinerary items to a trip (supports \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, \`gpx\`, \`menu\`). Pass an array of items for high-performance batch creation.
+Add itinerary items to a trip (supports \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, \`gpx\`, \`menu\`, and \`cost\` with \`perPerson\`, \`pax\`, \`paymentMethod: "cash_only"|"card"|"mobile"|"transfer"|"any"\`). Pass an array of items for high-performance batch creation.
 - **Method**: \`POST /api/v1/trips/:id/segments\`
 - **Payload**:
   \`\`\`json
@@ -10691,6 +11048,13 @@ Add itinerary items to a trip (supports \`route\`, \`unscheduled\`, \`spots\`, \
       "start": "2026-10-15T18:00",
       "route": "rain",
       "note": "Famous Tori Paitan ramen",
+      "cost": {
+        "perPerson": 1600,
+        "pax": 4,
+        "currency": "JPY",
+        "paymentMethod": "cash_only",
+        "status": "unpaid"
+      },
       "fallback": {
         "name": "Kyushu Jangara Ginza",
         "address": "6-12-1 Ginza, Chuo-ku, Tokyo",
@@ -10701,7 +11065,7 @@ Add itinerary items to a trip (supports \`route\`, \`unscheduled\`, \`spots\`, \
   \`\`\`
 
 ### 8. \`update_segment\`
-Update an individual itinerary item (including \`route\`, \`unscheduled\`, \`spots\`, \`fallback\`, dates).
+Update an individual itinerary item (including \`route\`, \`unscheduled\`, \`spots\`, \`cost\`, \`fallback\`, dates).
 - **Method**: \`PUT /api/v1/trips/:id/segments/:sid\`
 
 ### 9. \`delete_segment\`
